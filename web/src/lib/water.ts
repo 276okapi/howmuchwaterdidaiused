@@ -7,3 +7,14 @@ export const WATER = {
   out: Number(process.env.WATER_L_PER_MTOK_OUT ?? 100),
   pool: 2_500_000,
 };
+
+/** Tank ladder for the dashboard ("poziomy" in woda.json); null = the report's built-in defaults. */
+export async function waterLevels(): Promise<unknown[] | null> {
+  try {
+    const { readAgentFile } = await import("./agent");
+    const j = JSON.parse((await readAgentFile("woda.json")).toString("utf8").replace(/^﻿/, ""));
+    return Array.isArray(j.poziomy) && j.poziomy.length ? j.poziomy : null;
+  } catch {
+    return null;
+  }
+}
