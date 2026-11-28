@@ -104,7 +104,50 @@ footer { color: var(--muted); font-size: 12px; }
 .water-big .v { font-size: 34px; font-weight: 700; color: var(--water); white-space: nowrap; line-height: 1.1;
   text-decoration: underline dotted var(--axis); text-underline-offset: 6px; }
 .water-big .l { color: var(--ink2); font-size: 12px; margin-top: 4px; }
-.pool { flex: 0 0 auto; width: 96px; height: 54px; }
+/* tank ladder: the container you are filling now, progress to it, the shelf of all levels */
+.water-card { position: relative; }
+.tank-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.tank-head h2 { margin: 0; }
+.tank-total { color: var(--ink2); font-size: 12px; white-space: nowrap; cursor: help; }
+.tank-total b { color: var(--water); font-size: 20px; font-weight: 700; text-decoration: underline dotted var(--axis); text-underline-offset: 4px; }
+.tank-main { display: flex; align-items: center; gap: 14px; margin: 10px 0 10px; }
+.tank-main .vessel { flex: 0 0 auto; width: 96px; height: 72px; }
+.tank-goal { flex: 1; min-width: 0; }
+.tank-goal .t { color: var(--ink2); font-size: 13px; }
+.tank-goal .t b { color: var(--ink); font-size: 16px; font-weight: 650; }
+.tank-bar { height: 8px; border-radius: 4px; background: var(--grid); margin: 7px 0 6px; overflow: hidden; }
+.tank-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, var(--water), var(--water2));
+  transition: width .9s cubic-bezier(.2,.8,.2,1); }
+.tank-goal .s { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.shelf { display: grid; grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr)); gap: 2px; padding: 8px 0 4px; border-top: 1px solid var(--grid); }
+.shelf span { display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: help; min-width: 0; }
+.shelf small { color: var(--muted); font-size: 9.5px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.shelf .got small { color: var(--ink2); }
+.shelf .next small { color: var(--water); font-weight: 650; }
+.shelf .vessel { width: 100%; max-width: 34px; height: 26px; }
+.shelf .off .vessel { opacity: .4; }
+.shelf .next .vessel { filter: drop-shadow(0 0 3px var(--water2)); }
+.vessel .body { fill: var(--glass); }
+.vessel .shine { stroke: #fff; stroke-opacity: .35; stroke-width: 1.2; }
+.vessel .badge { font: 700 10px system-ui, sans-serif; fill: var(--water); }
+.vessel .line, .vessel .deco { fill: none; stroke: var(--ink2); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.shelf .vessel .line, .shelf .vessel .deco { stroke-width: 3; }
+.water-facts .good { color: var(--accent-ink); font-weight: 600; }
+.water-facts .worse { color: var(--s2); font-weight: 600; }
+/* level reached: shown once per level in this browser */
+.levelup { position: absolute; inset: 0; z-index: 2; border-radius: inherit; background: var(--surface); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; padding: 16px;
+  animation: luIn .35s ease-out both; }
+.levelup .vessel { width: 120px; height: 90px; margin-bottom: 4px; }
+.levelup .water { animation: luFill 1.8s cubic-bezier(.3,.7,.2,1) .2s both; }
+.levelup .k { color: var(--water); font-size: 12px; font-weight: 650; letter-spacing: .02em; }
+.levelup .n { font-size: 22px; font-weight: 700; }
+.levelup .d { color: var(--ink2); font-size: 13px; max-width: 30ch; }
+.levelup .x { color: var(--muted); font-size: 12px; margin-top: 6px; }
+@keyframes luIn { from { opacity: 0; } }
+@keyframes luFill { from { transform: translateY(48px); } }
+.levelup .vessel .badge { font-size: 9px; }
+@media (prefers-reduced-motion: reduce) { .levelup, .levelup .water, .tank-bar i { animation: none; transition: none; } }
 .water-facts { list-style: none; padding: 0; margin: 10px 0 0; color: var(--ink2); font-size: 13px; }
 .water-facts li { padding: 4px 0; border-top: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
 .water-facts b { color: var(--ink); font-weight: 600; }
@@ -191,17 +234,22 @@ footer { color: var(--muted); font-size: 12px; }
 
     <div class="dash-row">
       <section class="card water-card">
-        <h2 data-en="Water used by your prompts">Woda zużyta przez Twoje prompty</h2>
-        <div class="water-big" id="waterBig">
-          <svg class="pool" viewBox="0 0 96 54" aria-hidden="true">
-            <rect x="1" y="6" width="94" height="46" rx="4" fill="var(--glass)" stroke="var(--axis)" stroke-width="2"/>
-            <rect id="poolFill" x="3" y="50" width="90" height="0" rx="2" fill="var(--water)"/>
-            <g stroke="var(--axis)" stroke-width="1" stroke-dasharray="3 3"><line x1="3" x2="93" y1="17" y2="17"/><line x1="3" x2="93" y1="29" y2="29"/><line x1="3" x2="93" y1="41" y2="41"/></g>
-          </svg>
-          <div><div class="v" id="waterTotal"></div><div class="l" data-en="total, estimated · hover to compare with a pool">łącznie, szacunek · najedź, by porównać z basenem</div></div>
+        <div class="tank-head">
+          <h2 data-en="Your water tank">Twój zbiornik</h2>
+          <div class="tank-total" id="waterBig"><b id="waterTotal"></b> <span data-en="in total">łącznie</span></div>
         </div>
+        <div class="tank-main">
+          <div id="tankVessel"></div>
+          <div class="tank-goal">
+            <div class="t" id="tankGoal"></div>
+            <div class="tank-bar"><i id="tankBar"></i></div>
+            <div class="s" id="tankEta"></div>
+          </div>
+        </div>
+        <div class="shelf" id="tankShelf"></div>
         <ul class="water-facts" id="waterFacts"></ul>
         <p class="note" id="waterNote"></p>
+        <div class="levelup" id="levelUp" hidden role="status"></div>
       </section>
 
       <section class="card">
@@ -359,6 +407,7 @@ footer { color: var(--muted); font-size: 12px; }
   };
   const fmtDayLong = k => parseDay(k).toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const fmtDayShort = k => { const d = parseDay(k); return d.getDate() + '.' + pad(d.getMonth() + 1); };
+  const fmtDayDM = k => parseDay(k).toLocaleDateString(LOC, { day: 'numeric', month: 'short' });
   const fmtDayMed = k => parseDay(k).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' });
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtUsd = n => (n > 0 && n < 0.005) ? L('< 0,01 USD', '< 0.01 USD')
@@ -400,6 +449,70 @@ footer { color: var(--muted); font-size: 12px; }
   };
   const bottles = l => { const n = Math.round(l / 0.5); return `${fmtNum(n)} ${plural(n, 'butelka', 'butelki', 'butelek', 'bottle', 'bottles')} ${L('0,5 l', '0.5 l')}`; };
 
+  // ---------- tank ladder: containers from a glass to an olympic pool ("poziomy" in woda.json) ----------
+  const DEFAULT_LEVELS = [
+    [0.25, 'glass', 'Szklanka', 'szklanki', 'Glass'], [0.5, 'bottle', 'Butelka', 'butelki', 'Bottle'],
+    [1.7, 'kettle', 'Czajnik', 'czajnika', 'Kettle'], [10, 'bucket', 'Wiadro', 'wiadra', 'Bucket'],
+    [50, 'shower', 'Prysznic (5 min)', 'prysznica (5 min)', 'Shower (5 min)'], [150, 'bathtub', 'Wanna', 'wanny', 'Bathtub'],
+    [200, 'barrel', 'Beczka', 'beczki', 'Barrel'], [1050, 'baths', 'Tydzień kąpieli (7 wanien)', 'tygodnia kąpieli', 'A week of baths (7 tubs)'],
+    [5600, 'gardenpool', 'Basen ogrodowy', 'basenu ogrodowego', 'Garden pool'], [18250, 'showers', 'Rok pryszniców (365 × 5 min)', 'roku pryszniców', 'A year of showers (365 × 5 min)'],
+    [500000, 'pool25', 'Basen szkolny (25 m)', 'basenu szkolnego (25 m)', 'School pool (25 m)'],
+    [WF.pool, 'olympic', 'Basen olimpijski', 'basenu olimpijskiego', 'Olympic pool'],
+  ].map(([litry, ikona, pl, plD, en]) => ({ litry, ikona, pl, plD, en }));
+  const LEVELS = (Array.isArray(WF.levels) && WF.levels.length ? WF.levels : DEFAULT_LEVELS)
+    .map(v => ({ l: +(v.litry ?? v.l), icon: v.ikona || v.icon || 'barrel', pl: v.pl || v.en || '', plD: v.plD || v.pl || v.en || '', en: v.en || v.pl || '' }))
+    .filter(v => v.l > 0).sort((a, b) => a.l - b.l);
+  const lvName = v => L(v.pl, v.en) || fmtL(v.l);
+  const lvOf = v => L(v.plD, 'of ' + (/^(A|An) /.test(v.en) ? v.en.replace(/^A(n)? /, 'a$1 ') : 'the ' + (/^[A-Z][a-z]/.test(v.en) ? v.en[0].toLowerCase() + v.en.slice(1) : v.en))) || fmtL(v.l);   // "9% mauzera" / "9% of the IBC tote"
+
+  // outline (b) is also the clip for the water; t..w = top and bottom of the water inside; d = handles, wheels...;
+  // m = colour of the material (shown faintly behind the water); x = a count badge (7 tubs, 365 showers)
+  const VESSELS = {
+    glass: { b: 'M20 6H44L41 44H23Z', t: 8, w: 44, m: '#9fd3f5', d: 'M24 12L26 38' },
+    bottle: { b: 'M28 3H36V10Q42 14 42 20V42Q42 45 39 45H25Q22 45 22 42V20Q22 14 28 10Z', t: 12, w: 45, m: '#7cc4f0', d: 'M27 3H37M22 24H42' },
+    kettle: { b: 'M18 18Q18 12 32 12Q46 12 46 18L48 44H16Z', t: 14, w: 44, m: '#b9c2cc', d: 'M23 12Q32 1 41 12M17 26L8 18M29 12V9H35V12' },
+    bucket: { b: 'M15 14H49L44 44H20Z', t: 14, w: 44, m: '#f08a5d', d: 'M15 14Q32 -3 49 14M17 22H47' },
+    shower: { b: 'M18 14H46V44H18Z', t: 14, w: 44, m: '#a9dcd2', d: 'M32 14V4H40M36 4V8M26 20V24M32 20V26M38 20V24' },
+    bathtub: { b: 'M5 20H59V32Q59 42 48 42H16Q5 42 5 32Z', t: 20, w: 42, m: '#e6e3dc', d: 'M13 42L11 46M51 42L53 46M9 20V11H16' },
+    baths: { b: 'M5 22H59V33Q59 42 48 42H16Q5 42 5 33Z', t: 22, w: 42, m: '#e6e3dc', d: 'M13 42L11 46M51 42L53 46M9 22V13H16', x: '×7' },
+    barrel: { b: 'M19 5Q14 25 19 45H45Q50 25 45 5Z', t: 5, w: 45, m: '#c8935a', d: 'M16 15H48M16 35H48' },
+    showers: { b: 'M18 16H46V44H18Z', t: 16, w: 44, m: '#a9dcd2', d: 'M32 16V6H40M36 6V10M26 22V26M32 22V28M38 22V26', x: '×365' },
+    gardenpool: { b: 'M3 24H61V40Q61 44 57 44H7Q3 44 3 40Z', t: 24, w: 44, m: '#7fd1c7', d: 'M50 24V12M56 24V12M50 16H56M50 20H56' },
+    ibc: { b: 'M10 6H54V39H10Z', t: 6, w: 39, m: '#d9d6cc', d: 'M21 6V39M32 6V39M43 6V39M10 22H54M7 39H57V45H7ZM28 6V2H36V6' },
+    tanker: { b: 'M4 10H40Q46 10 46 17V31H4Z', t: 10, w: 31, m: '#c3c9cf', d: 'M46 18H54L60 26V36H46V31M4 31V36H46M10 40A4 4 0 1 0 18 40A4 4 0 1 0 10 40M48 40A4 4 0 1 0 56 40A4 4 0 1 0 48 40' },
+    pool25: { b: 'M3 16H61V44H3Z', t: 16, w: 44, m: '#5fc0e8', d: 'M3 25.5H61M3 34.5H61' },
+    olympic: { b: 'M2 14H62V44H2Z', t: 14, w: 44, m: '#4fb3e6', d: 'M2 21.5H62M2 29H62M2 36.5H62M5 14V10H9V14M55 14V10H59V14' },
+  };
+  let vesselSeq = 0;
+  function vesselSvg(icon, frac, cls) {
+    const v = VESSELS[icon] || VESSELS.barrel, id = 'vc' + (++vesselSeq);
+    frac = Math.max(0, Math.min(1, frac || 0));
+    const y = v.w - (v.w - v.t) * frac;
+    // water surface: a gentle wave (flat when full, so the container looks brim-full)
+    const a = frac >= 0.999 || frac <= 0 ? 0 : 1.4;
+    let wave = `M-8 ${y.toFixed(2)}`;
+    for (let x = -8; x < 72; x += 8) wave += ` q4 ${-a} 8 0`;
+    wave += ' V52 H-8Z';
+    return `<svg class="vessel${cls ? ' ' + cls : ''}" viewBox="0 0 64 48" aria-hidden="true">`
+      + `<defs><clipPath id="${id}"><path d="${v.b}"/></clipPath>`
+      + `<linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--water2)"/><stop offset="1" stop-color="var(--water)"/></linearGradient></defs>`
+      + `<path class="body" d="${v.b}" style="fill:${v.m}" fill-opacity=".28"/>`
+      + `<g clip-path="url(#${id})"><path class="water" d="${wave}" fill="url(#${id}g)"/>`
+      + (frac > 0 ? `<path class="shine" d="M-8 ${(y + 3).toFixed(2)} H72" />` : '') + '</g>'
+      + `<path class="line" d="${v.b}"/>${v.d ? `<path class="deco" d="${v.d}"/>` : ''}`
+      + (v.x ? `<text class="badge" x="62" y="9" text-anchor="end">${v.x}</text>` : '') + '</svg>';
+  }
+  // short litres for the shelf (the full name and size are in the tooltip): 0,25 l / 150 l / 5,6k / 2,5M
+  const fmtLShort = l => l >= 1e6 ? fmtSig(l / 1e6) + 'M' : l >= 1000 ? fmtSig(l / 1000) + 'k' : fmtL(l);
+  const fmtEta = days => {
+    if (!isFinite(days) || days <= 0) return '–';
+    if (days < 1.5) return L('ok. 1 dzień', 'about a day');
+    if (days < 14) { const n = Math.round(days); return L(`ok. ${n} ${plural(n, 'dzień', 'dni', 'dni')}`, `about ${n} days`); }
+    if (days < 60) { const n = Math.round(days / 7); return L(`ok. ${n} ${plural(n, 'tydzień', 'tygodnie', 'tygodni')}`, `about ${n} weeks`); }
+    if (days < 730) { const n = Math.round(days / 30.4); return L(`ok. ${n} ${plural(n, 'miesiąc', 'miesiące', 'miesięcy')}`, `about ${n} months`); }
+    const n = Math.round(days / 365); return L(`ok. ${fmtNum(n)} ${plural(n, 'rok', 'lata', 'lat')}`, `about ${fmtNum(n)} years`);
+  };
+
   const GAP = META.idleGap || 15;
   const turns = RAW.map(r => {
     const start = new Date(r.s), end = new Date(r.e);
@@ -439,6 +552,22 @@ footer { color: var(--muted); font-size: 12px; }
   const maxDayN = Math.max(...days.map(k => dayStat.get(k).n));
   const maxDayH2O = Math.max(...days.map(k => dayStat.get(k).h2o));
   const recordWaterDay = days.find(k => dayStat.get(k).h2o === maxDayH2O);
+
+  // tank ladder: on which day each level was reached, and the water before each day (for the day view)
+  const reachedOn = [], waterBefore = new Map();
+  { let acc = 0, li = 0;
+    days.forEach(k => {
+      waterBefore.set(k, acc);
+      acc += dayStat.get(k).h2o;
+      while (li < LEVELS.length && acc >= LEVELS[li].l) reachedOn[li++] = k;
+    }); }
+  const levelAt = l => LEVELS.findIndex(v => v.l > l);   // index of the level being filled at l litres (-1: all done)
+  // water per prompt over a 7-day window ending on day k (inclusive)
+  const weekStat = endKey => {
+    const end = parseDay(endKey), from = dayKey(new Date(end.getFullYear(), end.getMonth(), end.getDate() - 6));
+    const ts = turns.filter(t => t.day >= from && t.day <= endKey);
+    return { n: ts.length, per: ts.length ? sum(ts, t => t.h2o) / ts.length : 0, from };
+  };
 
   let view = 'dash';
   let selDay = days[days.length - 1];
@@ -547,16 +676,8 @@ footer { color: var(--muted); font-size: 12px; }
   // ---------- dashboard: water ----------
   function renderDashWater() {
     $('#waterTotal').textContent = fmtL(totH2O);
-    // the pool icon fills in proportion to an olympic pool; never fully empty so the fill is visible
-    const frac = Math.min(1, totH2O / WF.pool), h = totH2O > 0 ? Math.max(1.5, frac * 44) : 0;
-    const pf = $('#poolFill'); pf.setAttribute('y', 50 - h); pf.setAttribute('height', h);
     const perDay = totH2O / spanDays;
     const years = perDay > 0 ? WF.pool / perDay / 365 : Infinity;
-    $('#waterFacts').innerHTML = [
-      `≈ <b>${bottles(totH2O)}</b>`,
-      L(`Średnio <b>${fmtL(totH2O / days.length)}</b> na dzień aktywny, <b>${fmtL(totH2O / turns.length)}</b> na prompt`, `On average <b>${fmtL(totH2O / days.length)}</b> per active day, <b>${fmtL(totH2O / turns.length)}</b> per prompt`),
-      `${L('Rekord', 'Record')}: <b>${fmtL(maxDayH2O)}</b> (${fmtDayMed(recordWaterDay)})`,
-    ].map(x => `<li>${x}</li>`).join('');
     const yearsTxt = isFinite(years) ? `${fmtNum(years)} ${plural(years, 'rok', 'lata', 'lat', 'year', 'years')}` : '–';
     const tipHtml = `<b>${fmtL(totH2O)}</b> ${L('to', 'is')}<br><b>${poolsText(totH2O)}</b>`
       + `<br><span class="m">${L('Basen olimpijski', 'Olympic pool')}: 50 × 25 × 2 m = ${fmtNum(WF.pool / 1000)} m³ (${fmtNum(WF.pool)} l).`
@@ -564,10 +685,91 @@ footer { color: var(--muted); font-size: 12px; }
     const big = $('#waterBig');
     big.onmousemove = e => showTip(tipHtml, e);
     big.onmouseleave = hideTip;
-    big.title = '';
     big.setAttribute('aria-label', `${fmtL(totH2O)}, ${L('czyli', 'that is')} ${poolsText(totH2O)}`);
-    $('#waterNote').textContent = L(`Szacunek z tokenów: ${WF.out} l na mln tokenów wyjścia, ${WF.in} l wejścia, ${WF.cw} l zapisu cache, ${WF.cr} l odczytu cache (z subagentami). Przelicznik w woda.json; publiczne szacunki różnią się nawet dziesięciokrotnie.`,
-      `Estimated from tokens: ${WF.out} l per million output tokens, ${WF.in} l input, ${WF.cw} l cache write, ${WF.cr} l cache read (with subagents). Rates in woda.json; public estimates differ by up to ten times.`);
+
+    // the container being filled now; pace = the last 14 days (or the whole history when idle lately)
+    const ni = levelAt(totH2O), next = LEVELS[ni];
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const from14 = dayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 13));
+    const pace = sum(turns.filter(t => t.day >= from14), t => t.h2o) / 14 || perDay;
+    if (next) {
+      const frac = totH2O / next.l;
+      $('#tankVessel').innerHTML = vesselSvg(next.icon, frac);
+      $('#tankGoal').innerHTML = `${L('Napełniasz', 'Now filling')}: <b>${esc(lvName(next))}</b> · ${fmtL(next.l)}`;
+      $('#tankEta').textContent = L(`${fmtPct(totH2O, next.l)} · brakuje ${fmtL(next.l - totH2O)}, ${fmtEta((next.l - totH2O) / pace)}`,
+        `${fmtPct(totH2O, next.l)} · ${fmtL(next.l - totH2O)} to go, ${fmtEta((next.l - totH2O) / pace)}`);
+      $('#tankEta').title = L(`Przy obecnym tempie: ${fmtL(pace)} dziennie (ostatnie 14 dni)`, `At the current pace: ${fmtL(pace)} a day (last 14 days)`);
+      requestAnimationFrame(() => $('#tankBar').style.width = Math.min(100, frac * 100).toFixed(1) + '%');
+    } else {
+      const last = LEVELS[LEVELS.length - 1];
+      $('#tankVessel').innerHTML = vesselSvg(last.icon, 1);
+      $('#tankGoal').innerHTML = `<b>${L('Wszystkie poziomy zdobyte', 'Every level reached')}</b>`;
+      $('#tankEta').textContent = `${fmtL(totH2O)} · ${poolsText(totH2O)}`;
+      $('#tankBar').style.width = '100%';
+    }
+
+    // the shelf: reached levels full and coloured, the current one filling, the rest empty
+    const shelf = $('#tankShelf');
+    shelf.style.setProperty('--n', LEVELS.length);
+    shelf.innerHTML = LEVELS.map((v, i) => {
+      const got = i < (ni < 0 ? LEVELS.length : ni), cur = i === ni;
+      const title = `${lvName(v)} · ${fmtL(v.l)}\n` + (got ? `${L('Zdobyte', 'Reached')} ${fmtDayMed(reachedOn[i])}`
+        : cur ? `${L('Napełniasz teraz', 'Filling now')}: ${fmtPct(totH2O, v.l)}` : L('Jeszcze przed Tobą', 'Still ahead'));
+      return `<span class="${got ? 'got' : cur ? 'next' : 'off'}" title="${esc(title)}">${vesselSvg(v.icon, got ? 1 : cur ? totH2O / v.l : 0)}<small>${fmtLShort(v.l)}</small></span>`;
+    }).join('');
+
+    // facts: water per prompt this week vs the week before (lower = leaner work), best week, bottles and the record day
+    const wk = weekStat(lastDay);
+    const prevEnd = parseDay(wk.from); prevEnd.setDate(prevEnd.getDate() - 1);
+    const pw = weekStat(dayKey(prevEnd));
+    let cmp = L('brak tygodnia do porównania', 'no earlier week to compare');
+    if (wk.n && pw.n) {
+      const ch = wk.per / pw.per - 1, pct = fmtPct(Math.abs(ch), 1);
+      cmp = Math.abs(ch) < 0.005 ? L('tyle samo co tydzień temu', 'same as last week')
+        : ch < 0 ? `<span class="good">↓ ${pct} ${L('mniej niż tydzień temu', 'less than last week')}</span>`
+        : `<span class="worse">↑ ${pct} ${L('więcej niż tydzień temu', 'more than last week')}</span>`;
+    }
+    // best week: lowest water per prompt among 7-day weeks (Monday to Sunday) with at least 5 prompts
+    const weeks = new Map();
+    turns.forEach(t => {
+      const d = parseDay(t.day); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+      const k = dayKey(d), w = weeks.get(k) || { n: 0, l: 0 }; w.n++; w.l += t.h2o; weeks.set(k, w);
+    });
+    const best = [...weeks].filter(([, w]) => w.n >= 5).map(([k, w]) => ({ k, per: w.l / w.n })).sort((a, b) => a.per - b.per)[0];
+    const thisWeek = (() => { const d = parseDay(lastDay); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return dayKey(d); })();
+    const bestTxt = !best ? L('Najlepszy tydzień pojawi się po tygodniu z co najmniej 5 promptami.', 'Your best week appears after a week with at least 5 prompts.')
+      : best.k === thisWeek ? `<span class="good">${L('Ten tydzień jest Twoim najoszczędniejszym', 'This is your leanest week so far')}</span>: <b>${fmtL(best.per)}</b> ${L('na prompt', 'per prompt')}`
+      : `${L('Najoszczędniejszy tydzień', 'Leanest week')}: <b>${fmtL(best.per)}</b> ${L('na prompt', 'per prompt')} (${L('od', 'from')} ${fmtDayDM(best.k)})`;
+    $('#waterFacts').innerHTML = [
+      wk.n ? `${L('Na prompt (7 dni)', 'Per prompt (7 days)')}: <b>${fmtL(wk.per)}</b> · ${cmp}` : '',
+      bestTxt,
+      `≈ <b>${bottles(totH2O)}</b> · ${L('rekord dnia', 'record day')}: <b>${fmtL(maxDayH2O)}</b> (${fmtDayDM(recordWaterDay)})`,
+    ].filter(Boolean).map(x => `<li>${x}</li>`).join('');
+    $('#waterNote').textContent = L(`Szacunek z tokenów: ${WF.out} l na mln tokenów wyjścia, ${WF.in} l wejścia, ${WF.cw} l zapisu cache, ${WF.cr} l odczytu cache (z subagentami). Przelicznik i progi zbiorników w woda.json; publiczne szacunki różnią się nawet dziesięciokrotnie.`,
+      `Estimated from tokens: ${WF.out} l per million output tokens, ${WF.in} l input, ${WF.cw} l cache write, ${WF.cr} l cache read (with subagents). Rates and tank levels in woda.json; public estimates differ by up to ten times.`);
+  }
+
+  // a newly reached level: shown once per level in this browser, on the dashboard
+  let levelUpDone = false;
+  function levelUpCheck() {
+    if (levelUpDone) return;
+    levelUpDone = true;
+    const ni = levelAt(totH2O), got = ni < 0 ? LEVELS.length - 1 : ni - 1;
+    if (got < 0) return;
+    const KEY = 'cwTankLevel', lv = LEVELS[got];
+    const seen = parseFloat(store.get(KEY) || '0');
+    if (seen >= lv.l) return;
+    store.set(KEY, String(lv.l));
+    const next = LEVELS[got + 1];
+    const box = $('#levelUp');
+    box.innerHTML = vesselSvg(lv.icon, 1)
+      + `<div class="k">${L('Nowy poziom', 'New level')}</div><div class="n">${esc(lvName(lv))}</div>`
+      + `<div class="d">${L(`Twoja praca z AI zużyła już ponad ${fmtL(lv.l)} wody.`, `Your AI work has used more than ${fmtL(lv.l)} of water.`)}</div>`
+      + (next ? `<div class="x">${L('Następny', 'Next')}: ${esc(lvName(next))}, ${fmtL(next.l)} · ${L('kliknij, aby zamknąć', 'click to close')}</div>` : '');
+    box.hidden = false;
+    const close = () => { box.hidden = true; clearTimeout(timer); };
+    const timer = setTimeout(close, 8000);
+    box.onclick = close;
   }
 
   // ---------- dashboard: calendar heatmap ----------
@@ -705,7 +907,7 @@ footer { color: var(--muted); font-size: 12px; }
   }
 
   function renderDash() {
-    renderBars(); renderHeat();
+    renderBars(); renderHeat(); levelUpCheck();
   }
 
   // ---------- day view: list of days ----------
@@ -768,7 +970,9 @@ footer { color: var(--muted); font-size: 12px; }
     // the CSS transition makes the water rise or fall when switching days
     $('#tubeFill').style.height = Math.min(100, l / tubeMax * 100).toFixed(2) + '%';
     $('#dayWater').textContent = fmtL(l);
-    $('#dayWaterSub').innerHTML = l ? `≈ ${bottles(l)}<br>${fmtNum(l / maxDayH2O * 100)}% ${L('rekordu', 'of the record')}` : L('brak promptów', 'no prompts');
+    const before = waterBefore.has(selDay) ? waterBefore.get(selDay) : 0, li = levelAt(before), lv = LEVELS[li];
+    const tankTxt = l && lv ? `<br>${fmtPct(l, lv.l)} ${esc(lvOf(lv))}` : '';
+    $('#dayWaterSub').innerHTML = l ? `≈ ${bottles(l)}${tankTxt}<br>${fmtNum(l / maxDayH2O * 100)}% ${L('rekordu', 'of the record')}` : L('brak promptów', 'no prompts');
     $('#waterPanel').setAttribute('aria-label', `${L('Woda tego dnia', 'Water this day')}: ${fmtL(l)}`);
     $('#waterPanel').title = `${fmtL(l)} = ${poolsText(l)}\n${L('Skala: rekordowy dzień', 'Scale: record day')} ${fmtL(maxDayH2O)} (${fmtDayMed(recordWaterDay)})`;
   }

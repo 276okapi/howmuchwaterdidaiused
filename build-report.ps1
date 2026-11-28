@@ -609,6 +609,7 @@ $gapTicks = [long]$IdleGapMinutes * 60 * 1e7
 
 # --- water estimate (woda.json): litres per million tokens of each kind ---
 $water = @{ in = 20.0; cw = 20.0; cr = 2.0; out = 100.0; pool = 2500000.0 }
+$waterLevels = $null
 $waterPath = Join-Path $PSScriptRoot 'woda.json'
 if (Test-Path $waterPath) {
     try {
@@ -618,6 +619,7 @@ if (Test-Path $waterPath) {
             foreach ($k in 'in', 'cw', 'cr', 'out') { if ($wf.ContainsKey($k)) { $water[$k] = [double]$wf[$k] } }
         }
         if ($wj['basenOlimpijskiLitry']) { $water.pool = [double]$wj['basenOlimpijskiLitry'] }
+        if ($wj['poziomy']) { $waterLevels = $wj['poziomy'] }   # tank ladder on the dashboard
     }
     catch { Write-Warning "woda.json jest uszkodzony ($($_.Exception.Message)) - uzywam domyslnego przelicznika." }
 }
@@ -705,6 +707,7 @@ $meta['pricesChecked'] = [string]$prices.Checked
 $meta['pricesStatus']  = [string]$prices.Status
 $wm = [System.Collections.Generic.Dictionary[string,object]]::new()
 foreach ($k in 'in', 'cw', 'cr', 'out', 'pool') { $wm[$k] = [double]$water[$k] }
+if ($waterLevels) { $wm['levels'] = $waterLevels }
 $meta['water'] = $wm
 if ($unknownModels.Count) { $meta['unknownModels'] = [string](@($unknownModels) -join ', ') }
 $dataJson = $json.Serialize($sorted).Replace('</', '<\/')

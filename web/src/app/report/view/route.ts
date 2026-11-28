@@ -6,7 +6,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { getLastIngest, getTurns } from "@/lib/turns";
-import { WATER } from "@/lib/water";
+import { WATER, waterLevels } from "@/lib/water";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +44,11 @@ body.fit #viewDash>.card:has(#bars){order:2;grid-column:1/-1;height:clamp(240px,
 body.fit #bars{flex:1;min-height:120px;position:relative}
 body.fit #bars>svg{position:absolute;inset:0;width:100%;height:100%}
 body.fit #waterNote{display:none}
+/* the tank card: a smaller vessel, and on short screens only the two main facts */
+body.fit .tank-main{margin:6px 0}
+body.fit .tank-main .vessel{width:80px;height:60px}
+body.fit .water-facts{margin-top:4px}
+@media (max-height:950px){body.fit .water-facts li:nth-child(n+3){display:none}}
 body.fit #viewDash .head{margin-bottom:8px}
 </style>`;
 // tells the app which view is shown, so the address and the menu follow clicks inside the report
@@ -75,7 +80,7 @@ export async function GET() {
     prompts: turns.length,
     idleGap: 15,
     corrWindow: 30,
-    water: WATER,
+    water: { ...WATER, levels: await waterLevels() },
     online: true,
     lang,
   };
