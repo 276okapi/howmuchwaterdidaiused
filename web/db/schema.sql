@@ -51,3 +51,16 @@ CREATE TABLE IF NOT EXISTS cw_smtp (
   updated_at    DATETIME(3)      NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id)
 ) ENGINE=InnoDB;
+
+-- "About you", asked once after the first sign-in (/welcome) and editable on the Account page.
+-- Both answers are optional in practice: gender has "prefer not to say"; used only for aggregate stats.
+CREATE TABLE IF NOT EXISTS cw_profile (
+  user_id           VARCHAR(36)  NOT NULL,
+  gender            VARCHAR(20)  NOT NULL,
+  occupation        VARCHAR(30)  NOT NULL,
+  occupation_other  VARCHAR(100) NULL,
+  created_at        DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at        DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_cw_profile_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
+) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK

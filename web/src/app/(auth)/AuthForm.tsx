@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { pick, type Lang, type L as LFn } from "@/lib/i18n";
+import VerifyEmailCode from "@/components/VerifyEmailCode";
 
 const PROVIDER_LABEL: Record<string, string> = { google: "Google", github: "GitHub" };
 
@@ -22,6 +23,9 @@ export default function AuthForm({ mode, providers, lang }: { mode: "login" | "r
   const [busy, setBusy] = useState(false);
   const [showPw, setShowPw] = useState(false);
   const register = mode === "register";
+  // after sign-up the form slides away and the "enter the code from the e-mail" panel comes in
+  const [codeFor, setCodeFor] = useState<string | null>(null);
+  const goOn = () => { router.push(next); router.refresh(); };
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -31,15 +35,19 @@ export default function AuthForm({ mode, providers, lang }: { mode: "login" | "r
     const email = String(f.get("email") || "").trim();
     const password = String(f.get("password") || "");
     const res = register
-      ? await authClient.signUp.email({ email, password, name: String(f.get("name") || "").trim() || email.split("@")[0], callbackURL: "/account?verified=1" })
+      ? await authClient.signUp.email({ email, password, name: String(f.get("name") || "").trim() || email.split("@")[0] })
       : await authClient.signIn.email({ email, password });
     if (res.error) {
       setBusy(false);
       setError(translate(L, res.error.code, res.error.message));
       return;
     }
-    router.push(next);
-    router.refresh();
+    if (register) {
+      setBusy(false);
+      setCodeFor(email);
+      return;
+    }
+    goOn();
   }
 
   async function social(provider: string) {
@@ -50,6 +58,8 @@ export default function AuthForm({ mode, providers, lang }: { mode: "login" | "r
 
   return (
     <div className="auth-form">
+     <div className={`auth-slides${codeFor ? " at-code" : ""}`}>
+      <section className="auth-slide" inert={!!codeFor}>
       <nav className="auth-tabs" aria-label={L("Logowanie lub rejestracja", "Sign in or sign up")}>
         <Link href={`/login${q}`} aria-current={register ? undefined : "page"}>{L("Logowanie", "Sign in")}</Link>
         <Link href={`/register${q}`} aria-current={register ? "page" : undefined}>{L("Rejestracja", "Sign up")}</Link>
@@ -142,6 +152,14 @@ export default function AuthForm({ mode, providers, lang }: { mode: "login" | "r
         <Link href="/about">{L("Co znajdziesz po zalogowaniu", "What you get after signing in")}</Link>
         <Link href="/privacy">{L("Polityka prywatności", "Privacy policy")}</Link>
       </nav>
+      </section>
+      {register && (
+        <section className="auth-slide" inert={!codeFor} aria-live="polite">
+          <h2>{L("Sprawdź skrzynkę", "Check your inbox")}</h2>
+          {codeFor && <VerifyEmailCode email={codeFor} lang={lang} onDone={goOn} onLater={goOn} focusAfter={520} />}
+        </section>
+      )}
+     </div>
     </div>
   );
 }

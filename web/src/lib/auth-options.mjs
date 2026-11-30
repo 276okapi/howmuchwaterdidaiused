@@ -2,6 +2,7 @@
 // scripts/migrate.mjs. Plain JS on purpose, so the migration script can import it
 // with bare Node (no TypeScript build step on the hosting).
 import { apiKey } from "@better-auth/api-key";
+import { emailOTP } from "better-auth/plugins";
 import { getPool } from "./db.mjs";
 import { APP_NAME } from "./brand.mjs";
 import { langOf, sendMail } from "./mail.mjs";
@@ -48,6 +49,19 @@ export function apiKeyPlugin() {
   });
 }
 
+/** E-mail confirmation with a 6-digit code typed on the site (instead of a link): sent on sign-up
+ *  and from the Account page. Codes are valid for 10 minutes, 3 tries each. */
+export function emailOtpPlugin() {
+  return emailOTP({
+    otpLength: 6,
+    expiresIn: 10 * 60,
+    allowedAttempts: 3,
+    overrideDefaultEmailVerification: true,
+    sendVerificationOTP: ({ email, otp }, ctx) =>
+      sendMail("code", { to: email, code: otp, lang: langOf(ctx?.request ?? ctx) }),
+  });
+}
+
 /** Everything except plugins (plugins are added where their types are needed).
  * @returns {import("better-auth").BetterAuthOptions} */
 export function baseOptions() {
@@ -86,12 +100,8 @@ export function baseOptions() {
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: ({ user, url }, request) => sendMail("reset", { to: user.email, url, lang: langOf(request) }),
     },
-    emailVerification: {
-      sendOnSignUp: true,
-      autoSignInAfterVerification: true,
-      expiresIn: 24 * 60 * 60,
-      sendVerificationEmail: ({ user, url }, request) => sendMail("verify", { to: user.email, url, lang: langOf(request) }),
-    },
+    // the code itself is sent by emailOtpPlugin(), which replaces the link
+    emailVerification: { sendOnSignUp: true, autoSignInAfterVerification: true },
     socialProviders: socialProviders(),
 
     rateLimit: { enabled: true, storage: "database", modelName: `${TABLE_PREFIX}rate_limit` },
@@ -101,5 +111,5 @@ export function baseOptions() {
 
 /** Full options, used by scripts/migrate.mjs. Keep the plugin list in sync with src/lib/auth.ts. */
 export function authOptions() {
-  return { ...baseOptions(), plugins: [apiKeyPlugin()] };
+  return { ...baseOptions(), plugins: [apiKeyPlugin(), emailOtpPlugin()] };
 }
