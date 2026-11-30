@@ -45,6 +45,8 @@ export default function PolicyEn() {
           and the access tokens the provider passes on at sign-in.
         </li>
       </ul>
+      <p><b>A little about you.</b> After the first sign-in we ask for your gender (with “Prefer not to say”) and
+        what you do. You can change it any time on the Account page.</p>
       <p><b>Sessions and security.</b></p>
       <ul>
         <li>session ID, IP address, browser information (user agent) and session expiry time,</li>
@@ -77,6 +79,10 @@ export default function PolicyEn() {
           these options on in the installer or the agent settings. You can withdraw it at any time (section 4).
         </li>
         <li>
+          <b>Gender and occupation</b>: your consent (Art. 6(1)(a) GDPR), for aggregate stats and comparisons with
+          people in similar work. We don't show them to other users. You don't have to give your gender.
+        </li>
+        <li>
           <b>Security</b>, such as sign-in limits and server logs: our legitimate interest in protecting the site and
           accounts (Art. 6(1)(f) GDPR).
         </li>
@@ -106,7 +112,7 @@ export default function PolicyEn() {
       <ul>
         <li>the hosting company whose servers run the site: <Fill>[provider name, server country]</Fill>,</li>
         <li>
-          the e-mail provider we send address-confirmation and password-reset links through (your e-mail address and
+          the e-mail provider we send address-confirmation codes and password-reset links through (your e-mail address and
           the message): <Fill>[SMTP provider name]</Fill>,
         </li>
         <li>
