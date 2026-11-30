@@ -139,7 +139,7 @@ step "Budowanie"
 rm -rf "$WEB/.next"
 export NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS="--max-old-space-size=2048"
 if ! npm run build; then
-  die "budowanie nie powiodło się. Na hostingu współdzielonym zwykle brakuje pamięci: zbuduj u siebie (npm run build w web/) i wgraj katalog web/.next"
+  die "budowanie nie powiodło się (szczegóły wyżej). Jeśli to brak pamięci (Killed, heap out of memory), zbuduj u siebie (npm run build w web/) i wgraj katalog web/.next"
 fi
 ok "zbudowane"
 
