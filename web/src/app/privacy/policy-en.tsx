@@ -106,6 +106,10 @@ export default function PolicyEn() {
       <ul>
         <li>the hosting company whose servers run the site: <Fill>[provider name, server country]</Fill>,</li>
         <li>
+          the e-mail provider we send address-confirmation and password-reset links through (your e-mail address and
+          the message): <Fill>[SMTP provider name]</Fill>,
+        </li>
+        <li>
           Google or GitHub, if you sign in with them; they process data under their own privacy policies and may do so
           outside the European Economic Area.
         </li>
@@ -123,7 +127,8 @@ export default function PolicyEn() {
       <p>
         You have the right to access, correct and delete your data, to restrict its processing, to data portability and
         to object to processing based on legitimate interest. You can withdraw consent at any time; this does not affect
-        processing done before. To delete your account or use any other right, write to <Fill>[e-mail address]</Fill>.
+        processing done before. You can delete your account with all its data yourself on the Account page (“Delete account”).
+        To use any other right, write to <Fill>[e-mail address]</Fill>.
       </p>
       <p>
         You can also complain to a data protection authority, in Poland the President of the Personal Data Protection

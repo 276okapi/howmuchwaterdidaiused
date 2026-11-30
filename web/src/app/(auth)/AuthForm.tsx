@@ -15,7 +15,8 @@ type Provider = { id: string; enabled: boolean };
 export default function AuthForm({ mode, providers, lang }: { mode: "login" | "register"; providers: Provider[]; lang: Lang }) {
   const L = pick(lang);
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
   const q = next === "/dashboard" ? "" : `?next=${encodeURIComponent(next)}`;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ export default function AuthForm({ mode, providers, lang }: { mode: "login" | "r
     const email = String(f.get("email") || "").trim();
     const password = String(f.get("password") || "");
     const res = register
-      ? await authClient.signUp.email({ email, password, name: String(f.get("name") || "").trim() || email.split("@")[0] })
+      ? await authClient.signUp.email({ email, password, name: String(f.get("name") || "").trim() || email.split("@")[0], callbackURL: "/account?verified=1" })
       : await authClient.signIn.email({ email, password });
     if (res.error) {
       setBusy(false);
@@ -54,6 +55,8 @@ export default function AuthForm({ mode, providers, lang }: { mode: "login" | "r
         <Link href={`/register${q}`} aria-current={register ? "page" : undefined}>{L("Rejestracja", "Sign up")}</Link>
       </nav>
 
+      {params.get("deleted") && <p className="notice">{L("Konto zostało usunięte razem z danymi.", "Your account and its data have been deleted.")}</p>}
+      {params.get("reset") && <p className="notice">{L("Hasło zmienione. Zaloguj się nowym hasłem.", "Password changed. Sign in with your new password.")}</p>}
       <h2>{register ? L("Załóż konto", "Create an account") : L("Zaloguj się", "Sign in")}</h2>
       <p className="lead">
         {register
@@ -114,6 +117,7 @@ export default function AuthForm({ mode, providers, lang }: { mode: "login" | "r
             </button>
           </span>
           {register && <span className="hint">{L("Co najmniej 10 znaków.", "At least 10 characters.")}</span>}
+          {!register && <Link className="forgot" href="/forgot-password">{L("Nie pamiętasz hasła?", "Forgot your password?")}</Link>}
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         {register && (

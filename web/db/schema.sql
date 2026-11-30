@@ -29,3 +29,25 @@ CREATE TABLE IF NOT EXISTS cw_agent_key (
   PRIMARY KEY (user_id),
   CONSTRAINT fk_cw_agent_key_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
 ) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
+
+-- Outgoing e-mail (password reset, e-mail confirmation). One row with id = 1, set directly in the
+-- database for now, e.g.:
+--   INSERT INTO cw_smtp (id, host, port, secure, username, password, from_address, from_name)
+--   VALUES (1, 'mail.example.com', 465, 1, 'no-reply@example.com', 'secret', 'no-reply@example.com', 'howmuchwaterdidaiused')
+--   ON DUPLICATE KEY UPDATE host = VALUES(host), port = VALUES(port), secure = VALUES(secure),
+--     username = VALUES(username), password = VALUES(password), from_address = VALUES(from_address), from_name = VALUES(from_name);
+-- secure = 1 for port 465 (SSL), 0 for 587 (STARTTLS). enabled = 0 turns sending off.
+-- Without a row (or with enabled = 0) the site writes the links to the server log instead of sending them.
+CREATE TABLE IF NOT EXISTS cw_smtp (
+  id            TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  enabled       TINYINT(1)       NOT NULL DEFAULT 1,
+  host          VARCHAR(255)     NOT NULL,
+  port          SMALLINT UNSIGNED NOT NULL DEFAULT 465,
+  secure        TINYINT(1)       NOT NULL DEFAULT 1,
+  username      VARCHAR(255)     NULL,
+  password      VARCHAR(255)     NULL,
+  from_address  VARCHAR(255)     NOT NULL,
+  from_name     VARCHAR(255)     NULL,
+  updated_at    DATETIME(3)      NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id)
+) ENGINE=InnoDB;

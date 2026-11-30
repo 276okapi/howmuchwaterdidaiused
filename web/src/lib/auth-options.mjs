@@ -4,6 +4,7 @@
 import { apiKey } from "@better-auth/api-key";
 import { getPool } from "./db.mjs";
 import { APP_NAME } from "./brand.mjs";
+import { langOf, sendMail } from "./mail.mjs";
 
 /** Prefix for every table of this project, so it can share an existing database. */
 export const TABLE_PREFIX = "cw_";
@@ -56,7 +57,18 @@ export function baseOptions() {
     secret: process.env.BETTER_AUTH_SECRET,
     database: getPool(),
 
-    user: { modelName: `${TABLE_PREFIX}user` },
+    user: {
+      modelName: `${TABLE_PREFIX}user`,
+      // "Delete account" on the Account page: password (or a fresh sign-in for Google/GitHub accounts)
+      deleteUser: {
+        enabled: true,
+        // sessions, sign-in accounts, prompts and the agent key go by ON DELETE CASCADE; API keys have no FK
+        beforeDelete: async user => {
+          await getPool().query(`DELETE FROM ${TABLE_PREFIX}apikey WHERE referenceId = ?`, [user.id]);
+          await getPool().query(`DELETE FROM ${TABLE_PREFIX}verification WHERE identifier LIKE ?`, [`%${user.email}%`]).catch(() => {});
+        },
+      },
+    },
     session: { modelName: `${TABLE_PREFIX}session` },
     account: {
       modelName: `${TABLE_PREFIX}account`,
@@ -68,8 +80,17 @@ export function baseOptions() {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 10,
-      // TODO: turn on once SMTP is configured (sendVerificationEmail / sendResetPassword)
+      // not required: an unconfirmed address can still sign in (the Account page asks to confirm it)
       requireEmailVerification: false,
+      resetPasswordTokenExpiresIn: 60 * 60,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: ({ user, url }, request) => sendMail("reset", { to: user.email, url, lang: langOf(request) }),
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      autoSignInAfterVerification: true,
+      expiresIn: 24 * 60 * 60,
+      sendVerificationEmail: ({ user, url }, request) => sendMail("verify", { to: user.email, url, lang: langOf(request) }),
     },
     socialProviders: socialProviders(),
 
