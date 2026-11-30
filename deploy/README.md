@@ -1,4 +1,34 @@
-# Wdrożenie na serwer Ubuntu (gałąź `deploy`)
+# Wdrożenie (gałąź `deploy`)
+
+Dwa skrypty, zależnie od serwera:
+- **hosting z cPanelem i Node.js Selector (CloudLinux)**, bez dostępu root: `bash deploy/cpanel.sh`
+- **własny serwer Ubuntu (VPS) z root:** `sudo bash deploy/install.sh` (opis niżej)
+
+## Hosting z cPanelem (np. howmuchwaterdidaiused.sikorajakub.pl)
+
+1. Domena (albo subdomena) musi już być dodana w cPanelu.
+2. W terminalu (cPanel → Terminal albo SSH), w katalogu domowym, **nie** w katalogu domeny:
+   ```bash
+   cd ~
+   git clone -b deploy https://github.com/276okapi/howmuchwaterdidaiused.git
+   cd howmuchwaterdidaiused
+   bash deploy/cpanel.sh --domain howmuchwaterdidaiused.sikorajakub.pl
+   ```
+   Katalog domeny (np. `~/howmuchwaterdidaiused.sikorajakub.pl`) jest publiczny: nie klonuj tam repozytorium,
+   bo plik `web/.env` z hasłami dałoby się pobrać. Skrypt odmówi pracy w takim miejscu.
+
+Skrypt sam:
+- zakłada bazę i użytkownika `<użytkownik cPanel>_hmw` z losowym hasłem (uapi),
+- tworzy aplikację Node.js 22 (Setup Node.js App) na tej domenie: katalog `~/howmuchwaterdidaiused/web`, plik `server.js`,
+- zapisuje `web/.env` (adres strony, baza, losowy sekret),
+- instaluje zależności, buduje aplikację, zakłada tabele i restartuje aplikację.
+
+Aktualizacja: `cd ~/howmuchwaterdidaiused && git pull && bash deploy/cpanel.sh` (domena jest zapamiętana w `.env`).
+
+Jeśli budowanie skończy się błędem braku pamięci (limit hostingu), zbuduj aplikację na swoim komputerze
+(`npm run build` w `web/`) i wgraj katalog `web/.next` na serwer, potem w panelu Setup Node.js App: Restart.
+
+# Serwer Ubuntu z root (VPS)
 
 Działa na czystym Ubuntu 22.04 lub 24.04 (VPS, min. 1 GB RAM; przy mniejszej pamięci skrypt sam doda swap).
 
