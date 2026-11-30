@@ -23,6 +23,8 @@ const linkedRoot = rootForLinkedModules();
 /** @type {import("next").NextConfig} */
 const nextConfig = {
   ...(linkedRoot ? { turbopack: { root: linkedRoot }, outputFileTracingRoot: linkedRoot } : {}),
+  // shared hosting limits processes and memory: NEXT_BUILD_CPUS=1 builds with one worker (set by deploy/cpanel.sh)
+  ...(Number(process.env.NEXT_BUILD_CPUS) > 0 ? { experimental: { cpus: Number(process.env.NEXT_BUILD_CPUS) } } : {}),
   // mysql2 is a Node driver: keep it out of the bundle
   serverExternalPackages: ["mysql2"],
   poweredByHeader: false,

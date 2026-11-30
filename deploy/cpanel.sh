@@ -137,7 +137,8 @@ ok "zainstalowane"
 
 step "Budowanie"
 rm -rf "$WEB/.next"
-export NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS="--max-old-space-size=2048"
+# one build worker: shared hosting (CloudLinux LVE) kills the build when it starts a worker per CPU
+export NEXT_TELEMETRY_DISABLED=1 NEXT_BUILD_CPUS=1 NODE_OPTIONS="--max-old-space-size=1536"
 if ! npm run build; then
   die "budowanie nie powiodło się (szczegóły wyżej). Jeśli to brak pamięci (Killed, heap out of memory), zbuduj u siebie (npm run build w web/) i wgraj katalog web/.next"
 fi
