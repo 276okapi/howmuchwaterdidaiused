@@ -116,6 +116,10 @@ export default function PolicyPl() {
             firmie hostingowej, na której serwerach działa serwis: <Fill>[nazwa dostawcy, kraj serwerów]</Fill>,
           </li>
           <li>
+            dostawcy poczty, przez którego wysyłamy wiadomości z linkiem do potwierdzenia adresu i do zmiany hasła
+            (adres e-mail i treść wiadomości): <Fill>[nazwa dostawcy SMTP]</Fill>,
+          </li>
+          <li>
             Google albo GitHub, jeśli logujesz się przez nich; przetwarzają oni dane według własnych polityk
             prywatności i mogą to robić także poza Europejskim Obszarem Gospodarczym.
           </li>
@@ -133,8 +137,9 @@ export default function PolicyPl() {
         <p>
           Masz prawo dostępu do swoich danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przeniesienia
           oraz sprzeciwu wobec przetwarzania opartego na prawnie uzasadnionym interesie. Zgodę możesz wycofać
-          w każdej chwili; nie wpływa to na zgodność z prawem wcześniejszego przetwarzania. Aby usunąć konto albo
-          skorzystać z innych praw, napisz na <Fill>[adres e-mail]</Fill>.
+          w każdej chwili; nie wpływa to na zgodność z prawem wcześniejszego przetwarzania. Konto razem ze wszystkimi
+          danymi usuniesz sam w zakładce Konto („Usuń konto”). Aby skorzystać z innych praw, napisz na{" "}
+          <Fill>[adres e-mail]</Fill>.
         </p>
         <p>
           Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych (ul. Stawki 2, 00-193 Warszawa).

@@ -12,9 +12,11 @@ służy do podglądu własnego raportu bez serwera.
 | Adres | Opis |
 |---|---|
 | `/register`, `/login` | Rejestracja i logowanie: e-mail + hasło, Google, GitHub (przyciski OAuth pokazują się po ustawieniu kluczy w `.env`) |
-| `/dashboard`, `/dni`, `/prompty` | Raport zalogowanego użytkownika, trzy widoki (szablon z `report-template.html` w ramce `/report/view`) |
+| `/forgot-password`, `/reset-password` | „Nie pamiętasz hasła?”: link e-mailem, potem nowe hasło (wymaga SMTP, patrz niżej) |
+| `/dashboard`, `/days`, `/prompts` | Raport zalogowanego użytkownika, trzy widoki (szablon z `report-template.html` w ramce `/report/view`) |
 | `/agent` | Instalacja agenta: instalator `.exe` z okienkiem albo ręcznie (agent w jednym pliku do skopiowania) |
-| `/account` | Dane konta, sposoby logowania, klucz agenta i „Wygeneruj nowy klucz” |
+| `/account` | Dane konta, potwierdzenie adresu e-mail, klucz agenta i „Wygeneruj nowy klucz”, „Usuń konto” |
+| `/about`, `/privacy` | Strony publiczne: co jest w serwisie i polityka prywatności |
 
 Po zalogowaniu każda strona ma wysuwane z lewej menu: Pulpit, Raporty (Dni, Prompty), Agent, Konto,
 a na dole „Wyloguj” i przełącznik motywu (auto / jasny / ciemny, zapamiętany w przeglądarce).
@@ -133,6 +135,34 @@ Do każdego środowiska najlepiej utworzyć osobną aplikację OAuth.
 Konta z tym samym, zweryfikowanym adresem e-mail są łączone, więc ta sama osoba może
 się logować na kilka sposobów.
 
+## Wysyłka e-maili (SMTP)
+
+Strona wysyła dwa rodzaje wiadomości: link do potwierdzenia adresu (po rejestracji i z zakładki Konto)
+oraz link do ustawienia nowego hasła („Nie pamiętasz hasła?” przy logowaniu). Język wiadomości jest
+taki, jak język strony u osoby, która ją wywołała.
+
+Ustawienia serwera pocztowego są na razie w bazie danych, w tabeli `cw_smtp` (jeden wiersz, `id = 1`).
+Tabela tworzy się sama; ustawienia wpisz np. w phpMyAdmin:
+
+```sql
+INSERT INTO cw_smtp (id, host, port, secure, username, password, from_address, from_name)
+VALUES (1, 'mail.twojadomena.pl', 465, 1, 'no-reply@twojadomena.pl', 'HASLO',
+        'no-reply@twojadomena.pl', 'howmuchwaterdidaiused')
+ON DUPLICATE KEY UPDATE host = VALUES(host), port = VALUES(port), secure = VALUES(secure),
+  username = VALUES(username), password = VALUES(password),
+  from_address = VALUES(from_address), from_name = VALUES(from_name);
+```
+
+- `secure = 1` dla portu 465 (SSL), `secure = 0` dla 587 (STARTTLS).
+- `enabled = 0` wyłącza wysyłkę bez kasowania ustawień.
+- Zmiany działają po najwyżej minucie, bez restartu aplikacji.
+- Bez wiersza (albo z `enabled = 0`) linki trafiają do logu serwera (`[mail] SMTP is not set …`),
+  co wystarcza do testów lokalnych.
+- Hasło SMTP leży w tabeli jawnym tekstem: daj do niej dostęp tylko aplikacji.
+
+Potwierdzenie adresu nie jest wymagane do logowania; niepotwierdzony adres widać w zakładce Konto
+z przyciskiem do ponownego wysłania linku.
+
 ## Wdrożenie na hosting z cPanelem
 
 Hosting musi mieć w cPanelu **Setup Node.js App** (Node.js 20.12 lub nowszy).
@@ -184,19 +214,19 @@ web/
     │   └── turns.ts           # walidacja i zapis metryk
     ├── components/            # AppShell + SideMenu (menu po zalogowaniu)
     └── app/
-        ├── (auth)/login, register
-        ├── (raport)/          # /dashboard, /days, /prompty: wspólna ramka z raportem
-        ├── raport/widok/      # HTML raportu z danymi użytkownika (zawartość ramki)
+        ├── (auth)/            # login, register, forgot-password, reset-password
+        ├── (report)/          # /dashboard, /days, /prompts: wspólna ramka z raportem
+        ├── report/view/       # HTML raportu z danymi użytkownika (zawartość ramki)
         ├── agent/             # instalacja agenta
         ├── api/agent/         # instalator, pliki agenta, agent w jednym pliku, nowy klucz
-        ├── konto/             # dane konta
+        ├── account/           # dane konta, potwierdzenie e-maila, usuwanie konta
+        ├── about/, privacy/   # strony publiczne
         └── api/ingest, api/auth
 ```
 
 ## Do zrobienia później
 
-- Wysyłka maili (SMTP): weryfikacja adresu e-mail i reset hasła
-  (`requireEmailVerification` w `src/lib/auth-options.mjs`)
+- Ustawienia SMTP w panelu administratora (teraz tylko w bazie, tabela `cw_smtp`)
 - Agent dla macOS / Linux i kolejne źródła (Codex CLI, Gemini CLI, Cursor, Copilot)
 - Wspólny przelicznik wody liczony na serwerze (teraz wartość `h2o` przychodzi z komputera)
 - Rankingi i grupy
