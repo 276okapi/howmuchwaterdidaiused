@@ -1,0 +1,53 @@
+-- Application tables (Better Auth tables are created by `npm run migrate` from its config).
+-- Every table has the cw_ prefix, so the app can live in an existing database.
+-- Works on MySQL 5.7+/8.x and MariaDB 10.5+. Create the database as utf8mb4.
+
+-- One row = one prompt ("turn") of one user: metrics only, never the prompt text.
+CREATE TABLE IF NOT EXISTS cw_turn (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id     VARCHAR(36)     NOT NULL,
+  sid         VARCHAR(64)     NOT NULL,
+  started_at  DATETIME(3)     NOT NULL,
+  data        JSON            NOT NULL,
+  created_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_cw_turn (user_id, sid, started_at),
+  KEY ix_cw_turn_user_time (user_id, started_at),
+  CONSTRAINT fk_cw_turn_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
+) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
+
+-- The agent key of each user: one API key that the site writes into the installer and the
+-- one-file agent. Better Auth keeps only a hash of API keys, so the key itself is kept here
+-- encrypted (AES-256-GCM, key derived from BETTER_AUTH_SECRET) to embed it on every download.
+-- "Generate a new key" on the Konto page revokes all API keys of the user and makes a new one.
+CREATE TABLE IF NOT EXISTS cw_agent_key (
+  user_id     VARCHAR(36)   NOT NULL,
+  apikey_id   VARCHAR(36)   NOT NULL,
+  key_enc     TEXT          NOT NULL,
+  created_at  DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_cw_agent_key_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
+) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
+
+-- Outgoing e-mail (password reset, e-mail confirmation). One row with id = 1, set directly in the
+-- database for now, e.g.:
+--   INSERT INTO cw_smtp (id, host, port, secure, username, password, from_address, from_name)
+--   VALUES (1, 'mail.example.com', 465, 1, 'no-reply@example.com', 'secret', 'no-reply@example.com', 'howmuchwaterdidaiused')
+--   ON DUPLICATE KEY UPDATE host = VALUES(host), port = VALUES(port), secure = VALUES(secure),
+--     username = VALUES(username), password = VALUES(password), from_address = VALUES(from_address), from_name = VALUES(from_name);
+-- secure = 1 for port 465 (SSL), 0 for 587 (STARTTLS). enabled = 0 turns sending off.
+-- Without a row (or with enabled = 0) the site writes the links to the server log instead of sending them.
+CREATE TABLE IF NOT EXISTS cw_smtp (
+  id            TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  enabled       TINYINT(1)       NOT NULL DEFAULT 1,
+  host          VARCHAR(255)     NOT NULL,
+  port          SMALLINT UNSIGNED NOT NULL DEFAULT 465,
+  secure        TINYINT(1)       NOT NULL DEFAULT 1,
+  username      VARCHAR(255)     NULL,
+  password      VARCHAR(255)     NULL,
+  from_address  VARCHAR(255)     NOT NULL,
+  from_name     VARCHAR(255)     NULL,
+  updated_at    DATETIME(3)      NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id)
+) ENGINE=InnoDB;

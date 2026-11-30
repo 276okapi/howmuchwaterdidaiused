@@ -31,6 +31,7 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File .\build-report.ps1
   powershell -NoProfile -ExecutionPolicy Bypass -File .\build-report.ps1 -Full
   powershell -NoProfile -ExecutionPolicy Bypass -File .\build-report.ps1 -NoPriceUpdate
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\build-report.ps1 -JsonOut dane.json   # only data, no report
 #>
 param(
     [string]$ProjectsDir = (Join-Path $env:USERPROFILE '.claude\projects'),
@@ -43,7 +44,10 @@ param(
     [switch]$Full,
     # Do not download the price list (use the prices already saved in ceny.json).
     [switch]$NoPriceUpdate,
-    [string]$PriceUrl = 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json'
+    [string]$PriceUrl = 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json',
+    # Write only the data as JSON ({"meta": ..., "turns": [...]}) to this file, without raport.html and prompty.csv.
+    # Used by the AI Water Tracker agent (sync.ps1), which only sends data and keeps no report on the computer.
+    [string]$JsonOut
 )
 
 $ErrorActionPreference = 'Stop'
@@ -495,7 +499,7 @@ $turns = New-Object System.Collections.Generic.List[object]
 $rxWord = [regex]::new('\S+')
 # prompt-text analysis: what you typed yourself, without pastes, code, links and file paths
 $rxNoise = [regex]::new('(?s)<pasted_content\b[^>]*>.*?(</pasted_content\b[^>]*>|$)|```.*?(```|$)|`[^`]*`|https?://\S+|\S*[\\/]\S*|<[^>]+>')
-$rxTok = [regex]::new("\p{L}+(?:['’\-]\p{L}+)*")
+$rxTok = [regex]::new("\p{L}+(?:['\u2019\-]\p{L}+)*")   # \u2019 = typographic apostrophe (file stays ASCII-only)
 $MaxWords = 300
 
 function Get-PromptWords([string]$text) {
@@ -605,6 +609,7 @@ $gapTicks = [long]$IdleGapMinutes * 60 * 1e7
 
 # --- water estimate (woda.json): litres per million tokens of each kind ---
 $water = @{ in = 20.0; cw = 20.0; cr = 2.0; out = 100.0; pool = 2500000.0 }
+$waterLevels = $null
 $waterPath = Join-Path $PSScriptRoot 'woda.json'
 if (Test-Path $waterPath) {
     try {
@@ -614,6 +619,7 @@ if (Test-Path $waterPath) {
             foreach ($k in 'in', 'cw', 'cr', 'out') { if ($wf.ContainsKey($k)) { $water[$k] = [double]$wf[$k] } }
         }
         if ($wj['basenOlimpijskiLitry']) { $water.pool = [double]$wj['basenOlimpijskiLitry'] }
+        if ($wj['poziomy']) { $waterLevels = $wj['poziomy'] }   # tank ladder on the dashboard
     }
     catch { Write-Warning "woda.json jest uszkodzony ($($_.Exception.Message)) - uzywam domyslnego przelicznika." }
 }
@@ -701,10 +707,17 @@ $meta['pricesChecked'] = [string]$prices.Checked
 $meta['pricesStatus']  = [string]$prices.Status
 $wm = [System.Collections.Generic.Dictionary[string,object]]::new()
 foreach ($k in 'in', 'cw', 'cr', 'out', 'pool') { $wm[$k] = [double]$water[$k] }
+if ($waterLevels) { $wm['levels'] = $waterLevels }
 $meta['water'] = $wm
 if ($unknownModels.Count) { $meta['unknownModels'] = [string](@($unknownModels) -join ', ') }
 $dataJson = $json.Serialize($sorted).Replace('</', '<\/')
 $metaJson = $json.Serialize($meta)
+if ($JsonOut) {
+    [IO.File]::WriteAllText($JsonOut, '{"meta":' + $metaJson + ',"turns":' + $dataJson + '}', $utf8)
+    Write-Host ("Sesji: {0}, promptow: {1}, czas: {2:N1} s; dane: {3}" -f $sessions.Count, $sorted.Count, $sw.Elapsed.TotalSeconds, $JsonOut)
+    if ($unknownModels.Count) { Write-Warning "Brak ceny dla modeli: $(@($unknownModels) -join ', ')" }
+    return
+}
 
 $template = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'report-template.html'), [Text.Encoding]::UTF8)
 $html = $template.Replace('/*__DATA__*/[]', $dataJson).Replace('/*__META__*/{}', $metaJson)
