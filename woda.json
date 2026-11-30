@@ -6,5 +6,20 @@
     "cr": 2,
     "out": 100
   },
-  "basenOlimpijskiLitry": 2500000
+  "basenOlimpijskiLitry": 2500000,
+  "_poziomy": "Drabina zbiornikow na Pulpicie: kolejne progi lacznej wody. litry = pojemnosc, ikona = rysunek (glass, bottle, kettle, bucket, shower, bathtub, barrel, baths, showers, gardenpool, ibc, tanker, pool25, olympic), pl / en = nazwa, plD = nazwa w dopelniaczu (\"9% mauzera\"). Pojemnosci sa przyblizone.",
+  "poziomy": [
+    { "litry": 0.25, "ikona": "glass", "pl": "Szklanka", "plD": "szklanki", "en": "Glass" },
+    { "litry": 0.5, "ikona": "bottle", "pl": "Butelka", "plD": "butelki", "en": "Bottle" },
+    { "litry": 1.7, "ikona": "kettle", "pl": "Czajnik", "plD": "czajnika", "en": "Kettle" },
+    { "litry": 10, "ikona": "bucket", "pl": "Wiadro", "plD": "wiadra", "en": "Bucket" },
+    { "litry": 50, "ikona": "shower", "pl": "Prysznic (5 min)", "plD": "prysznica (5 min)", "en": "Shower (5 min)" },
+    { "litry": 150, "ikona": "bathtub", "pl": "Wanna", "plD": "wanny", "en": "Bathtub" },
+    { "litry": 200, "ikona": "barrel", "pl": "Beczka", "plD": "beczki", "en": "Barrel" },
+    { "litry": 1050, "ikona": "baths", "pl": "Tydzień kąpieli (7 wanien)", "plD": "tygodnia kąpieli", "en": "A week of baths (7 tubs)" },
+    { "litry": 5600, "ikona": "gardenpool", "pl": "Basen ogrodowy", "plD": "basenu ogrodowego", "en": "Garden pool" },
+    { "litry": 18250, "ikona": "showers", "pl": "Rok pryszniców (365 × 5 min)", "plD": "roku pryszniców", "en": "A year of showers (365 × 5 min)" },
+    { "litry": 500000, "ikona": "pool25", "pl": "Basen szkolny (25 m)", "plD": "basenu szkolnego (25 m)", "en": "School pool (25 m)" },
+    { "litry": 2500000, "ikona": "olympic", "pl": "Basen olimpijski", "plD": "basenu olimpijskiego", "en": "Olympic pool" }
+  ]
 }
