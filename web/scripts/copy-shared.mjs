@@ -46,3 +46,11 @@ if (copy(path.join(repo, "agent", "unix", "howmuchwaterdidaiused.py"), path.join
 } else if (!existsSync(path.join(web, "agent-dist", "unix", "howmuchwaterdidaiused.py"))) {
   console.warn("Brak ../agent/unix/howmuchwaterdidaiused.py: agent dla macOS / Linux nie będzie działać");
 }
+
+// desktop app (macOS / Linux), when it was built here with `cd agent/desktop && npm run dist`
+// (or the files were put into agent/desktop/dist/); otherwise AGENT_APP_URL in .env can point to them
+const appSrc = path.join(repo, "agent", "desktop", "dist");
+const appFiles = ["howmuchwaterdidaiused-mac-arm64.dmg", "howmuchwaterdidaiused-mac-x64.dmg",
+  "howmuchwaterdidaiused-linux-x86_64.AppImage", "howmuchwaterdidaiused-linux-amd64.deb"];
+const copied = appFiles.filter(f => copy(path.join(appSrc, f), path.join(web, "agent-dist", "desktop")));
+if (copied.length) console.log(`agent/desktop/dist (${copied.length}) -> web/agent-dist/desktop/`);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""howmuchwaterdidaiused - agent for macOS and Linux (Python 3.8+, standard library only).
+"""howmuchwaterdidaiused - webhook for macOS and Linux (Python 3.8+, standard library only).
 
 Counts the stats of your work with an AI assistant on this computer (Claude Code for now) and
 sends them to your account. It shows nothing and saves no reports; you see the report on the site.
@@ -8,9 +8,9 @@ sends them to your account. It shows nothing and saves no reports; you see the r
     python3 howmuchwaterdidaiused.py               send new data now
     python3 howmuchwaterdidaiused.py --all         send the whole history again
     python3 howmuchwaterdidaiused.py --status      what is set up, last log lines
-    python3 howmuchwaterdidaiused.py --uninstall   stop sending in the background and remove the agent
+    python3 howmuchwaterdidaiused.py --uninstall   stop sending in the background and remove the webhook
 
-It computes exactly what the Windows agent (build-report.ps1 + sync.ps1) computes, so reports from
+It computes exactly what the Windows webhook (build-report.ps1 + sync.ps1) computes, so reports from
 different computers line up. Working folder: ~/Library/Application Support/howmuchwaterdidaiused (macOS),
 ${XDG_DATA_HOME:-~/.local/share}/howmuchwaterdidaiused (Linux).
 """
@@ -130,16 +130,16 @@ def net_round(x, digits=0):
 # ----------------------------------------------------------------------------------------------
 LANG = "pl"
 MSG = {
-    "no_key": ("Brak adresu strony albo klucza API. Pobierz agenta ponownie ze strony (zakładka Agent).",
-               "No site address or API key. Download the agent again from the site (Agent page)."),
+    "no_key": ("Brak adresu strony albo klucza API. Pobierz webhook ponownie ze strony (zakładka Webhook).",
+               "No site address or API key. Download the webhook again from the site (Webhook page)."),
     "no_source": ("Żadne obsługiwane źródło danych nie jest włączone (sources). Nic do wysłania.",
                   "No supported data source is switched on (sources). Nothing to send."),
     "no_projects": ("Nie ma jeszcze transkryptów Claude Code ({}). Wyślę dane, gdy się pojawią.",
                     "No Claude Code transcripts yet ({}). Data will be sent once they appear."),
     "sent": ("Wysłano {} z {} promptów: przyjęte {}", "Sent {} of {} prompts: accepted {}"),
     "rejected": (", odrzucone {}", ", rejected {}"),
-    "key_401": ("Serwer nie przyjął klucza API (401). Na stronie wygenerowano nowy klucz: pobierz agenta ponownie (zakładka Agent).",
-                "The server did not accept the API key (401). A new key was generated on the site: download the agent again (Agent page)."),
+    "key_401": ("Serwer nie przyjął klucza API (401). Na stronie wygenerowano nowy klucz: pobierz webhook ponownie (zakładka Webhook).",
+                "The server did not accept the API key (401). A new key was generated on the site: download the webhook again (Webhook page)."),
     "send_fail": ("Nie udało się wysłać danych na {} ({}).", "Could not send the data to {} ({})."),
     "ssl_hint": (" Na macOS z Pythonem z python.org uruchom raz 'Install Certificates.command' z folderu Python w Aplikacjach.",
                  " On macOS with Python from python.org, run 'Install Certificates.command' from the Python folder in Applications once."),
@@ -756,7 +756,7 @@ class Agent:
 
     def config(self):
         """Settings from config.json (written by --install); the address and the key always come from
-        this file's embedded part when there is one, so a freshly downloaded agent replaces an old key."""
+        this file's embedded part when there is one, so a freshly downloaded webhook replaces an old key."""
         cfg = {"sources": ["claude-code"], "shareText": False, "shareProjects": False, "interval": "1h", "lang": "pl"}
         if isinstance(AGENT_CONFIG, dict):
             cfg.update(AGENT_CONFIG)
@@ -969,11 +969,11 @@ def schedule_linux(script, interval):
         d = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "systemd", "user")
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, APP + ".service"), "w", encoding="utf-8") as f:
-            f.write("[Unit]\nDescription=howmuchwaterdidaiused agent: send AI usage stats\nAfter=network-online.target\n\n"
+            f.write("[Unit]\nDescription=howmuchwaterdidaiused webhook: send AI usage stats\nAfter=network-online.target\n\n"
                     "[Service]\nType=oneshot\nExecStart=%s %s --quiet\nNice=10\nIOSchedulingClass=idle\n" % (sys.executable, _sq(script)))
         when = "OnCalendar=*-*-* 17:30:00" if interval == "1d" else "OnBootSec=5min\nOnUnitActiveSec=%ds" % INTERVALS[interval]
         with open(os.path.join(d, APP + ".timer"), "w", encoding="utf-8") as f:
-            f.write("[Unit]\nDescription=howmuchwaterdidaiused agent timer\n\n[Timer]\n%s\nPersistent=true\n"
+            f.write("[Unit]\nDescription=howmuchwaterdidaiused webhook timer\n\n[Timer]\n%s\nPersistent=true\n"
                     "RandomizedDelaySec=60\n\n[Install]\nWantedBy=timers.target\n" % when)
         run(["systemctl", "--user", "daemon-reload"])
         run(["systemctl", "--user", "enable", "--now", APP + ".timer"])
@@ -1030,11 +1030,11 @@ def install(agent, yes=False):
     LANG = "en" if cfg.get("lang") == "en" else "pl"
     if not cfg.get("server") or not cfg.get("apiKey"):
         raise RuntimeError(t("no_key"))
-    print("\n  howmuchwaterdidaiused  ·  %s\n" % L("instalacja agenta", "agent setup"))
+    print("\n  howmuchwaterdidaiused  ·  %s\n" % L("instalacja webhooka", "webhook setup"))
     print(L("Źródło danych: Claude Code (%s)", "Data source: Claude Code (%s)") % projects_dir())
     if not os.path.isdir(projects_dir()):
-        print(L("  Nie ma tam jeszcze transkryptów - agent wyśle dane, gdy się pojawią.",
-                "  No transcripts there yet - the agent sends data once they appear."))
+        print(L("  Nie ma tam jeszcze transkryptów - webhook wyśle dane, gdy się pojawią.",
+                "  No transcripts there yet - the webhook sends data once they appear."))
     print()
     interval = cfg.get("interval") if cfg.get("interval") in INTERVALS else "1h"
     share_text, share_projects = cfg.get("shareText") is True, cfg.get("shareProjects") is True
@@ -1067,7 +1067,7 @@ def install(agent, yes=False):
         if linger.endswith("=no"):
             print(L("  (działa, gdy jesteś zalogowany; żeby także bez logowania: sudo loginctl enable-linger $USER)",
                     "  (runs while you are logged in; to run without a login too: sudo loginctl enable-linger $USER)"))
-    print(L("Agent: %s", "Agent: %s") % target)
+    print(L("Webhook: %s", "Webhook: %s") % target)
     print()
     print(L("Pierwsze wysłanie danych...", "First send..."))
     agent.sync(send_all=True)
@@ -1082,7 +1082,7 @@ def uninstall(agent, yes=False):
     LANG = "en" if agent.config().get("lang") == "en" else "pl"
     removed = unschedule()
     print(L("Wysyłanie w tle wyłączone", "Background sending stopped") + (" (%s)." % ", ".join(removed) if removed else "."))
-    if yes or ask(L("Usunąć też folder agenta (%s)?", "Also remove the agent folder (%s)?") % agent.work, True):
+    if yes or ask(L("Usunąć też folder webhooka (%s)?", "Also remove the webhook folder (%s)?") % agent.work, True):
         shutil.rmtree(agent.work, ignore_errors=True)
         print(L("Usunięto.", "Removed."))
     print(L("Dane wysłane wcześniej zostają na koncie; usuniesz je na stronie (Konto -> Usuń konto).",
@@ -1113,9 +1113,9 @@ def status(agent):
 
 def main(argv=None):
     global LANG
-    ap = argparse.ArgumentParser(prog=APP, description="howmuchwaterdidaiused agent (macOS / Linux)")
+    ap = argparse.ArgumentParser(prog=APP, description="howmuchwaterdidaiused webhook (macOS / Linux)")
     ap.add_argument("--install", action="store_true", help="set up sending in the background (asks a few questions)")
-    ap.add_argument("--uninstall", action="store_true", help="stop sending in the background and remove the agent")
+    ap.add_argument("--uninstall", action="store_true", help="stop sending in the background and remove the webhook")
     ap.add_argument("--status", action="store_true", help="show settings and the last log lines")
     ap.add_argument("--all", action="store_true", help="send the whole history, not only new prompts")
     ap.add_argument("--full", action="store_true", help="re-read all transcripts from the beginning")

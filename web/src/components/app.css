@@ -331,3 +331,16 @@ dl.facts dd { margin: 0; }
 .cmd-box code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: none; color: inherit; padding: 4px 0; }
 .cmd-box .btn { flex: 0 0 auto; color: #d7e7f2; border-color: rgba(215, 231, 242, .3); background: transparent; }
 .steps .muted { color: var(--muted); font-size: 13px; }
+
+/* /agent/connect: confirming the desktop app's code */
+.connect-page { max-width: 520px; }
+.connect-card { display: grid; gap: 12px; justify-items: start; }
+.connect-card p { margin: 0; }
+.connect-code { font-family: var(--display); font-size: 40px; font-weight: 700; letter-spacing: .08em; color: var(--water); font-variant-numeric: tabular-nums; }
+.connect-actions { display: flex; gap: 10px; margin-top: 4px; }
+.connect-ok { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--water); color: #fff; font-size: 22px; }
+.connect-card h2 { margin: 0; }
+.connect-enter { display: grid; gap: 8px; width: 100%; }
+.connect-enter input { font: 600 22px/1.2 var(--display); letter-spacing: .08em; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--page, #fff); color: inherit; max-width: 260px; }
+.connect-enter .btn { justify-self: start; }
+.dl-row { display: flex; gap: 8px; flex-wrap: wrap; }
