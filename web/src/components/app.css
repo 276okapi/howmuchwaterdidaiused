@@ -627,8 +627,8 @@ dl.facts dd { margin: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .friend-card, .friend-wave-fill, .friend-icon-btn, .friends-search-reveal, .friend-vessel-bg, .creator-card { transition: none; }
-  .friend-card:hover, .friend-card:hover .friend-vessel-bg, .creator-card:hover { transform: none; }
+  .friend-card, .friend-wave-fill, .friend-icon-btn, .friends-search-reveal, .friend-vessel-bg { transition: none; }
+  .friend-card:hover, .friend-card:hover .friend-vessel-bg { transform: none; }
   .friends-spinner { animation: none; }
 }
 
@@ -639,8 +639,8 @@ dl.facts dd { margin: 0; }
 .about-app-page .page-head { margin-bottom: 0; }
 .about-app-page .card { margin-bottom: 0; }
 
-.about-stats-card, .about-creators-card { padding: 18px 20px; }
-.about-stats-card h2, .about-creators-card h2 { margin-bottom: 12px; }
+.about-stats-card { padding: 18px 20px; }
+.about-stats-card h2 { margin-bottom: 12px; }
 
 .about-kpis {
   display: grid;
@@ -664,26 +664,9 @@ dl.facts dd { margin: 0; }
 .about-kpi.water .about-kpi-val { color: var(--water); }
 .about-kpi-sub { font-size: 12px; color: var(--ink2); }
 
-.about-creators-lead { margin: 0 0 14px; }
-.creators-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 12px;
-}
-.creator-card {
-  display: flex; align-items: center; gap: 12px;
-  padding: 12px 14px; border-radius: 10px;
-  background: var(--page); border: 1px solid var(--border);
-  text-decoration: none; color: var(--ink);
-  transition: transform .16s ease, border-color .16s ease, background-color .16s ease;
-}
-.creator-card:hover {
-  transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--water) 45%, var(--border));
-  background: var(--hover);
-}
-.creator-card:focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
-.creator-meta { display: grid; min-width: 0; flex: 1; }
-.creator-name { font-family: var(--display); font-size: 15.5px; font-weight: 700; }
-.creator-url { font-size: 13px; color: var(--water); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.creator-ext { color: var(--muted); flex-shrink: 0; }
+.about-us-note { padding: 4px 2px 0; color: var(--muted); font-size: 13px; }
+.about-us-note h2 { margin: 0 0 4px; font-size: 13.5px; font-weight: 600; color: var(--ink2); }
+.about-us-note p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.about-us-note a { color: var(--ink2); text-decoration: underline; text-underline-offset: 2px; }
+.about-us-note a:hover { color: var(--ink); }
+.about-us-sep { color: var(--muted); }
