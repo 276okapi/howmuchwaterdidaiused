@@ -4,6 +4,7 @@ import { APP_NAME } from "@/lib/brand.mjs";
 import { getL } from "@/lib/lang";
 import { localeOf, type Lang } from "@/lib/i18n";
 import LangSwitch from "@/components/LangSwitch";
+import Duck from "./Duck";
 
 // one wave period is 600 units wide; the path holds two periods so it can loop by -50%
 const WAVE = "M0 30 C150 0 150 60 300 30 S450 0 600 30 S750 60 900 30 S1050 0 1200 30 V80 H0 Z";
@@ -28,14 +29,24 @@ function Scale({ className, lang }: { className: string; lang: Lang }) {
   );
 }
 
-export default async function AuthShell({ children }: { children: React.ReactNode }) {
+export default async function AuthShell({
+  children,
+  mobileFormFirst = false,
+}: {
+  children: React.ReactNode;
+  /** On narrow screens, jump straight to the form (e.g. password reset / onboarding). */
+  mobileFormFirst?: boolean;
+}) {
   const { lang, L } = await getL();
   return (
-    <div className="auth">
+    <div className={mobileFormFirst ? "auth auth-mobile-form-first" : "auth"}>
       <aside className="auth-jug" aria-label={L("O aplikacji", "About the app")}>
-        <div className="auth-brand">
-          <span className="auth-drop" aria-hidden />
-          {APP_NAME}
+        <div className="auth-jug-head">
+          <div className="auth-brand">
+            <span className="auth-drop" aria-hidden />
+            {APP_NAME}
+          </div>
+          {!mobileFormFirst && <LangSwitch lang={lang} className="auth-lang-mobile" />}
         </div>
 
         <div className="auth-pitch">
@@ -51,6 +62,11 @@ export default async function AuthShell({ children }: { children: React.ReactNod
             <li>{L("Jeden przelicznik dla wszystkich, więc wyniki da się uczciwie porównać.", "One conversion rate for everyone, so results compare fairly.")}</li>
             <li>{L("Raport dzień po dniu: prompty, tokeny, koszt i woda.", "A day-by-day report: prompts, tokens, cost and water.")}</li>
           </ul>
+          {!mobileFormFirst && (
+            <a href="#auth-panel" className="btn btn-primary auth-mobile-cta">
+              {L("Zaloguj się", "Sign in")}
+            </a>
+          )}
         </div>
 
         <Scale className="auth-scale" lang={lang} />
@@ -67,9 +83,10 @@ export default async function AuthShell({ children }: { children: React.ReactNod
           <Scale className="auth-scale under" lang={lang} />
           <p className="auth-note">{L("Przyjmujemy ok. 100 l wody na milion tokenów odpowiedzi modelu. To szacunek.", "We assume about 100 l of water per million output tokens. It is an estimate.")}</p>
         </div>
+        <Duck />
       </aside>
 
-      <main className="auth-panel">
+      <main id="auth-panel" className="auth-panel">
         <LangSwitch lang={lang} className="auth-lang" />
         {children}
       </main>

@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { getGlobalStats } from "@/lib/global-stats";
 import { localeOf, pick, type Lang } from "@/lib/i18n";
 import { getL } from "@/lib/lang";
+import MacroTankCard from "./MacroTankCard";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,8 @@ export default async function AboutAppPage() {
             </p>
           </div>
         </header>
+
+        <MacroTankCard totalLitres={stats.totalLitres} lang={lang} />
 
         <section className="card about-stats-card" aria-labelledby="community-stats-heading">
           <h2 id="community-stats-heading">{L("Statystyki wszystkich użytkowników", "Community totals")}</h2>
