@@ -4,6 +4,7 @@ import AppShell from "@/components/AppShell";
 import AgentSetup from "./AgentSetup";
 import { getL } from "@/lib/lang";
 import { localeOf } from "@/lib/i18n";
+import { availableDesktopFiles } from "@/lib/agent-desktop";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function AgentPage() {
       <div className="agent-page">
         <header className="page-head">
           <div>
-            <h1>Agent</h1>
+            <h1>Webhook</h1>
             <p className="sub">
               {L(
                 "Mały program na Twoim komputerze: co jakiś czas liczy statystyki pracy z asystentem AI i wysyła je na to konto.",
@@ -34,7 +35,7 @@ export default async function AgentPage() {
             )}
           </div>
         </header>
-        <AgentSetup lang={lang} />
+        <AgentSetup lang={lang} desktop={availableDesktopFiles().map(f => ({ file: f.file, os: f.os, label: lang === "en" ? f.en : f.pl }))} />
       </div>
     </AppShell>
   );

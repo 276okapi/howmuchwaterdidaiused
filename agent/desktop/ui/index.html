@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:">
+  <title>howmuchwaterdidaiused</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="drag" aria-hidden="true"></div>
+  <aside class="side" aria-hidden="true">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 2.5c-.4 0-.7.2-.9.5C9 6.2 5.5 10.6 5.5 14.5a6.5 6.5 0 0 0 13 0c0-3.9-3.5-8.3-5.6-11.5a1.1 1.1 0 0 0-.9-.5Z" fill="#1f8fd8"/></svg>
+      howmuchwaterdidaiused
+    </div>
+    <h1 id="side-title"></h1>
+    <p id="side-text" class="side-text"></p>
+    <div class="gauge" id="gauge"></div>
+    <svg class="water" viewBox="0 0 360 300" preserveAspectRatio="none">
+      <defs><linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c80c4"/><stop offset="1" stop-color="#0b4670"/></linearGradient></defs>
+      <path class="wave back" d="M0 40 C 60 18, 120 18, 180 34 S 300 54, 360 30 L380 26 L380 300 L0 300 Z"/>
+      <path class="wave front" d="M0 46 C 70 30, 130 60, 200 44 S 310 26, 360 44 L360 300 L0 300 Z"/>
+    </svg>
+    <p id="side-note" class="side-note"></p>
+    <p class="side-link"><span id="side-link-lead"></span><br><a href="#" id="side-link"></a></p>
+  </aside>
+
+  <main class="main">
+    <div class="lang" role="group" aria-label="Język / Language">
+      <button type="button" data-lang="pl">PL</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+    <section id="view" class="view"></section>
+    <footer id="footer" class="footer"></footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

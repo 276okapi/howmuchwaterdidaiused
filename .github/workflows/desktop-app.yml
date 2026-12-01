@@ -1,0 +1,121 @@
+# Builds the desktop app (macOS + Linux) and checks the Windows installer on GitHub, so nothing big
+# has to be built on a Mac or kept in the repository.
+#  - every push that touches the app / webhook / counting rules: tests + builds (files kept 7 days as
+#    workflow artifacts, to try them out)
+#  - a push to `deploy` (or "Run workflow" with release = true): the files go to a GitHub Release marked
+#    latest; the site links to https://github.com/<repo>/releases/latest/download/<file>
+name: Desktop app
+
+on:
+  push:
+    branches: [deploy, develop, "feature/**"]
+    paths:
+      - "agent/desktop/**"
+      - "agent/unix/**"
+      - "agent/windows/setup/**"
+      - "reguly.json"
+      - "woda.json"
+      - "ceny.json"
+      - ".github/workflows/desktop-app.yml"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a GitHub Release with the built files"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-installer:
+    name: Windows installer (build + .NET API check)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Mono
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-devel libmono-cecil-private-cil
+      - name: Build and check
+        # build-mono.sh fails when the .exe uses an API that .NET Framework 4.5 does not have
+        run: REQUIRE_API_CHECK=1 bash agent/windows/setup/build-mono.sh
+
+  webhook-tests:
+    name: Python webhook tests
+    # the oldest Python the webhook supports (3.8) still has builds for 22.04
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - run: python agent/unix/tests/test_agent.py
+      - run: python agent/unix/tests/test_schedule.py
+
+  build:
+    name: App (${{ matrix.name }})
+    needs: webhook-tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            script: dist:mac
+          - name: Linux
+            os: ubuntu-latest
+            script: dist:linux
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: agent/desktop
+    env:
+      # not signed yet (no Apple Developer ID): skip looking for a certificate
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: agent/desktop/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run ${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.name }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            agent/desktop/dist/*.dmg
+            agent/desktop/dist/*.AppImage
+            agent/desktop/dist/*.deb
+
+  release:
+    name: GitHub Release
+    needs: [build, windows-installer]
+    if: github.ref == 'refs/heads/deploy' || (github.event_name == 'workflow_dispatch' && inputs.release)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Version
+        id: v
+        run: echo "tag=app-v$(node -p "require('./agent/desktop/package.json').version")-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.v.outputs.tag }}
+          name: "Aplikacja / App ${{ steps.v.outputs.tag }}"
+          target_commitish: ${{ github.sha }}
+          make_latest: "true"
+          body: |
+            Aplikacja howmuchwaterdidaiused na macOS i Linux (webhook). Pobierz ją ze strony (zakładka Webhook).
+            The howmuchwaterdidaiused app for macOS and Linux (webhook). Download it from the site (Webhook page).
+          files: out/*

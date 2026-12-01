@@ -29,7 +29,7 @@ export default async function AccountPage() {
   return (
     <AppShell path="/account">
       <h1>{L("Konto", "Account")}</h1>
-      <p className="sub">{L("Twoje dane, sposoby logowania i klucz agenta.", "Your details, sign-in methods and agent key.")}</p>
+      <p className="sub">{L("Twoje dane, sposoby logowania i klucz webhooka.", "Your details, sign-in methods and webhook key.")}</p>
       {session && (
         <section className="card">
           <dl className="facts">
@@ -53,11 +53,11 @@ export default async function AccountPage() {
       )}
       {key && (
         <section className="card">
-          <h2>{L("Klucz agenta", "Agent key")}</h2>
+          <h2>{L("Klucz webhooka", "Webhook key")}</h2>
           <p className="muted" style={{ marginTop: 0 }}>
             {L(
-              "Ten klucz łączy agenta z Twoim kontem. Jest już wpisany w instalator i w kod agenta, które pobierasz w zakładce Agent. Jeśli ktoś mógł go poznać, wygeneruj nowy.",
-              "This key links the agent to your account. It is already built into the installer and the agent code you download on the Agent page. If someone may have seen it, generate a new one.",
+              "Ten klucz łączy webhook z Twoim kontem. Jest już wpisany w instalator i w kod webhooka, które pobierasz w zakładce Webhook. Jeśli ktoś mógł go poznać, wygeneruj nowy.",
+              "This key links the webhook to your account. It is already built into the installer and the webhook code you download on the Webhook page. If someone may have seen it, generate a new one.",
             )}
           </p>
           <AgentKeyCard
@@ -73,8 +73,8 @@ export default async function AccountPage() {
           <h2>{L("Usuń konto", "Delete account")}</h2>
           <p className="muted" style={{ marginTop: 0 }}>
             {L(
-              "Usuniemy konto, wszystkie statystyki promptów, klucz agenta i sesje. Tego nie da się cofnąć. Agent na Twoich komputerach przestanie wysyłać dane; odinstaluj go z menu Start.",
-              "We delete your account, all prompt stats, the agent key and sessions. This cannot be undone. The agent on your computers stops sending data; uninstall it from the Start menu.",
+              "Usuniemy konto, wszystkie statystyki promptów, klucz webhooka i sesje. Tego nie da się cofnąć. Webhook na Twoich komputerach przestanie wysyłać dane; odinstaluj go z menu Start.",
+              "We delete your account, all prompt stats, the webhook key and sessions. This cannot be undone. The webhook on your computers stops sending data; uninstall it from the Start menu.",
             )}
           </p>
           <DeleteAccount email={session.user.email} hasPassword={accounts.some(a => a.providerId === "credential")} lang={lang} />

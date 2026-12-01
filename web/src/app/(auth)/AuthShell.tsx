@@ -42,8 +42,8 @@ export default async function AuthShell({ children }: { children: React.ReactNod
           <h1>{L(<>Ile wody zużyła Twoja praca z&nbsp;AI?</>, <>How much water did your AI work&nbsp;use?</>)}</h1>
           <p>
             {L(
-              "Każdy prompt to praca serwerów, a serwery chłodzi się wodą. Tracker liczy tokeny zużyte przez asystentów AI na Twoim komputerze i zamienia je na szacunkowe litry, koszt i czas pracy agenta.",
-              "Every prompt keeps servers busy, and servers are cooled with water. The tracker counts the tokens your AI assistants use on your computer and turns them into estimated litres, cost and agent time.",
+              "Każdy prompt to praca serwerów, a serwery chłodzi się wodą. Tracker liczy tokeny zużyte przez asystentów AI na Twoim komputerze i zamienia je na szacunkowe litry, koszt i czas pracy asystenta AI.",
+              "Every prompt keeps servers busy, and servers are cooled with water. The tracker counts the tokens your AI assistants use on your computer and turns them into estimated litres, cost and AI assistant time.",
             )}
           </p>
           <ul>
