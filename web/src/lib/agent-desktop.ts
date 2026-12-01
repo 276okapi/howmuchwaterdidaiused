@@ -1,7 +1,8 @@
-// The desktop app for macOS and Linux (agent/desktop, built locally with `npm run dist`).
-// Served from web/agent-dist/desktop/ (copied there from ../agent/desktop/dist by copy-shared,
-// or uploaded by hand), or, with AGENT_APP_URL in .env, redirected to <AGENT_APP_URL>/<file>
-// (e.g. the files of a GitHub release). Too big to keep in git.
+// The desktop app for macOS and Linux (agent/desktop). GitHub Actions builds it
+// (.github/workflows/desktop-app.yml) and attaches the files to a GitHub Release on every push to deploy,
+// so nothing big is kept in the repository or on the server. Downloads go to that release, unless:
+//  - AGENT_APP_URL in .env points somewhere else (a folder with the same file names), or
+//  - the files are in web/agent-dist/desktop/ (a local build: `cd agent/desktop && npm run dist`).
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -17,8 +18,13 @@ export const isDesktopFile = (n: string) => DESKTOP_FILES.some(f => f.file === n
 
 export const desktopDir = () => path.join(process.cwd(), "agent-dist", "desktop");
 
+/** The latest GitHub Release of this repository (see the workflow above). */
+export const DEFAULT_APP_URL = "https://github.com/276okapi/howmuchwaterdidaiused/releases/latest/download";
+
 export function desktopRemote() {
-  return (process.env.AGENT_APP_URL || "").replace(/\/+$/, "") || null;
+  const v = process.env.AGENT_APP_URL;
+  if (v === "off") return null; // only local files
+  return (v || DEFAULT_APP_URL).replace(/\/+$/, "");
 }
 
 /** Files that can be downloaded now (with the label in the page's language). */
