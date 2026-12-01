@@ -136,15 +136,15 @@ export default function SideMenu({
           <span /><span /><span />
         </button>
         <span className="app-title">{title}</span>
+        <Link href="/dashboard" className="app-top-brand">
+          <span className="app-drop" aria-hidden="true" />
+          <span>{APP_NAME}</span>
+        </Link>
       </header>
 
       <div className={open ? "app-scrim show" : "app-scrim"} onClick={() => setOpen(false)} aria-hidden />
 
       <nav id="app-menu" ref={panelRef} className={open ? "app-menu open" : "app-menu"} aria-label="Menu" inert={!open}>
-        <div className="app-brand">
-          <span className="app-drop" aria-hidden />
-          {APP_NAME}
-        </div>
         <div className="app-user">
           <b>{name}</b>
           <span>{email}</span>
