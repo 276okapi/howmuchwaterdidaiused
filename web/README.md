@@ -29,7 +29,7 @@ Nową funkcję dodaje się jako stronę owiniętą w `AppShell` i pozycję w `IT
 | `POST /api/agent/pair` | Aplikacja na macOS / Linux prosi o kod parowania (bez logowania); zwraca `{id, code, secret, url}` |
 | `GET /api/agent/pair/<id>` | Nagłówek `x-pair-secret`: `pending`, albo raz `approved` z kluczem agenta |
 | `POST /api/agent/pair/approve` | Zalogowany użytkownik potwierdza kod (strona `/agent/connect?code=…`) |
-| `GET /api/agent/app/<plik>` | Aplikacja na macOS / Linux (`.dmg`, `.AppImage`, `.deb`) z `agent-dist/desktop/` albo przekierowanie na `AGENT_APP_URL` |
+| `GET /api/agent/app/<plik>` | Aplikacja na macOS / Linux (`.dmg`, `.AppImage`, `.deb`) z `agent-dist/desktop/`, albo przekierowanie: na `AGENT_APP_URL`, na podpisany link z prywatnego repozytorium (`AGENT_RELEASES_TOKEN`) albo na publiczne wydanie |
 | `POST /api/agent/key` | Nowy klucz agenta (unieważnia wszystkie dotychczasowe klucze użytkownika) |
 | `/api/auth/*` | Endpointy Better Auth |
 
@@ -80,7 +80,9 @@ przy każdym pushu, który zmienia aplikację, webhook albo reguły: testy, `.dm
 zgodny z `agent/VERSION`, opis w `../README.md`, „Wydania”) publikuje pliki jako GitHub Release (latest), a strona linkuje do `…/releases/download/v<AGENT_VERSION>/<plik>`
 (nazwy plików zawierają wersję); nic dużego nie
 trafia do repozytorium ani na serwer. `AGENT_APP_URL` w `.env` zmienia to źródło (`off`: tylko pliki
-z `web/agent-dist/desktop/`, np. z lokalnego `npm run dist`).
+z `web/agent-dist/desktop/`, np. z lokalnego `npm run dist`). Przy prywatnym repozytorium ustaw `AGENT_RELEASES_TOKEN`
+(token tylko do odczytu, opis w `.env.example` i `../README.md`, „Wydania”): strona odsyła wtedy na krótko
+ważne, podpisane linki z GitHuba (`src/lib/github-release.mjs`).
 
 `scripts/copy-shared.mjs` kopiuje instalator i pliki agenta do `web/agent-dist/windows/`, agenta dla macOS / Linux
 do `web/agent-dist/unix/`, a zbudowaną aplikację (jeśli jest) do `web/agent-dist/desktop/`.

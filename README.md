@@ -51,6 +51,7 @@ agent/
   unix/                agent w Pythonie + testy
   desktop/             aplikacja Electron
 web/                 strona (Next.js); scripts/copy-shared.mjs kopiuje tu report/ i agent/ przed buildem
+deploy/              Docker (docker-compose.dev.yml, docker-compose.local.yml, Dockerfile)
 docs/                dokumenty projektowe
 .github/workflows/   CI (ci.yml) i budowanie aplikacji + wydania (desktop-app.yml)
 ```
@@ -65,6 +66,22 @@ cd web
 ```
 
 macOS / Linux: `cd web && npm install`, uzupełnij `.env` (wzór: `.env.example`), `node scripts/setup-local.mjs`, `npm run dev`.
+
+**Docker** (bez instalowania Node.js i bazy; potrzebny Docker z Compose v2). Pliki w `deploy/`:
+
+| Plik | Do czego | Adres |
+|---|---|---|
+| `docker-compose.dev.yml` | programowanie: MariaDB + `next dev` z przeładowaniem na żywo, repozytorium zamontowane, konto demo | http://localhost:3000 |
+| `docker-compose.local.yml` | test wersji produkcyjnej przed wdrożeniem: `next build` + `node server.js`, jak na serwerze | http://localhost:3001 |
+
+```bash
+docker compose -f deploy/docker-compose.dev.yml up              # programowanie
+docker compose -f deploy/docker-compose.local.yml up --build    # wersja produkcyjna lokalnie
+docker compose -f deploy/docker-compose.dev.yml down -v         # zatrzymaj i usuń bazę
+```
+
+Obie wersje mogą działać naraz (inne porty, osobne bazy). Ustawienia (`WEB_PORT`, `AGENT_RELEASES_TOKEN`
+itp.) w `deploy/.env`, który nie trafia do gita. Wersje jak na serwerze: Node.js 22, MariaDB 10.11.
 
 **Lokalny raport** (bez serwera): `powershell -NoProfile -ExecutionPolicy Bypass -File .\report\build-report.ps1`,
 potem `report\raport.html`. Opis: [report/README.md](report/README.md).
@@ -122,7 +139,14 @@ Pliki nie są pakowane w `.tgz` / `.zip`: `.dmg`, `.AppImage` i `.deb` same są 
 
 Strona linkuje do wydania swojej wersji: `…/releases/download/v<AGENT_VERSION>/<plik>`. Dlatego najpierw
 tag i gotowe wydanie, potem wdrożenie strony z nową wersją. `AGENT_APP_URL` w `web/.env` zmienia to
-źródło. Przy prywatnym repozytorium linki do Releases nie działają dla użytkowników bez dostępu.
+źródło.
+
+**Prywatne repozytorium:** bezpośrednie linki do Releases nie działają dla użytkowników bez dostępu. Wtedy
+ustaw w `web/.env` na serwerze `AGENT_RELEASES_TOKEN`: token „fine-grained” tylko do tego repozytorium,
+z uprawnieniem *Contents: Read-only* (instrukcja w `web/.env.example`). Strona pyta wtedy GitHub API
+o wydanie swojej wersji i odsyła użytkownika na jednorazowy, ważny kilka minut link do pliku. Token nie trafia
+do przeglądarki, a pliki nie przechodzą przez serwer. Po restarcie aplikacji pobieranie działa od razu.
+Token ma datę ważności: odnów go przed jej upływem, inaczej pobieranie aplikacji zwróci błąd 502.
 
 ## Prywatność
 

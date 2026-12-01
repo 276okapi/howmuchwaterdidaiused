@@ -1,0 +1,65 @@
+# Development: MariaDB + the site with hot reload (`next dev`). The repository is mounted, so changes in
+# web/src, report/ and agent/ show up right away; node_modules and .next live in Docker volumes.
+# On the first start: database, tables and a demo account (demo@example.com / demo-haslo-123).
+#
+#   docker compose -f deploy/docker-compose.dev.yml up            -> http://localhost:3000
+#   docker compose -f deploy/docker-compose.dev.yml down          stop (data stays)
+#   docker compose -f deploy/docker-compose.dev.yml down -v       stop and delete the database
+#
+# Settings: deploy/.env (not in git) or the shell, e.g. WEB_PORT=3005, AGENT_RELEASES_TOKEN=...
+# web/.env from the host is read too, but DATABASE_URL and BETTER_AUTH_* below take precedence.
+name: howmuchwater-dev
+
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: dev-root
+      MARIADB_DATABASE: cw_dev
+      MARIADB_USER: cw
+      MARIADB_PASSWORD: cw
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - db-data:/var/lib/mysql
+    ports:
+      - "127.0.0.1:${DB_PORT:-3307}:3306"   # for a database client on the host; 3307, so it does not clash with a local MySQL
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: dev
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://cw:cw@db:3306/cw_dev
+      BETTER_AUTH_URL: http://localhost:${WEB_PORT:-3000}
+      BETTER_AUTH_SECRET: dev-only-secret-not-for-production-0123456789
+      AGENT_RELEASES_TOKEN: ${AGENT_RELEASES_TOKEN:-}
+    volumes:
+      - ..:/repo
+      - node-modules:/repo/web/node_modules
+      - next-cache:/repo/web/.next
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    # npm ci only when package-lock.json changed since the last install; then database + demo account,
+    # then the dev server (predev copies report/ and agent/ into web/)
+    command:
+      - sh
+      - -c
+      - >-
+        if ! cmp -s package-lock.json node_modules/.installed-package-lock.json; then
+        npm ci --no-audit --no-fund && cp package-lock.json node_modules/.installed-package-lock.json; fi
+        && node scripts/setup-local.mjs
+        && exec npm run dev -- --hostname 0.0.0.0 --port 3000
+
+volumes:
+  db-data:
+  node-modules:
+  next-cache:
