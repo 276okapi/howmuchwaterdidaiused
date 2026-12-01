@@ -2,11 +2,17 @@
 import { useState } from "react";
 import { pick, type Lang, type L as LFn } from "@/lib/i18n";
 
-const SYSTEMS = [
+type Os = "windows" | "macos" | "linux";
+const SYSTEMS: { id: Os; label: string; ready: boolean }[] = [
   { id: "windows", label: "Windows", ready: true },
-  { id: "macos", label: "macOS", ready: false },
-  { id: "linux", label: "Linux", ready: false },
+  { id: "macos", label: "macOS", ready: true },
+  { id: "linux", label: "Linux", ready: true },
 ];
+// where the macOS / Linux agent keeps itself after --install
+const UNIX_HOME: Record<"macos" | "linux", string> = {
+  macos: "~/Library/Application\\ Support/howmuchwaterdidaiused/howmuchwaterdidaiused.py",
+  linux: "~/.local/share/howmuchwaterdidaiused/howmuchwaterdidaiused.py",
+};
 
 const SOURCES = [
   { name: "Claude Code", ready: true },
@@ -20,17 +26,23 @@ const I = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "
 
 export default function AgentSetup({ lang }: { lang: Lang }) {
   const L = pick(lang);
+  const [os, setOs] = useState<Os>("windows");
+  const unix = os !== "windows";
+  const kind = unix ? "py" : "ps";
   const [tab, setTab] = useState<"installer" | "manual">("installer");
-  const [script, setScript] = useState<string | null>(null);
+  const [scripts, setScripts] = useState<Record<string, string>>({});
   const [scriptError, setScriptError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const script = scripts[kind] ?? null;
+  const fileName = unix ? "howmuchwaterdidaiused.py" : "howmuchwaterdidaiused.ps1";
+  const scriptUrl = unix ? "/api/agent/script?os=unix" : "/api/agent/script";
 
-  async function loadScript() {
+  async function loadScript(k: "py" | "ps" = kind) {
     setScriptError(null);
     try {
-      const res = await fetch("/api/agent/script", { cache: "no-store" });
+      const res = await fetch(k === "py" ? "/api/agent/script?os=unix" : "/api/agent/script", { cache: "no-store" });
       const text = await res.text();
-      if (res.ok) setScript(text);
+      if (res.ok) setScripts(s => ({ ...s, [k]: text }));
       else setScriptError(text || L(`Serwer odpowiedział błędem ${res.status}.`, `The server answered with error ${res.status}.`));
     } catch {
       setScriptError(L("Brak połączenia ze stroną.", "Cannot reach the site."));
@@ -40,6 +52,12 @@ export default function AgentSetup({ lang }: { lang: Lang }) {
   function openManual() {
     setTab("manual");
     if (script === null) loadScript();
+  }
+
+  function chooseOs(next: Os) {
+    setOs(next);
+    const k = next === "windows" ? "ps" : "py";
+    if (tab === "manual" && !(k in scripts)) loadScript(k);
   }
 
   function copy() {
@@ -60,7 +78,7 @@ export default function AgentSetup({ lang }: { lang: Lang }) {
           <h2>System</h2>
           <div className="choice" role="radiogroup" aria-label="System">
             {SYSTEMS.map(s => (
-              <button key={s.id} role="radio" aria-checked={s.id === "windows"} disabled={!s.ready}>
+              <button key={s.id} role="radio" aria-checked={s.id === os} disabled={!s.ready} onClick={() => chooseOs(s.id)}>
                 {s.label}
                 {!s.ready && <small>{L("wkrótce", "soon")}</small>}
               </button>
@@ -80,20 +98,22 @@ export default function AgentSetup({ lang }: { lang: Lang }) {
           </ul>
         </div>
       </section>
-      <DataScope mode={tab} L={L} />
+      <DataScope mode={tab} unix={unix} L={L} />
       </aside>
 
       <div className="agent-main">
       <div className="agent-tabs" role="tablist">
         <button role="tab" aria-selected={tab === "installer"} onClick={() => setTab("installer")}>
-          {L("Instalator", "Installer")}
+          {unix ? L("Instalacja w terminalu", "Terminal setup") : L("Instalator", "Installer")}
         </button>
         <button role="tab" aria-selected={tab === "manual"} onClick={openManual}>
           {L("Ręcznie: skopiuj kod", "Manual: copy the code")}
         </button>
       </div>
 
-      {tab === "installer" ? (
+      {tab === "installer" && unix ? (
+        <UnixSteps os={os as "macos" | "linux"} L={L} />
+      ) : tab === "installer" ? (
         <section className="card agent-tab">
           <ol className="steps">
             <li>
@@ -123,6 +143,22 @@ export default function AgentSetup({ lang }: { lang: Lang }) {
         </section>
       ) : (
         <section className="card agent-tab manual">
+          {unix ? (
+          <div className="todo">
+            <div className="todo-item">
+              <h3><span className="todo-icon"><svg {...I}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M12 12v6M9.5 15.5 12 18l2.5-2.5" /></svg></span>{L("Zapisz jako plik", "Save it as a file")}</h3>
+              <p><code>howmuchwaterdidaiused.py</code>{L(", w dowolnym folderze. Klucz konta jest już w środku.", ", in any folder. Your account key is already inside.")}</p>
+            </div>
+            <div className="todo-item">
+              <h3><span className="todo-icon"><svg {...I}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span>{L("Uruchamiaj co godzinę", "Run it every hour")}</h3>
+              <p><code>python3 howmuchwaterdidaiused.py --install</code> {L("ustawi to sam; albo dopisz go do crona z", "sets it up for you; or add it to cron with")} <code>--quiet</code>.</p>
+            </div>
+            <div className="todo-item">
+              <h3><span className="todo-icon"><svg {...I}><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg></span>{L("Wybierz, co udostępniasz", "Choose what you share")}</h3>
+              <p>{L("Pytanie przy", "Asked by")} <code>--install</code>{L("; domyślnie nic poza liczbami.", "; by default nothing but numbers.")}</p>
+            </div>
+          </div>
+          ) : (
           <div className="todo">
             <div className="todo-item">
               <h3><span className="todo-icon"><svg {...I}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M12 12v6M9.5 15.5 12 18l2.5-2.5" /></svg></span>{L("Zapisz jako plik", "Save it as a file")}</h3>
@@ -137,6 +173,7 @@ export default function AgentSetup({ lang }: { lang: Lang }) {
               <p>{L("Dwa przełączniki w sekcji", "Two switches in the")} <code>{L("USTAWIENIA", "SETTINGS")}</code>{L(", domyślnie wyłączone.", " section, off by default.")}</p>
             </div>
           </div>
+          )}
 
           <Cadence L={L} />
 
@@ -144,18 +181,18 @@ export default function AgentSetup({ lang }: { lang: Lang }) {
             <div className="editor-bar">
               <span className="editor-tab">
                 <svg {...I} width={14} height={14}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>
-                howmuchwaterdidaiused.ps1
+                {fileName}
               </span>
               {script && <span className="editor-meta">{lines} {L("linii, z kluczem Twojego konta", "lines, with your account key")}</span>}
               <span className="editor-actions">
                 <button className="btn btn-ghost" onClick={copy} disabled={!script}>{copied ? L("Skopiowano", "Copied") : L("Kopiuj", "Copy")}</button>
-                <a className="btn btn-ghost" href="/api/agent/script?download=1">{L("Pobierz plik", "Download file")}</a>
+                <a className="btn btn-ghost" href={`${scriptUrl}${unix ? "&" : "?"}download=1`}>{L("Pobierz plik", "Download file")}</a>
               </span>
             </div>
             {scriptError ? (
               <div className="editor-error">
                 <p>{scriptError}</p>
-                <button className="btn btn-ghost" onClick={loadScript}>{L("Spróbuj ponownie", "Try again")}</button>
+                <button className="btn btn-ghost" onClick={() => loadScript()}>{L("Spróbuj ponownie", "Try again")}</button>
               </div>
             ) : (
               <pre className="editor-code">{script ?? L("Wczytuję kod agenta…", "Loading the agent code…")}</pre>
@@ -198,7 +235,7 @@ function Cadence({ L }: { L: LFn }) {
 }
 
 /** What the agent sends: always the numbers; prompt text and project names only when switched on. */
-function DataScope({ mode, L }: { mode: "installer" | "manual"; L: LFn }) {
+function DataScope({ mode, unix, L }: { mode: "installer" | "manual"; unix: boolean; L: LFn }) {
   const always = L(
     ["Czas pracy", "Tokeny", "Model", "Koszt", "Woda", "Przerwania i błędy"],
     ["Working time", "Tokens", "Model", "Cost", "Water", "Interruptions and errors"],
@@ -206,12 +243,12 @@ function DataScope({ mode, L }: { mode: "installer" | "manual"; L: LFn }) {
   const optional = [
     {
       name: L("Treść promptów", "Prompt text"),
-      how: mode === "manual" ? <code>shareText = $true</code> : L("pole „Udostępniaj treść promptów”", "the “Share prompt text” option"),
+      how: unix ? L("pytanie przy --install", "a question in --install") : mode === "manual" ? <code>shareText = $true</code> : L("pole „Udostępniaj treść promptów”", "the “Share prompt text” option"),
       off: L("Bez niej nie będzie raportów z promptów (najczęstsze słowa, sformułowania, podgląd treści).", "Without it there are no prompt reports (top words, phrases, text preview)."),
     },
     {
       name: L("Nazwy projektów", "Project names"),
-      how: mode === "manual" ? <code>shareProjects = $true</code> : L("pole „Udostępniaj nazwy projektów”", "the “Share project names” option"),
+      how: unix ? L("pytanie przy --install", "a question in --install") : mode === "manual" ? <code>shareProjects = $true</code> : L("pole „Udostępniaj nazwy projektów”", "the “Share project names” option"),
       off: L("Bez nich: „projekt 1”, „projekt 2”… zamiast nazw folderów.", "Without them: “project 1”, “project 2”… instead of folder names."),
     },
   ];
@@ -237,6 +274,60 @@ function DataScope({ mode, L }: { mode: "installer" | "manual"; L: LFn }) {
         ))}
         <p className="scope-note">{L("Anonimizacja odbywa się na komputerze, przed wysłaniem.", "Anonymising happens on your computer, before sending.")}</p>
       </div>
+    </div>
+  );
+}
+
+/** macOS / Linux: download the .py, run one command in the terminal, answer three questions. */
+function UnixSteps({ os, L }: { os: "macos" | "linux"; L: LFn }) {
+  const mac = os === "macos";
+  const installCmd = "python3 ~/Downloads/howmuchwaterdidaiused.py --install";
+  return (
+    <section className="card agent-tab">
+      <ol className="steps">
+        <li>
+          <h3>{L("Pobierz agenta", "Download the agent")}</h3>
+          <p>{L("Jeden plik w Pythonie, bez dodatkowych bibliotek. Klucz Twojego konta jest już w środku, więc nie przekazuj go innym.",
+                "One Python file, no extra libraries. Your account key is already inside, so do not pass it on to others.")}</p>
+          <a className="btn btn-primary" href="/api/agent/script?os=unix&download=1">{L("Pobierz", "Download")} howmuchwaterdidaiused.py</a>
+        </li>
+        <li>
+          <h3>{L("Uruchom w Terminalu", "Run it in the Terminal")}</h3>
+          <p>
+            {mac
+              ? L("Terminal znajdziesz w Programy → Narzędzia. Jeśli macOS zaproponuje instalację narzędzi dla programistów, zgódź się: to one dają polecenie python3.",
+                  "Terminal is in Applications → Utilities. If macOS offers to install the developer tools, accept: they provide the python3 command.")
+              : L("python3 jest w prawie każdej dystrybucji. Jeśli go brakuje: sudo apt install python3 (albo dnf / pacman).",
+                  "python3 comes with almost every distribution. If it is missing: sudo apt install python3 (or dnf / pacman).")}
+          </p>
+          <CommandBox cmd={installCmd} L={L} />
+          <p className="muted">{L("Plik zapisał się gdzie indziej? Podaj jego ścieżkę zamiast ~/Downloads/…", "Saved it somewhere else? Use its path instead of ~/Downloads/…")}</p>
+        </li>
+        <li>
+          <h3>{L("Odpowiedz na trzy pytania", "Answer three questions")}</h3>
+          <p>
+            {L("Jak często wysyłać dane i co udostępniasz. Agent ustawi wysyłanie w tle ", "How often to send data and what you share. The agent sets up sending in the background ")}
+            {mac ? L("(launchd, bez uprawnień administratora)", "(launchd, no admin rights)") : L("(timer systemd albo cron, bez sudo)", "(a systemd timer or cron, no sudo)")}
+            {L(" i od razu wyśle pierwsze dane.", " and sends the first data right away.")}
+          </p>
+          <p className="muted">
+            {L("Zmiana ustawień: ", "Change the settings: ")}<code>python3 {UNIX_HOME[os]} --install</code><br />
+            {L("Odinstalowanie: ", "Uninstall: ")}<code>python3 {UNIX_HOME[os]} --uninstall</code>
+          </p>
+        </li>
+      </ol>
+    </section>
+  );
+}
+
+function CommandBox({ cmd, L }: { cmd: string; L: LFn }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="cmd-box">
+      <code>{cmd}</code>
+      <button className="btn btn-ghost" type="button" onClick={() => navigator.clipboard.writeText(cmd).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); })}>
+        {copied ? L("Skopiowano", "Copied") : L("Kopiuj", "Copy")}
+      </button>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 // user's agent key are written in, sync.ps1 is the logic and the counting script with its rules
 // travels inside as text. The result is pure ASCII on purpose: code pasted into Notepad is saved
 // without a BOM, and Windows PowerShell 5.1 would then misread any non-ASCII character.
-import { readAgentFile } from "./agent";
+import { UNIX_AGENT, readAgentFile } from "./agent";
 
 export const ONE_FILE_NAME = "howmuchwaterdidaiused.ps1";
 
@@ -140,4 +140,20 @@ ${files.map(([name, content]) => `$AgentFiles['${name}'] = ${hereString(content)
 Invoke-AgentSync
 `;
   return out.replace(/\n/g, "\r\n");
+}
+
+/** The macOS / Linux agent (howmuchwaterdidaiused.py) with the site address, the user's agent key and
+ *  the counting rules written in. Values go in as JSON inside a Python string literal (a JSON string
+ *  literal is a valid Python one), so nothing in them can break the code around. */
+export async function buildPythonAgent(opts: { server: string; apiKey: string; lang?: "pl" | "en" }) {
+  const src = await text(UNIX_AGENT);
+  const config = { server: opts.server, apiKey: opts.apiKey, lang: opts.lang === "en" ? "en" : "pl",
+    sources: ["claude-code"], shareText: false, shareProjects: false, interval: "1h" };
+  const files = { "reguly.json": await text("reguly.json"), "woda.json": await text("woda.json"), "ceny.json": await text("ceny.json") };
+  const literal = (v: unknown) => `json.loads(${JSON.stringify(JSON.stringify(v))})`;
+  const cfgLine = /^AGENT_CONFIG = None\b.*$/m, filesLine = /^AGENT_FILES = None\b.*$/m;
+  if (!cfgLine.test(src) || !filesLine.test(src)) throw new Error(`${UNIX_AGENT}: AGENT_CONFIG / AGENT_FILES lines not found`);
+  return src
+    .replace(cfgLine, () => `AGENT_CONFIG = ${literal(config)}`)
+    .replace(filesLine, () => `AGENT_FILES = ${literal(files)}`);
 }
