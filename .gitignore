@@ -6,3 +6,6 @@ cache/
 # files Claude sends over for commits, and local test builds
 _incoming-*.tgz
 _test/
+
+# local settings for deploy/docker-compose.*.yml (may hold tokens)
+deploy/.env

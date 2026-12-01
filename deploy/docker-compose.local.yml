@@ -1,0 +1,50 @@
+# Local test of the production build: MariaDB + the site built like for the server (`next build`,
+# node server.js, NODE_ENV=production). Use it before deploying, to see the site exactly as it will run.
+# Tables are created / updated on every start; there is no demo account (see below).
+#
+#   docker compose -f deploy/docker-compose.local.yml up --build    -> http://localhost:3001
+#   docker compose -f deploy/docker-compose.local.yml down          stop (data stays)
+#   docker compose -f deploy/docker-compose.local.yml down -v       stop and delete the database
+#   docker compose -f deploy/docker-compose.local.yml exec web node scripts/setup-local.mjs   demo account
+#
+# Settings: deploy/.env (not in git) or the shell, e.g. WEB_PORT, BETTER_AUTH_SECRET, AGENT_RELEASES_TOKEN.
+# Runs next to docker-compose.dev.yml: other port, other database.
+name: howmuchwater-local
+
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-local-root}
+      MARIADB_DATABASE: cw_local
+      MARIADB_USER: cw
+      MARIADB_PASSWORD: ${DB_PASSWORD:-cw}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: runtime
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://cw:${DB_PASSWORD:-cw}@db:3306/cw_local
+      BETTER_AUTH_URL: http://localhost:${WEB_PORT:-3001}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-local-only-secret-change-me-0123456789}
+      AGENT_RELEASES_TOKEN: ${AGENT_RELEASES_TOKEN:-}
+      AGENT_APP_URL: ${AGENT_APP_URL:-}
+    ports:
+      - "${WEB_PORT:-3001}:3000"
+    restart: unless-stopped
+
+volumes:
+  db-data:
