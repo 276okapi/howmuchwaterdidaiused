@@ -1,6 +1,7 @@
 // Friends & invitations: exact-email search, pending invites, and compact water/prompt summaries.
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db.mjs";
+import { turnLitresSql } from "./water-sql";
 import { WATER } from "./water";
 
 export type RelationStatus = "none" | "pending_outgoing" | "pending_incoming" | "accepted";
@@ -262,6 +263,7 @@ export async function getFriendsOverview(userId: string, tzOffsetMin?: number | 
   const peerIds = acceptedPeers.map(p => p.userId);
   const localNow = new Date(Date.now() - tz * 60_000);
   const todayKey = localNow.toISOString().slice(0, 10);
+  const litresExpr = turnLitresSql();
 
   const [turnRows] = await pool.query<RowDataPacket[]>(
     `SELECT
