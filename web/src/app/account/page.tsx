@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { auth, getSession } from "@/lib/auth";
 import { getAgentKey } from "@/lib/agent-key";
@@ -10,9 +11,14 @@ import { getProfile } from "@/lib/profile";
 import { GENDERS, OCCUPATIONS } from "@/lib/profile-options";
 import { getL } from "@/lib/lang";
 import { localeOf } from "@/lib/i18n";
+import { NO_INDEX } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata(): Promise<Metadata> {
+  const { L } = await getL();
+  return { title: L("Konto", "Account"), robots: NO_INDEX };
+}
 
 export default async function AccountPage() {
   const session = await getSession();

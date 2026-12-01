@@ -1,14 +1,26 @@
 import type { Metadata } from "next";
 import PublicShell from "@/components/PublicShell";
 import { getL } from "@/lib/lang";
+import { APP_NAME } from "@/lib/brand.mjs";
+import { seoCopy } from "@/lib/seo";
 import PolicyPl from "./policy-pl";
 import PolicyEn from "./policy-en";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { L } = await getL();
-  return { title: `${L("Polityka prywatności", "Privacy policy")} · howmuchwaterdidaiused` };
+  const { lang } = await getL();
+  const copy = seoCopy(lang);
+  return {
+    title: copy.privacyTitle,
+    description: copy.privacyDesc,
+    alternates: { canonical: "/privacy" },
+    openGraph: {
+      title: `${copy.privacyTitle} · ${APP_NAME}`,
+      description: copy.privacyDesc,
+      url: "/privacy",
+    },
+  };
 }
 
 export default async function PrivacyPage() {
