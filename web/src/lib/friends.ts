@@ -1,7 +1,7 @@
 // Friends & invitations: exact-email search, pending invites, and compact water/prompt summaries.
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db.mjs";
-import { WATER } from "./water";
+import { turnLitresSql } from "./water-sql";
 
 export type RelationStatus = "none" | "pending_outgoing" | "pending_incoming" | "accepted";
 
@@ -262,28 +262,18 @@ export async function getFriendsOverview(userId: string, tzOffsetMin?: number | 
   const peerIds = acceptedPeers.map(p => p.userId);
   const localNow = new Date(Date.now() - tz * 60_000);
   const todayKey = localNow.toISOString().slice(0, 10);
+  const litresExpr = turnLitresSql();
 
   const [turnRows] = await pool.query<RowDataPacket[]>(
     `SELECT
        user_id,
        DATE_FORMAT(DATE_SUB(started_at, INTERVAL ? MINUTE), '%Y-%m-%d') AS day_key,
        COUNT(*) AS prompts,
-       SUM(
-         CASE
-           WHEN JSON_TYPE(JSON_EXTRACT(data, '$.h2o')) IN ('INTEGER', 'DOUBLE', 'DECIMAL')
-             THEN CAST(JSON_EXTRACT(data, '$.h2o') AS DECIMAL(20, 6))
-           ELSE (
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.in')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.in') AS DECIMAL(20, 6)) END, 0) * ? +
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.cw')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.cw') AS DECIMAL(20, 6)) END, 0) * ? +
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.cr')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.cr') AS DECIMAL(20, 6)) END, 0) * ? +
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.o'))  IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.o')  AS DECIMAL(20, 6)) END, 0) * ?
-           ) / 1000000
-         END
-       ) AS litres
+       SUM(${litresExpr.sql}) AS litres
      FROM cw_turn
      WHERE user_id IN (?)
      GROUP BY user_id, day_key`,
-    [tz, WATER.in, WATER.cw, WATER.cr, WATER.out, peerIds],
+    [tz, ...litresExpr.params, peerIds],
   );
 
   const statsMap = new Map<
