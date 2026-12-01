@@ -77,6 +77,9 @@ function render() {
   v.replaceChildren();
   f.replaceChildren();
   ({ connect: viewConnect, code: viewCode, options: viewOptions, working: viewWorking, done: viewDone }[view])(v, f);
+  // an error message is always brought into view (it can be below the options)
+  const err = v.querySelector(".error");
+  if (err) err.scrollIntoView({ block: "nearest" });
 }
 
 function viewConnect(v, f) {
@@ -110,7 +113,12 @@ function viewConnect(v, f) {
 
 async function startPair() {
   error = null;
-  const r = await window.api.pairStart();
+  let r;
+  try {
+    r = await window.api.pairStart();
+  } catch {
+    r = { error: "offline" };
+  }
   if (r.error) {
     error = r.error === "offline"
       ? T("Nie udało się połączyć ze stroną. Sprawdź internet albo adres strony.", "Could not reach the site. Check the internet connection or the site address.")
@@ -135,7 +143,12 @@ async function poll() {
     render();
     return;
   }
-  const r = await window.api.pairPoll();
+  let r;
+  try {
+    r = await window.api.pairPoll();
+  } catch {
+    return; // try again on the next tick
+  }
   if (r.status === "approved") {
     clearInterval(pollTimer);
     st = r.state;
@@ -257,7 +270,7 @@ function pythonMissing() {
 
 async function doInstall() {
   error = null;
-  py = await window.api.python();
+  py = await window.api.python().catch(() => ({ missing: true }));
   if (py.missing) { render(); return; }
   const wasInstalled = st.installed;
   await runWork("install",
@@ -269,7 +282,14 @@ async function runWork(kind, title, fn) {
   work = { kind, title, lines: [], result: null };
   view = "working";
   render();
-  const r = await fn();
+  let r;
+  try {
+    r = await fn();
+  } catch (e) {
+    r = { code: -1, tail: [String(e && e.message ? e.message : e)] };
+  }
+  if (!r || typeof r !== "object") r = { code: -1, tail: [] };
+  if (!Array.isArray(r.tail)) r.tail = [];
   if (r.state) st = r.state;
   if (r.python === false) { py = { missing: true }; view = "options"; render(); return; }
   work.result = r;
@@ -303,11 +323,11 @@ function viewWorking(v, f) {
 
 function viewDone(v, f) {
   const last = st.lastSync ? new Date(st.lastSync) : null;
-  const ok = last && !/błąd|error/i.test(st.lastLog || "");
+  const failed = /błąd|error/i.test(st.lastLog || "");
   v.append(
-    h("div", { class: ok ? "badge ok" : last ? "badge bad" : "badge" }, last
-      ? ok ? T("Agent działa", "The agent is running") : T("Ostatnie wysłanie z błędem", "The last send had an error")
-      : T("Agent zainstalowany", "Agent installed")),
+    h("div", { class: failed ? "badge bad" : last ? "badge ok" : "badge" }, failed
+      ? T("Ostatnie wysłanie z błędem: agent spróbuje ponownie", "The last send had an error: the agent will try again")
+      : last ? T("Agent działa", "The agent is running") : T("Agent zainstalowany", "Agent installed")),
     h("h2", {}, work.kind === "install" && work.result?.code === 0 ? T("Gotowe", "Done") : T("Agent na tym komputerze", "The agent on this computer")),
     h("p", { class: "lead" }, T(
       `Agent działa w tle i wysyła dane ${intervalText(st.options.interval)}. Nie musisz nic więcej robić, a tę aplikację możesz zamknąć.`,
@@ -340,7 +360,7 @@ function viewDone(v, f) {
 
 async function syncNow() {
   error = null;
-  py = await window.api.python();
+  py = await window.api.python().catch(() => ({ missing: true }));
   if (py.missing) { error = T("Nie znaleziono Pythona 3.", "Python 3 was not found."); render(); return; }
   await runWork("sync", T("Wysyłam dane…", "Sending data…"), () => window.api.syncNow());
 }
@@ -351,19 +371,34 @@ async function doUninstall() {
     "Uninstall the agent? Background sending stops and the agent folder is removed.\n\nData sent earlier stays in your account.",
   ));
   if (!sure) return;
-  py = await window.api.python();
+  py = await window.api.python().catch(() => ({ missing: true }));
   if (py.missing) { error = T("Nie znaleziono Pythona 3.", "Python 3 was not found."); render(); return; }
   await runWork("uninstall", T("Odinstalowuję…", "Uninstalling…"), () => window.api.uninstall());
 }
 
 async function disconnect() {
-  st = await window.api.disconnect();
+  const r = await window.api.disconnect().catch(() => null);
+  if (r && !r.error) st = r;
+  else st = { ...st, connected: false };
   options = null;
   view = "connect";
   render();
 }
 
 // ---------- start ----------
+// anything unexpected is shown in the window instead of leaving it stuck
+function showFatal(msg) {
+  error = T("Coś poszło nie tak: ", "Something went wrong: ") + msg;
+  try {
+    if (view === "working" && !work.result) work.result = { code: -1, tail: [msg] };
+    render();
+  } catch {
+    document.body.textContent = String(msg);
+  }
+}
+window.addEventListener("error", e => showFatal(e.message || String(e.error)));
+window.addEventListener("unhandledrejection", e => showFatal(String(e.reason && e.reason.message ? e.reason.message : e.reason)));
+
 window.api.onProgress(line => {
   if (view !== "working") return;
   work.lines.push(line);
@@ -377,7 +412,9 @@ window.api.onProgress(line => {
 
 for (const b of document.querySelectorAll(".lang button")) {
   b.addEventListener("click", async () => {
-    st = await window.api.setLang(b.dataset.lang);
+    const r = await window.api.setLang(b.dataset.lang).catch(() => null);
+    if (r && !r.error) st = r;
+    else if (st) st = { ...st, lang: b.dataset.lang };
     lang = st.lang;
     render();
   });
@@ -386,6 +423,10 @@ $("side-link").addEventListener("click", e => { e.preventDefault(); window.api.o
 
 (async () => {
   st = await window.api.state();
+  if (!st || st.error) {
+    document.body.textContent = "howmuchwaterdidaiused: " + ((st && st.message) || "start error");
+    return;
+  }
   lang = st.lang;
   view = chooseView();
   render();

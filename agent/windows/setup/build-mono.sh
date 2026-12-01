@@ -11,4 +11,18 @@ mcs -nologo -langversion:5 -target:winexe -codepage:65001 -nostdlib -lib:"$A" \
   -r:"$A/mscorlib.dll" -r:"$A/System.dll" -r:"$A/System.Core.dll" -r:"$A/System.Windows.Forms.dll" \
   -r:"$A/System.Drawing.dll" -r:"$A/System.Web.Extensions.dll" \
   -out:../howmuchwaterdidaiused-setup.exe Setup.cs
+
+# Check: every type and method the .exe uses must exist in .NET Framework 4.5 (otherwise it crashes on
+# Windows the way the TrimEnd(char) build did). Uses Mono.Cecil from mono's GAC.
+CECIL=$(ls /usr/lib/mono/gac/Mono.Cecil/0.11*/Mono.Cecil.dll 2>/dev/null | head -1 || true)
+if [ -n "$CECIL" ]; then
+  T=$(mktemp -d)
+  cp "$CECIL" "$T/"
+  mcs -nologo -r:"$T/Mono.Cecil.dll" -r:System.Core check-api.cs -out:"$T/check-api.exe" >/dev/null
+  mono "$T/check-api.exe" ../howmuchwaterdidaiused-setup.exe | tail -1
+  mono "$T/check-api.exe" ../howmuchwaterdidaiused-setup.exe >/dev/null || { mono "$T/check-api.exe" ../howmuchwaterdidaiused-setup.exe; rm -rf "$T"; echo "BŁĄD: .exe używa API, którego nie ma w .NET Framework"; exit 1; }
+  rm -rf "$T"
+else
+  echo "(bez sprawdzenia API: brak Mono.Cecil, apt install mono-devel)"
+fi
 echo "Gotowe: $(cd .. && pwd)/howmuchwaterdidaiused-setup.exe"
