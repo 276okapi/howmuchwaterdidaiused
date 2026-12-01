@@ -5,11 +5,22 @@
   position: sticky; top: 0; z-index: 30;
   height: var(--bar);
   display: flex; align-items: center; gap: 12px;
-  padding: 0 12px;
+  padding: 0 16px 0 12px;
   background: var(--page);
   border-bottom: 1px solid var(--border);
 }
-.app-title { font-family: var(--display); font-weight: 650; font-size: 16px; letter-spacing: -.01em; }
+.app-title {
+  font-family: var(--display); font-weight: 650; font-size: 16px; letter-spacing: -.01em;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.app-top-brand {
+  margin-left: auto; flex-shrink: 0;
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--display); font-weight: 650; font-size: 15.5px; letter-spacing: -.01em;
+  color: var(--ink); text-decoration: none;
+}
+.app-top-brand:hover { opacity: .82; }
+.app-top-brand:focus-visible { outline: 2px solid var(--water); outline-offset: 3px; border-radius: 6px; }
 
 .app-burger {
   width: 36px; height: 36px; border-radius: 8px;
@@ -44,12 +55,8 @@
 }
 .app-scrim.show { opacity: 1; pointer-events: auto; }
 
-.app-brand {
-  display: flex; align-items: center; gap: 10px; padding: 4px 10px 0;
-  font-family: var(--display); font-weight: 650; font-size: 16px; letter-spacing: -.01em;
-}
-.app-drop { width: 13px; height: 13px; background: var(--water); border-radius: 50% 0 50% 50%; transform: rotate(-45deg); }
-.app-user { display: grid; padding: 14px 10px 16px; font-size: 13px; line-height: 1.35; }
+.app-drop { width: 13px; height: 13px; background: var(--water); border-radius: 50% 0 50% 50%; transform: rotate(-45deg); flex-shrink: 0; }
+.app-user { display: grid; padding: 6px 10px 16px; font-size: 13px; line-height: 1.35; }
 .app-user b { font-weight: 600; }
 .app-user span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
