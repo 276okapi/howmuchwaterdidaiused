@@ -1,0 +1,63 @@
+# Deploys the `develop` branch to the cPanel server (cpaneluser@v103) over SSH after CI passes.
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   DEPLOY_HOST  server hostname or IP (e.g. v103.... or domain)
+#   DEPLOY_USER  SSH username (e.g. cpaneluser)
+#   DEPLOY_KEY   private SSH key authorized in ~/.ssh/authorized_keys on the server
+# Optional:
+#   DEPLOY_PORT  SSH port (default: 22)
+#   DEPLOY_DIR   repository path on the server (Actions variable, default: ~/howmuchwaterdidaiused)
+name: Deploy (cPanel)
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cpanel
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy develop to cPanel
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        env:
+          SSH_HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_PORT: ${{ secrets.DEPLOY_PORT }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+        run: |
+          set -euo pipefail
+          for req in SSH_HOST SSH_USER SSH_KEY; do
+            if [ -z "${!req:-}" ]; then
+              echo "::error::Missing GitHub Secret for deploy ($req -> DEPLOY_HOST / DEPLOY_USER / DEPLOY_KEY)."
+              exit 1
+            fi
+          done
+
+          PORT="${SSH_PORT:-22}"
+          DIR="${DEPLOY_DIR:-~/howmuchwaterdidaiused}"
+
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+          ssh -i ~/.ssh/deploy_key -p "$PORT" -o BatchMode=yes "$SSH_USER@$SSH_HOST" bash -l -s -- "$DIR" <<'EOF'
+            set -euo pipefail
+            TARGET="${1/#\~/$HOME}"
+            cd "$TARGET"
+            git fetch origin develop
+            git checkout -B develop origin/develop
+            bash deploy/cpanel.sh
+          EOF
