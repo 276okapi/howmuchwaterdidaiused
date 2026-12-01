@@ -123,8 +123,8 @@
 .auth-form input:focus { outline-color: #1a86c4; }
 .auth-form .btn-ghost { padding: 10px 14px; background: var(--surface); }
 .auth-form .divider { margin: 18px 0; }
-.auth-form .switch { margin-top: 18px; text-align: center; color: var(--muted); font-size: 13.5px; }
-.auth-form .switch a { color: #0f6fa6; }
+.auth-form .auth-switch { margin: 18px 0 0; text-align: center; color: var(--muted); font-size: 13.5px; }
+.auth-form .auth-switch a { color: #0f6fa6; }
 .auth-panel { position: relative; }
 .auth-lang { position: absolute; top: 18px; right: 20px; }
 .auth-form .consent { margin: 0; font-size: 12.5px; color: var(--muted); }
@@ -149,7 +149,7 @@
   .auth-pitch p, .auth-pitch li { color: #a9c6d4; }
   .auth-scale:not(.under) .mark { border-color: rgba(228, 241, 247, .25); }
   .auth-scale:not(.under) .mark span { color: rgba(228, 241, 247, .5); }
-  .auth-form .switch a { color: #6cc0ea; }
+  .auth-form .auth-switch a { color: #6cc0ea; }
   .auth-tabs { background: rgba(255, 255, 255, .06); }
   .auth-tabs a[aria-current="page"] { background: rgba(255, 255, 255, .14); box-shadow: none; }
   .auth-form .btn-primary, .auth-mobile-cta { background: #1a86c4; }

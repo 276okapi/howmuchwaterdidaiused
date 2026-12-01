@@ -229,8 +229,8 @@ dl.facts dd { margin: 0; }
 .opt b { font-weight: 600; }
 .opt-how { color: var(--muted); font-size: 12.5px; }
 .opt p { margin: 2px 0 0; color: var(--ink2); font-size: 13px; }
-.switch { flex-shrink: 0; width: 30px; height: 18px; border-radius: 999px; background: var(--border); position: relative; margin-top: 2px; }
-.switch span { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.opt .switch { flex-shrink: 0; width: 30px; height: 18px; border-radius: 999px; background: var(--border); position: relative; margin-top: 2px; }
+.opt .switch span { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
 
 /* ---------- agent page: two columns, fits one screen on desktop ---------- */
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; margin-bottom: 14px; }
