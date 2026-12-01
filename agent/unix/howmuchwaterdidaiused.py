@@ -28,7 +28,7 @@ import time
 import urllib.error
 import urllib.request
 
-AGENT_VERSION = "1.2.0"
+AGENT_VERSION = "1.0.0"
 APP = "howmuchwaterdidaiused"
 
 # ===== filled in by the site when you download the agent (your account key and the counting rules) =====

@@ -61,6 +61,24 @@ docs/     dokumenty projektowe
 .github/  CI (ci.yml) i budowanie aplikacji + GitHub Release (desktop-app.yml)
 ```
 
+## Wydania (GitHub Releases)
+
+Aplikacja na macOS / Linux i instalator dla Windows mają jedną wersję: `agent/VERSION` (teraz `1.0.0`).
+Skrypt wpisuje ją we wszystkie pliki (aplikacja, `sync.ps1`, `Setup.cs`, agent w Pythonie, strona),
+a CI sprawdza, czy się zgadzają.
+
+```bash
+node agent/set-version.mjs 1.1.0                 # wpisuje wersję wszędzie
+bash agent/windows/setup/build-mono.sh            # przebuduj instalator (albo build.cmd na Windows)
+git commit -am "release: v1.1.0"                 # przez PR do deploy
+git tag v1.1.0 && git push origin v1.1.0        # tag na commicie z deploy
+```
+
+Tag `v*` uruchamia `.github/workflows/desktop-app.yml`: build `.dmg`, `.AppImage`, `.deb` i `.exe`,
+potem GitHub Release z tymi plikami, oznaczone jako „latest”. Tag niezgodny z `agent/VERSION` zatrzymuje
+wydanie. Tag z myślnikiem (`v1.1.0-rc.1`) daje pre-release, który nie jest „latest”.
+Bez tagu (push na `develop`, `deploy`, `feature/**`) pliki są tylko artefaktami w zakładce Actions, przez 7 dni.
+
 ## Pliki
 
 Wszystkie w folderze `report/`.
