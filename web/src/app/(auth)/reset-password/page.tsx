@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page() {
   const { lang } = await getL();
   return (
-    <AuthShell>
+    <AuthShell mobileFormFirst>
       <Suspense>
         <PasswordReset mode="reset" lang={lang} />
       </Suspense>

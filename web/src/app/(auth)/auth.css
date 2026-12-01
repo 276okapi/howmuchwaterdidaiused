@@ -1,4 +1,7 @@
 /* Sign-in / sign-up pages. Palette: water, from deep to surface. */
+:root:has(.auth) { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { :root:has(.auth) { scroll-behavior: auto; } }
+
 .auth {
   --deep: #0b4f76;
   --water: #1a86c4;
@@ -21,11 +24,16 @@
   display: flex;
   flex-direction: column;
 }
-.auth-brand {
+.auth-jug-head {
   position: relative; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.auth-brand {
   display: flex; align-items: center; gap: 10px;
   font-family: var(--display); font-weight: 650; font-size: 16px; letter-spacing: -.01em;
 }
+.auth-lang-mobile { display: none; }
+.auth-mobile-cta { display: none; }
 .auth-drop {
   width: 14px; height: 14px;
   background: var(--water);
@@ -144,18 +152,39 @@
   .auth-form .switch a { color: #6cc0ea; }
   .auth-tabs { background: rgba(255, 255, 255, .06); }
   .auth-tabs a[aria-current="page"] { background: rgba(255, 255, 255, .14); box-shadow: none; }
-  .auth-form .btn-primary { background: #1a86c4; }
+  .auth-form .btn-primary, .auth-mobile-cta { background: #1a86c4; }
 }
 
-/* ---------- narrow screens: jug becomes a band on top ---------- */
+/* ---------- narrow screens: full intro screen first with "Sign in" button scrolling to the form ---------- */
 @media (max-width: 900px) {
   .auth { grid-template-columns: 1fr; }
-  .auth-jug { padding: 24px 22px; }
-  .auth-pitch { margin: 22px 0 24px; }
-  .auth-pitch h1 { font-size: 30px; }
-  .auth-pitch ul, .auth-scale, .auth-note { display: none; }
-  .auth-water { height: 72px; margin: 0 -22px -24px; }
-  .auth-panel { align-items: flex-start; padding-top: 28px; }
+  .auth-jug {
+    min-height: 100vh; min-height: 100dvh;
+    padding: 24px 22px 0;
+  }
+  .auth-lang-mobile { display: inline-flex; }
+  .auth-pitch { margin: auto 0; padding: 24px 0 28px; }
+  .auth-pitch h1 { font-size: 32px; }
+  .auth-pitch p { font-size: 15px; }
+  .auth-pitch li { font-size: 14px; }
+  .auth-mobile-cta {
+    display: inline-flex; margin-top: 24px; padding: 12px 24px;
+    background: #0f6fa6; color: #fff;
+  }
+  .auth-mobile-cta:hover { background: #0b5e8d; filter: none; }
+  .auth-scale, .auth-note { display: none; }
+  .auth-water { height: 96px; margin: 0 -22px; }
+  .auth-panel {
+    min-height: 100vh; min-height: 100dvh;
+    align-items: center; padding: 64px 22px 40px;
+  }
+
+  /* sub-pages (forgot-password, reset-password, welcome): form directly on top */
+  .auth.auth-mobile-form-first .auth-jug { min-height: 0; padding: 24px 22px; }
+  .auth.auth-mobile-form-first .auth-pitch { margin: 22px 0 24px; padding: 0; }
+  .auth.auth-mobile-form-first .auth-pitch ul { display: none; }
+  .auth.auth-mobile-form-first .auth-water { height: 72px; margin: 0 -22px -24px; }
+  .auth.auth-mobile-form-first .auth-panel { order: -1; min-height: 0; align-items: flex-start; padding-top: 28px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

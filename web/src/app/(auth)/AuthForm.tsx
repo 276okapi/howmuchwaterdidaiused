@@ -61,8 +61,8 @@ export default function AuthForm({ mode, providers, lang }: { mode: "login" | "r
      <div className={`auth-slides${codeFor ? " at-code" : ""}`}>
       <section className="auth-slide" inert={!!codeFor}>
       <nav className="auth-tabs" aria-label={L("Logowanie lub rejestracja", "Sign in or sign up")}>
-        <Link href={`/login${q}`} aria-current={register ? undefined : "page"}>{L("Logowanie", "Sign in")}</Link>
-        <Link href={`/register${q}`} aria-current={register ? "page" : undefined}>{L("Rejestracja", "Sign up")}</Link>
+        <Link href={`/login${q}#auth-panel`} aria-current={register ? undefined : "page"}>{L("Logowanie", "Sign in")}</Link>
+        <Link href={`/register${q}#auth-panel`} aria-current={register ? "page" : undefined}>{L("Rejestracja", "Sign up")}</Link>
       </nav>
 
       {params.get("deleted") && <p className="notice">{L("Konto zostało usunięte razem z danymi.", "Your account and its data have been deleted.")}</p>}
@@ -143,9 +143,9 @@ export default function AuthForm({ mode, providers, lang }: { mode: "login" | "r
 
       <p className="switch">
         {register ? (
-          <>{L("Masz już konto?", "Already have an account?")} <Link href={`/login${q}`}>{L("Zaloguj się", "Sign in")}</Link></>
+          <>{L("Masz już konto?", "Already have an account?")} <Link href={`/login${q}#auth-panel`}>{L("Zaloguj się", "Sign in")}</Link></>
         ) : (
-          <>{L("Pierwszy raz tutaj?", "New here?")} <Link href={`/register${q}`}>{L("Załóż konto", "Create an account")}</Link></>
+          <>{L("Pierwszy raz tutaj?", "New here?")} <Link href={`/register${q}#auth-panel`}>{L("Załóż konto", "Create an account")}</Link></>
         )}
       </p>
       <nav className="legal" aria-label={L("Informacje", "Information")}>
