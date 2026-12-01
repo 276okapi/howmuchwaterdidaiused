@@ -1,10 +1,10 @@
 # howmuchwaterdidaiused – wersja webowa
 
 Aplikacja Next.js z logowaniem (Better Auth) i bazą MySQL/MariaDB. Po zalogowaniu
-pokazuje ten sam interaktywny raport co wersja lokalna (`../report-template.html`),
+pokazuje ten sam interaktywny raport co wersja lokalna (`../report/report-template.html`),
 ale z danymi zapisanymi na serwerze dla danego użytkownika.
 
-Wersja lokalna (`build-report.ps1` w głównym folderze) działa dalej bez zmian:
+Wersja lokalna (`../report/build-report.ps1`) działa dalej bez zmian:
 służy do podglądu własnego raportu bez serwera.
 
 ## Co już działa
@@ -52,7 +52,7 @@ Agent tylko wysyła dane: nic nie wyświetla i nie zapisuje raportów na kompute
 - Budowanie: `..\agent\windows\setup\build.cmd` (kompilator C# wbudowany w Windows, nic nie trzeba
   instalować). Wynik `howmuchwaterdidaiused-setup.exe` jest w repozytorium. Przebudować trzeba tylko po zmianie
   `Setup.cs`, bo skrypty agenta instalator pobiera ze strony.
-- `../agent/windows/sync.ps1`: liczy (`../build-report.ps1 -JsonOut`, bez raportu), anonimizuje i wysyła.
+- `../agent/windows/sync.ps1`: liczy (`build-report.ps1 -JsonOut`, bez raportu; źródło: `../report/`), anonimizuje i wysyła.
 - `../agent/windows/register-task.ps1`: zadanie w Harmonogramie (instalator; przy ręcznej konfiguracji).
 
 Ręcznie: strona składa z `sync.ps1`, `build-report.ps1` i plików reguł jeden `howmuchwaterdidaiused.ps1`
@@ -115,7 +115,7 @@ cd web
 ```
 
 Za pierwszym razem skrypt zapyta o dane do bazy i zapisze je w `web\.env`, potem:
-instaluje zależności, tworzy bazę i tabele, zakłada konto demo z danymi z `..\raport.html`,
+instaluje zależności, tworzy bazę i tabele, zakłada konto demo z danymi z `..\report\raport.html`,
 uruchamia stronę i otwiera http://localhost:3000.
 
 - Konto demo: `demo@example.com` / `demo-haslo-123`
@@ -142,7 +142,7 @@ uruchamia stronę i otwiera http://localhost:3000.
 4. Uruchom: `npm run dev` i otwórz http://localhost:3000
 5. Załóż konto, na stronie **Konto** utwórz klucz API i wyślij dane z lokalnego raportu:
    ```powershell
-   node scripts/import-raport.mjs --url http://localhost:3000 --key cw_... ..\raport.html
+   node scripts/import-raport.mjs --url http://localhost:3000 --key cw_... ..\report\raport.html
    ```
 
 `npm run migrate` można uruchamiać wielokrotnie: dodaje tylko brakujące tabele i kolumny.

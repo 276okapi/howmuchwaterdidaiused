@@ -13,9 +13,9 @@ on:
       - "agent/desktop/**"
       - "agent/unix/**"
       - "agent/windows/setup/**"
-      - "reguly.json"
-      - "woda.json"
-      - "ceny.json"
+      - "report/reguly.json"
+      - "report/woda.json"
+      - "report/ceny.json"
       - ".github/workflows/desktop-app.yml"
   workflow_dispatch:
     inputs:

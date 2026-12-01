@@ -1,7 +1,7 @@
 // Sends the data of a local report (raport.html made by build-report.ps1) to the website.
 // A stop-gap until the real local agent exists, so the online report can be tested.
 //
-//   node scripts/import-raport.mjs --url https://howmuchwaterdidaiused.com --key cw_xxx ../raport.html
+//   node scripts/import-raport.mjs --url https://howmuchwaterdidaiused.com --key cw_xxx ../report/raport.html
 //
 // Privacy: prompt text (x, tw) is removed HERE, before anything leaves the computer.
 // Project names are replaced with "projekt 1", "projekt 2"... unless --keep-project-names.
@@ -20,7 +20,7 @@ const flag = name => {
 const url = (opt("--url") || process.env.CW_URL || "http://localhost:3000").replace(/\/+$/, "");
 const key = opt("--key") || process.env.CW_API_KEY;
 const keepProjects = flag("--keep-project-names");
-const file = args[0] || "../raport.html";
+const file = args[0] || "../report/raport.html";
 
 if (!key) {
   console.error("Podaj klucz API: --key cw_... (utworzysz go na stronie Konto)");

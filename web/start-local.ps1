@@ -6,7 +6,7 @@
   Za pierwszym razem:
     - sprawdza Node.js i instaluje zaleznosci (npm install),
     - pyta o dane do lokalnego MySQL/MariaDB i zapisuje je w web\.env,
-    - tworzy baze i tabele, zaklada konto demo z danymi z ..\raport.html.
+    - tworzy baze i tabele, zaklada konto demo z danymi z ..\report\raport.html.
   Przy kazdym uruchomieniu sprawdza, czy serwer bazy dziala (w razie potrzeby probuje
   uruchomic usluge Windows), startuje strone i otwiera ja w przegladarce.
   Wszystkie kroki mozna powtarzac: nic nie jest tworzone drugi raz.
