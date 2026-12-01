@@ -27,14 +27,12 @@ export async function smtpSettings() {
   return settings;
 }
 
-/** Language of the person who triggered the e-mail: the site's "lang" cookie, else the browser. */
+/** Language of the person who triggered the e-mail: the site's "lang" cookie, defaulting to English. */
 export function langOf(request) {
   const h = request?.headers?.get ? request.headers : request?.get ? request : null; // a Request, or Headers
   const cookie = h?.get?.("cookie") || "";
   const m = /(?:^|;\s*)lang=(pl|en)\b/.exec(cookie);
-  if (m) return m[1];
-  const first = (h?.get?.("accept-language") || "").split(",")[0].trim().toLowerCase();
-  return first.startsWith("pl") ? "pl" : "en";
+  return m ? m[1] : "en";
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

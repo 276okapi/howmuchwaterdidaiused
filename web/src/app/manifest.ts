@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: APP_NAME,
     short_name: "howmuchwater",
-    description: "Ile wody, tokenów, czasu i pieniędzy zużyła Twoja praca z AI.",
+    description: "Track how much water, tokens, cost, and time your AI assistant work uses.",
     start_url: "/",
     display: "standalone",
     background_color: "#f9f9f7",

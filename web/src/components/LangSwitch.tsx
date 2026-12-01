@@ -1,21 +1,69 @@
 "use client";
-// PL | EN switch: remembers the choice in a cookie and re-renders the page in that language.
+// PL | EN switch: remembers the choice in localStorage + cookie and re-renders the page in that language.
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { LANG_COOKIE, type Lang } from "@/lib/i18n";
+import { isLang, LANG_COOKIE, LANG_KEY, type Lang } from "@/lib/i18n";
 import "./lang-switch.css";
+
+function setLangCookie(l: Lang) {
+  document.cookie = `${LANG_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax`;
+}
+
+function hasLangCookie(): boolean {
+  return /(?:^|;\s*)lang=(pl|en)\b/.test(document.cookie);
+}
+
+function reloadIframes() {
+  document.querySelectorAll("iframe").forEach(f => {
+    try { f.contentWindow?.location.reload(); } catch { /* not ours */ }
+  });
+}
 
 export default function LangSwitch({ lang, className = "" }: { lang: Lang; className?: string }) {
   const router = useRouter();
+
+  useEffect(() => {
+    function syncFromStorage() {
+      try {
+        const saved = localStorage.getItem(LANG_KEY);
+        if (isLang(saved)) {
+          if (!hasLangCookie() || saved !== lang) {
+            setLangCookie(saved);
+            document.documentElement.lang = saved;
+            if (saved !== lang) {
+              reloadIframes();
+              router.refresh();
+            }
+          }
+        } else if (hasLangCookie()) {
+          localStorage.setItem(LANG_KEY, lang);
+        }
+      } catch {
+        /* storage blocked */
+      }
+    }
+
+    syncFromStorage();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === LANG_KEY) syncFromStorage();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [lang, router]);
+
   function choose(l: Lang) {
     if (l === lang) return;
-    document.cookie = `${LANG_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax`;
+    try {
+      localStorage.setItem(LANG_KEY, l);
+    } catch {
+      /* storage blocked: cookie still persists */
+    }
+    setLangCookie(l);
     document.documentElement.lang = l;
-    // the report frame renders its texts on load, so it reloads in the new language
-    document.querySelectorAll("iframe").forEach(f => {
-      try { f.contentWindow?.location.reload(); } catch { /* not ours */ }
-    });
+    reloadIframes();
     router.refresh();
   }
+
   return (
     <div className={`lang-switch ${className}`} role="group" aria-label={lang === "en" ? "Language" : "Język"}>
       {(["pl", "en"] as const).map(l => (
