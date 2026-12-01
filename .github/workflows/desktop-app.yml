@@ -3,14 +3,19 @@
 #  - every push that touches the app / webhook / counting rules: tests + builds (files kept 7 days as
 #    workflow artifacts, to try them out)
 #  - a tag v<version> (e.g. v1.0.0): the same builds go to a GitHub Release with that version, marked
-#    latest; the site links to https://github.com/<repo>/releases/latest/download/<file>.
+#    latest; the site links to https://github.com/<repo>/releases/download/v<version>/<file>.
+#    File names follow each format's convention and carry the version, plus SHA256SUMS:
+#      howmuchwaterdidaiused-<v>-macos-arm64.dmg / -macos-x64.dmg   (macOS)
+#      howmuchwaterdidaiused-<v>-linux-x86_64.AppImage               (AppImage: name-version-arch)
+#      howmuchwaterdidaiused_<v>_amd64.deb                           (Debian: package_version_arch)
+#      howmuchwaterdidaiused-<v>-windows-setup.exe                   (Windows, .NET AnyCPU)
 #    v1.1.0-rc.1 and the like: a pre-release, not marked latest.
 #    The version comes from agent/VERSION (node agent/set-version.mjs <version>); the tag must match it.
 name: Desktop app
 
 on:
   push:
-    branches: [deploy, develop, "feature/**"]
+    branches: [deploy, develop, "feature/**", "feat/**"]
     tags: ["v*"]          # path filters below are not applied to tags: a tag always builds and releases
     paths:
       - "agent/VERSION"
@@ -59,12 +64,16 @@ jobs:
         # build-mono.sh fails when the .exe uses an API that .NET Framework 4.5 does not have
         run: REQUIRE_API_CHECK=1 bash agent/windows/setup/build-mono.sh
       # also published in the Release (without a key: the site appends the address and key to its own copy)
+      - name: Name with version
+        run: |
+          mkdir -p out
+          cp agent/windows/howmuchwaterdidaiused-setup.exe "out/howmuchwaterdidaiused-$(cat agent/VERSION)-windows-setup.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
           retention-days: 7
           if-no-files-found: error
-          path: agent/windows/howmuchwaterdidaiused-setup.exe
+          path: out/*.exe
 
   webhook-tests:
     name: Python webhook tests
@@ -128,7 +137,11 @@ jobs:
         with:
           path: out
           merge-multiple: true
-      - run: ls -l out
+      - name: Checksums (SHA256SUMS)
+        working-directory: out
+        run: |
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
@@ -139,8 +152,14 @@ jobs:
           body: |
             Wersja / Version ${{ needs.version.outputs.version }}
 
-            - `howmuchwaterdidaiused-mac-*.dmg`, `howmuchwaterdidaiused-linux-*`: aplikacja na macOS i Linux / the macOS and Linux app
-            - `howmuchwaterdidaiused-setup.exe`: instalator dla Windows bez klucza konta (wersja z kluczem: strona) / Windows installer without an account key (the site serves one with your key)
+            | Plik / File | System |
+            |---|---|
+            | `howmuchwaterdidaiused-${{ needs.version.outputs.version }}-macos-arm64.dmg` | macOS, Apple Silicon |
+            | `howmuchwaterdidaiused-${{ needs.version.outputs.version }}-macos-x64.dmg` | macOS, Intel |
+            | `howmuchwaterdidaiused-${{ needs.version.outputs.version }}-linux-x86_64.AppImage` | Linux (każda dystrybucja / any distribution) |
+            | `howmuchwaterdidaiused_${{ needs.version.outputs.version }}_amd64.deb` | Debian, Ubuntu |
+            | `howmuchwaterdidaiused-${{ needs.version.outputs.version }}-windows-setup.exe` | Windows (bez klucza konta, wersja z kluczem: strona / without an account key, the site serves one with your key) |
+            | `SHA256SUMS` | sumy kontrolne / checksums: `sha256sum -c SHA256SUMS --ignore-missing` |
 
             Pobierz ze strony (zakładka Webhook). / Download from the site (Webhook page).
           files: out/*

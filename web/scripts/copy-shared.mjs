@@ -5,7 +5,7 @@
 //   + ../report/{build-report.ps1, reguly.json, woda.json, ceny.json} -> agent-dist/windows/ (the agent)
 // Runs before `npm run dev` and `npm run build`. When the repository files are not there
 // (e.g. on the hosting), the copies already in web/ are kept.
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -50,7 +50,7 @@ if (copy(path.join(repo, "agent", "unix", "howmuchwaterdidaiused.py"), path.join
 // desktop app (macOS / Linux), when it was built here with `cd agent/desktop && npm run dist`
 // (or the files were put into agent/desktop/dist/); otherwise AGENT_APP_URL in .env can point to them
 const appSrc = path.join(repo, "agent", "desktop", "dist");
-const appFiles = ["howmuchwaterdidaiused-mac-arm64.dmg", "howmuchwaterdidaiused-mac-x64.dmg",
-  "howmuchwaterdidaiused-linux-x86_64.AppImage", "howmuchwaterdidaiused-linux-amd64.deb"];
+// names carry the version (agent/desktop/package.json build config), so take whatever was built
+const appFiles = existsSync(appSrc) ? readdirSync(appSrc).filter(f => /\.(dmg|AppImage|deb)$/.test(f)) : [];
 const copied = appFiles.filter(f => copy(path.join(appSrc, f), path.join(web, "agent-dist", "desktop")));
 if (copied.length) console.log(`agent/desktop/dist (${copied.length}) -> web/agent-dist/desktop/`);

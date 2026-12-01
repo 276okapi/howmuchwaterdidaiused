@@ -19,8 +19,9 @@ Agent potrzebuje Pythona 3.8+. Na Macu bez niego aplikacja proponuje instalację
 
 GitHub Actions (`.github/workflows/desktop-app.yml`) buduje aplikację przy każdym pushu, który ją zmienia:
 `.dmg` (arm64 i x64) na macOS i `.AppImage` + `.deb` na Linuksie, po testach. Pliki są do pobrania przez
-7 dni w zakładce Actions (artefakty), a push na `deploy` publikuje je jako GitHub Release (latest), skąd
-pobiera je strona. Ręcznie: Actions → Desktop app → Run workflow (opcja release).
+7 dni w zakładce Actions (artefakty). Tag `v<wersja>` (zgodny z `agent/VERSION`) publikuje je jako GitHub
+Release (latest), skąd pobiera je strona; opis wydań: [../../README.md](../../README.md#wydania-github-releases).
+Wersja aplikacji (`package.json`) jest ustawiana przez `node agent/set-version.mjs`, nie ręcznie.
 
 Lokalnie, do prób:
 
@@ -29,8 +30,8 @@ cd agent/desktop
 npm install
 npm start            # uruchomienie z kodu
 npm test             # testy lib/agent.js
-npm run dist:mac     # na Macu: dist/howmuchwaterdidaiused-mac-arm64.dmg i -mac-x64.dmg
-npm run dist:linux   # na Linuksie: dist/howmuchwaterdidaiused-linux-x86_64.AppImage i -linux-amd64.deb
+npm run dist:mac     # na Macu: dist/howmuchwaterdidaiused-<wersja>-macos-arm64.dmg i -macos-x64.dmg
+npm run dist:linux   # na Linuksie: dist/howmuchwaterdidaiused-<wersja>-linux-x86_64.AppImage i howmuchwaterdidaiused_<wersja>_amd64.deb
 ```
 
 Domyślna strona: `https://howmuchwaterdidaiused.sikorajakub.pl` (`DEFAULT_SERVER` w `main.js`; w oknie
