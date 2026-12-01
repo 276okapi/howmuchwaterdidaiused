@@ -91,6 +91,28 @@
 }
 
 @keyframes auth-fill { from { height: 0; } }
+
+/* the rubber duck (Duck.tsx): swims in from the left once the jug has filled and stops at 3/4 of its
+   width. The box sits about on the surface; the script lifts the duck onto the moving wave and tilts it. */
+.auth-duck {
+  --duck-w: 64px;
+  position: absolute; z-index: 2; pointer-events: none;
+  bottom: calc(clamp(190px, 36vh, 400px) - 28px);
+  left: calc(75% - var(--duck-w) / 2);
+  width: var(--duck-w); aspect-ratio: 64 / 44;
+  animation: duck-swim 6s cubic-bezier(.3, .6, .3, 1) 1.4s both;
+}
+.auth-duck-in { width: 100%; height: 100%; transform-origin: 50% 100%; opacity: 0; transition: opacity .3s; }
+.auth-duck svg { display: block; width: 100%; height: 100%; }
+.duck-body { fill: #ffd23f; }
+.duck-wing { fill: #f2b51c; }
+.duck-beak { fill: #ff8a1f; }
+.duck-eye { fill: #13232e; }
+.duck-glint { fill: #fff; }
+@keyframes duck-swim {
+  from { left: calc(-1 * var(--duck-w) - 12px); }
+  to { left: calc(75% - var(--duck-w) / 2); }
+}
 @keyframes auth-swell { to { transform: translateX(-50%); } }
 
 /* ---------- right: the form ---------- */
@@ -174,6 +196,7 @@
   .auth-pitch .auth-mobile-cta:hover { background: #0b5e8d; filter: none; }
   .auth-scale, .auth-note { display: none; }
   .auth-water { height: 96px; margin: 0 -22px; }
+  .auth-duck { --duck-w: 48px; bottom: calc(96px - 28px); }
   .auth-panel {
     min-height: 100vh; min-height: 100dvh;
     align-items: center; padding: 64px 22px 40px;
@@ -184,11 +207,12 @@
   .auth.auth-mobile-form-first .auth-pitch { margin: 22px 0 24px; padding: 0; }
   .auth.auth-mobile-form-first .auth-pitch ul { display: none; }
   .auth.auth-mobile-form-first .auth-water { height: 72px; margin: 0 -22px -24px; }
+  .auth.auth-mobile-form-first .auth-duck { bottom: calc(72px - 28px); }
   .auth.auth-mobile-form-first .auth-panel { order: -1; min-height: 0; align-items: flex-start; padding-top: 28px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-water, .wave { animation: none; }
+  .auth-water, .wave, .auth-duck { animation: none; }
 }
 .auth-form .forgot { justify-self: end; font-size: 12.5px; color: #0f6fa6; }
 .auth-form .notice { margin: 0 0 16px; font-size: 13.5px; color: var(--ink); }
