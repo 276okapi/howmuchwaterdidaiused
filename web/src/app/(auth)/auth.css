@@ -165,3 +165,20 @@
 .auth-form .notice { margin: 0 0 16px; font-size: 13.5px; color: var(--ink); }
 .auth-form .back-link { margin-top: 18px; text-align: center; font-size: 13.5px; }
 .auth-form .back-link a { color: #0f6fa6; }
+
+/* sign-up: the form slides left and the code panel comes in */
+.auth-form { overflow: hidden; padding: 4px; margin: -4px; }
+.auth-slides { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; align-items: start;
+  transition: transform .5s cubic-bezier(.65, 0, .35, 1); }
+.auth-slides.at-code { transform: translateX(calc(-100% - 0px)); }
+.auth-slide { min-width: 0; padding: 0 4px; }
+.auth-slide[inert] { visibility: hidden; transition: visibility 0s .5s; }
+.auth-slides.at-code .auth-slide:not([inert]), .auth-slides:not(.at-code) .auth-slide:not([inert]) { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .auth-slides { transition: none; } .auth-slide[inert] { transition: none; } }
+.auth-form select {
+  width: 100%; padding: 10px 36px 10px 12px; font: inherit; color: var(--ink); background-color: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; appearance: none; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b7b88' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+}
+.auth-form select:focus { outline: 2px solid #0f6fa6; outline-offset: 0; border-color: transparent; }
