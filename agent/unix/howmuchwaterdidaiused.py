@@ -28,7 +28,7 @@ import time
 import urllib.error
 import urllib.request
 
-AGENT_VERSION = "1.2.0"
+AGENT_VERSION = "1.0.0"
 APP = "howmuchwaterdidaiused"
 
 # ===== filled in by the site when you download the agent (your account key and the counting rules) =====
@@ -777,7 +777,7 @@ class Agent:
             here = os.path.dirname(os.path.abspath(__file__))
             files = {}
             for n in ("reguly.json", "woda.json", "ceny.json"):
-                for p in (os.path.join(here, n), os.path.join(here, "..", "..", n)):
+                for p in (os.path.join(here, n), os.path.join(here, "..", "..", "report", n)):
                     if os.path.exists(p):
                         with open(p, "r", encoding="utf-8-sig") as f:
                             files[n] = f.read()

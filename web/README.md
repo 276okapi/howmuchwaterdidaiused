@@ -1,10 +1,10 @@
 # howmuchwaterdidaiused – wersja webowa
 
 Aplikacja Next.js z logowaniem (Better Auth) i bazą MySQL/MariaDB. Po zalogowaniu
-pokazuje ten sam interaktywny raport co wersja lokalna (`../report-template.html`),
+pokazuje ten sam interaktywny raport co wersja lokalna (`../report/report-template.html`),
 ale z danymi zapisanymi na serwerze dla danego użytkownika.
 
-Wersja lokalna (`build-report.ps1` w głównym folderze) działa dalej bez zmian:
+Wersja lokalna (`../report/build-report.ps1`) działa dalej bez zmian:
 służy do podglądu własnego raportu bez serwera.
 
 ## Co już działa
@@ -52,7 +52,7 @@ Agent tylko wysyła dane: nic nie wyświetla i nie zapisuje raportów na kompute
 - Budowanie: `..\agent\windows\setup\build.cmd` (kompilator C# wbudowany w Windows, nic nie trzeba
   instalować). Wynik `howmuchwaterdidaiused-setup.exe` jest w repozytorium. Przebudować trzeba tylko po zmianie
   `Setup.cs`, bo skrypty agenta instalator pobiera ze strony.
-- `../agent/windows/sync.ps1`: liczy (`../build-report.ps1 -JsonOut`, bez raportu), anonimizuje i wysyła.
+- `../agent/windows/sync.ps1`: liczy (`build-report.ps1 -JsonOut`, bez raportu; źródło: `../report/`), anonimizuje i wysyła.
 - `../agent/windows/register-task.ps1`: zadanie w Harmonogramie (instalator; przy ręcznej konfiguracji).
 
 Ręcznie: strona składa z `sync.ps1`, `build-report.ps1` i plików reguł jeden `howmuchwaterdidaiused.ps1`
@@ -76,8 +76,8 @@ administratora. Dalej: `--status`, `--all`, `--uninstall`. Testy: `python3 ../ag
 Aplikacja bierze z `/api/agent/file/` najnowszego agenta w Pythonie i reguły, wpisuje w niego adres i klucz
 i uruchamia jego własne `--install --yes`. Budowanie: GitHub Actions (`.github/workflows/desktop-app.yml`)
 przy każdym pushu, który zmienia aplikację, webhook albo reguły: testy, `.dmg` (arm64 i x64) na macOS,
-`.AppImage` i `.deb` na Linuksie, oraz build `.exe` ze sprawdzeniem API .NET. Push na `deploy` publikuje
-pliki jako GitHub Release (latest), a strona linkuje do `…/releases/latest/download/<plik>`; nic dużego nie
+`.AppImage` i `.deb` na Linuksie, oraz build `.exe` ze sprawdzeniem API .NET. Tag `v<wersja>` (np. `v1.0.0`,
+zgodny z `agent/VERSION`, opis w `../README.md`, „Wydania”) publikuje pliki jako GitHub Release (latest), a strona linkuje do `…/releases/latest/download/<plik>`; nic dużego nie
 trafia do repozytorium ani na serwer. `AGENT_APP_URL` w `.env` zmienia to źródło (`off`: tylko pliki
 z `web/agent-dist/desktop/`, np. z lokalnego `npm run dist`).
 
@@ -115,7 +115,7 @@ cd web
 ```
 
 Za pierwszym razem skrypt zapyta o dane do bazy i zapisze je w `web\.env`, potem:
-instaluje zależności, tworzy bazę i tabele, zakłada konto demo z danymi z `..\raport.html`,
+instaluje zależności, tworzy bazę i tabele, zakłada konto demo z danymi z `..\report\raport.html`,
 uruchamia stronę i otwiera http://localhost:3000.
 
 - Konto demo: `demo@example.com` / `demo-haslo-123`
@@ -142,7 +142,7 @@ uruchamia stronę i otwiera http://localhost:3000.
 4. Uruchom: `npm run dev` i otwórz http://localhost:3000
 5. Załóż konto, na stronie **Konto** utwórz klucz API i wyślij dane z lokalnego raportu:
    ```powershell
-   node scripts/import-raport.mjs --url http://localhost:3000 --key cw_... ..\raport.html
+   node scripts/import-raport.mjs --url http://localhost:3000 --key cw_... ..\report\raport.html
    ```
 
 `npm run migrate` można uruchamiać wielokrotnie: dodaje tylko brakujące tabele i kolumny.

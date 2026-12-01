@@ -1,8 +1,8 @@
 // Copies files shared with the rest of the repository into web/, because on the hosting
 // only web/ is uploaded:
-//   ../report-template.html             -> templates/report-template.html (report on the site)
+//   ../report/report-template.html      -> templates/report-template.html (report on the site)
 //   ../agent/windows/{howmuchwaterdidaiused-setup.exe, sync.ps1, register-task.ps1}
-//   + ../{build-report.ps1, reguly.json, woda.json, ceny.json} -> agent-dist/windows/ (the agent)
+//   + ../report/{build-report.ps1, reguly.json, woda.json, ceny.json} -> agent-dist/windows/ (the agent)
 // Runs before `npm run dev` and `npm run build`. When the repository files are not there
 // (e.g. on the hosting), the copies already in web/ are kept.
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
@@ -21,9 +21,9 @@ function copy(src, dstDir, name = path.basename(src)) {
 
 // report template
 const tplDir = path.join(web, "templates");
-if (copy(path.join(repo, "report-template.html"), tplDir)) console.log("report-template.html -> web/templates/");
+if (copy(path.join(repo, "report", "report-template.html"), tplDir)) console.log("report-template.html -> web/templates/");
 else if (!existsSync(path.join(tplDir, "report-template.html"))) {
-  console.error("Nie znaleziono report-template.html");
+  console.error("Nie znaleziono ../report/report-template.html");
   process.exit(1);
 }
 
@@ -34,7 +34,7 @@ if (existsSync(agentSrc)) {
   const fromAgent = ["howmuchwaterdidaiused-setup.exe", "sync.ps1", "register-task.ps1"];
   const fromRepo = ["build-report.ps1", "reguly.json", "woda.json", "ceny.json"];
   for (const f of fromAgent) if (!copy(path.join(agentSrc, f), agentDst)) console.warn(`Brak ../agent/windows/${f}`);
-  for (const f of fromRepo) if (!copy(path.join(repo, f), agentDst)) console.warn(`Brak ../${f} dla agenta`);
+  for (const f of fromRepo) if (!copy(path.join(repo, "report", f), agentDst)) console.warn(`Brak ../report/${f} dla agenta`);
   console.log("agent/windows + skrypty liczące -> web/agent-dist/windows/");
 } else if (!existsSync(agentDst)) {
   console.warn("Brak ../agent/windows: pobieranie agenta nie będzie działać");
