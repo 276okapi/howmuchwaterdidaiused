@@ -324,3 +324,10 @@ dl.facts dd { margin: 0; }
 }
 .empty-steps b { font-size: 14px; }
 .empty-steps span { color: var(--muted); font-size: 13px; }
+
+/* Agent page: a command to copy (macOS / Linux) */
+.cmd-box { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; padding: 6px 6px 6px 12px; border-radius: 10px;
+  background: #0f1c26; color: #d7e7f2; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.cmd-box code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: none; color: inherit; padding: 4px 0; }
+.cmd-box .btn { flex: 0 0 auto; color: #d7e7f2; border-color: rgba(215, 231, 242, .3); background: transparent; }
+.steps .muted { color: var(--muted); font-size: 13px; }
