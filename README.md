@@ -18,17 +18,17 @@ pobranie publicznego cennika (raz dziennie, można je wyłączyć).
 ## Uruchomienie
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build-report.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\report\build-report.ps1
 ```
 
-Potem otwórz `raport.html` w przeglądarce.
+Potem otwórz `report\raport.html` w przeglądarce.
 
 Parametry:
 
 | Parametr | Domyślnie | Znaczenie |
 |---|---|---|
 | `-ProjectsDir` | `%USERPROFILE%\.claude\projects` | Skąd czytać transkrypty |
-| `-OutDir` | folder skryptu | Gdzie zapisać raport, CSV, cache i `ceny.json` |
+| `-OutDir` | folder skryptu (`report\`) | Gdzie zapisać raport, CSV, cache i `ceny.json` |
 | `-ExcerptLength` | `200` | Długość fragmentu promptu w raporcie i CSV |
 | `-IdleGapMinutes` | `15` | Przerwa między odpowiedziami dłuższa niż tyle minut nie liczy się do czasu pracy |
 | `-Full` | – | Przeczytaj wszystkie transkrypty od początku |
@@ -38,7 +38,7 @@ Parametry:
 ### Codzienne odświeżanie
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\zarejestruj-zadanie.ps1 -At 17:30
+powershell -NoProfile -ExecutionPolicy Bypass -File .\report\zarejestruj-zadanie.ps1 -At 17:30
 ```
 
 Rejestruje w Harmonogramie zadań zadanie `Claude prompt stats`, które codziennie
@@ -51,7 +51,37 @@ Start-ScheduledTask -TaskName 'Claude prompt stats'                      # uruch
 Unregister-ScheduledTask -TaskName 'Claude prompt stats' -Confirm:$false # usuń
 ```
 
+## Struktura repozytorium
+
+```
+report/   lokalny raport (ten README) + reguły liczenia wspólne dla agentów
+agent/    agenci: windows/ (instalator .exe + skrypty), unix/ (Python), desktop/ (aplikacja Electron)
+web/      strona (Next.js), opis w web/README.md
+docs/     dokumenty projektowe
+.github/  CI (ci.yml) i budowanie aplikacji + GitHub Release (desktop-app.yml)
+```
+
+## Wydania (GitHub Releases)
+
+Aplikacja na macOS / Linux i instalator dla Windows mają jedną wersję: `agent/VERSION` (teraz `1.0.0`).
+Skrypt wpisuje ją we wszystkie pliki (aplikacja, `sync.ps1`, `Setup.cs`, agent w Pythonie, strona),
+a CI sprawdza, czy się zgadzają.
+
+```bash
+node agent/set-version.mjs 1.1.0                 # wpisuje wersję wszędzie
+bash agent/windows/setup/build-mono.sh            # przebuduj instalator (albo build.cmd na Windows)
+git commit -am "release: v1.1.0"                 # przez PR do deploy
+git tag v1.1.0 && git push origin v1.1.0        # tag na commicie z deploy
+```
+
+Tag `v*` uruchamia `.github/workflows/desktop-app.yml`: build `.dmg`, `.AppImage`, `.deb` i `.exe`,
+potem GitHub Release z tymi plikami, oznaczone jako „latest”. Tag niezgodny z `agent/VERSION` zatrzymuje
+wydanie. Tag z myślnikiem (`v1.1.0-rc.1`) daje pre-release, który nie jest „latest”.
+Bez tagu (push na `develop`, `deploy`, `feature/**`) pliki są tylko artefaktami w zakładce Actions, przez 7 dni.
+
 ## Pliki
+
+Wszystkie w folderze `report/`.
 
 | Plik | Opis | W repozytorium |
 |---|---|---|

@@ -1,7 +1,7 @@
 // Prepares a local test environment (called by start-local.ps1, can be run on its own):
 //  1. creates the database from DATABASE_URL if it does not exist (utf8mb4)
 //  2. creates / updates tables (scripts/migrate.mjs)
-//  3. creates a demo account and fills it with data from ../raport.html (if present)
+//  3. creates a demo account and fills it with data from ../report/raport.html (if present)
 //
 //   node scripts/setup-local.mjs            all of the above
 //   node scripts/setup-local.mjs --no-demo  without the demo account
@@ -67,7 +67,7 @@ try {
   }
 
   const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM cw_turn WHERE user_id = ?", [user.id]);
-  const raport = path.resolve(root, "..", "raport.html");
+  const raport = path.resolve(root, "..", "report", "raport.html");
   if (n > 0) {
     console.log(`Dane demo: ${n} promptów już w bazie`);
   } else if (existsSync(raport)) {
@@ -82,7 +82,7 @@ try {
     }
     console.log(`Dane demo: wczytano ${turns.length} promptów z raport.html (bez treści promptów)`);
   } else {
-    console.log("Dane demo: brak ../raport.html, konto demo zostaje puste (uruchom najpierw build-report.ps1)");
+    console.log("Dane demo: brak ../report/raport.html, konto demo zostaje puste (uruchom najpierw report/build-report.ps1)");
   }
 } finally {
   await pool.end();

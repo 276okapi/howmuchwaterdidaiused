@@ -1,0 +1,113 @@
+# Quick checks on every push and pull request: the site builds, the PowerShell scripts parse,
+# the Python webhook and the desktop app pass their tests. The heavy builds (desktop app, Windows
+# installer) and the GitHub Release are in desktop-app.yml.
+name: CI
+
+on:
+  push:
+    branches: [develop, deploy, "feature/**", "chore/**", "fix/**"]
+  pull_request:
+    branches: [develop, deploy]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    name: Version (agent/VERSION everywhere)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node agent/set-version.mjs --check
+
+  web:
+    name: Web (typecheck + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    env:
+      # placeholders: `next build` loads the auth module, which needs these set; nothing connects
+      DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/ci
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: ci-placeholder-secret-not-used-anywhere-0123456789
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      # prebuild runs copy-shared.mjs, so this also checks that report/ and agent/ files are where it expects
+      - run: npm run build
+      - name: Shared files copied
+        run: |
+          test -f templates/report-template.html
+          for f in howmuchwaterdidaiused-setup.exe sync.ps1 register-task.ps1 build-report.ps1 reguly.json woda.json ceny.json; do
+            test -f "agent-dist/windows/$f" || { echo "missing agent-dist/windows/$f"; exit 1; }
+          done
+          test -f agent-dist/unix/howmuchwaterdidaiused.py
+
+  powershell:
+    name: PowerShell (syntax)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse every .ps1
+        shell: pwsh
+        run: |
+          $bad = 0
+          Get-ChildItem -Recurse -Filter *.ps1 -File | Where-Object { $_.FullName -notmatch 'node_modules' } | ForEach-Object {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $bad++; $errors | ForEach-Object { "::error file=$($_.Extent.File),line=$($_.Extent.StartLineNumber)::$($_.Message)" } }
+            else { "ok  $($_.FullName.Substring($PWD.Path.Length + 1))" }
+          }
+          if ($bad) { exit 1 }
+      - name: JSON rules are valid
+        shell: pwsh
+        run: Get-ChildItem report/*.json | ForEach-Object { Get-Content $_ -Raw | ConvertFrom-Json | Out-Null; "ok  $($_.Name)" }
+
+  python:
+    name: Python webhook (${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the oldest Python the webhook supports (3.8) still has builds for 22.04
+          - { python: "3.8", os: ubuntu-22.04 }
+          - { python: "3.12", os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python agent/unix/tests/test_agent.py
+      - run: python agent/unix/tests/test_schedule.py
+
+  desktop-tests:
+    name: Desktop app (tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent/desktop
+    env:
+      # the tests run in plain Node; the Electron binary is only needed for builds (desktop-app.yml)
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: agent/desktop/package-lock.json
+      - run: npm ci
+      - run: npm test
