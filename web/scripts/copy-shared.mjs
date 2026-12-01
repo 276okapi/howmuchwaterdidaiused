@@ -39,3 +39,10 @@ if (existsSync(agentSrc)) {
 } else if (!existsSync(agentDst)) {
   console.warn("Brak ../agent/windows: pobieranie agenta nie będzie działać");
 }
+
+// agent (macOS / Linux): one Python file; the site writes the key and the counting rules into it
+if (copy(path.join(repo, "agent", "unix", "howmuchwaterdidaiused.py"), path.join(web, "agent-dist", "unix"))) {
+  console.log("agent/unix -> web/agent-dist/unix/");
+} else if (!existsSync(path.join(web, "agent-dist", "unix", "howmuchwaterdidaiused.py"))) {
+  console.warn("Brak ../agent/unix/howmuchwaterdidaiused.py: agent dla macOS / Linux nie będzie działać");
+}

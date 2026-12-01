@@ -25,7 +25,7 @@ Nową funkcję dodaje się jako stronę owiniętą w `AppShell` i pozycję w `IT
 | `POST /api/ingest` | Odbiór metryk z komputera użytkownika; nagłówek `x-api-key: cw_...` albo `Authorization: Bearer cw_...` |
 | `GET /api/agent/download?os=windows` | `howmuchwaterdidaiused-setup.exe` z dopisanym adresem strony i kluczem agenta (`&key=0`: bez nich) |
 | `GET /api/agent/file/<nazwa>` | Plik agenta (publiczny), `?download=1`: pobiera go instalator |
-| `GET /api/agent/script` | Agent w jednym pliku (`howmuchwaterdidaiused.ps1`) z wpisanym kluczem; `?download=1`: do zapisania |
+| `GET /api/agent/script` | Agent w jednym pliku (`howmuchwaterdidaiused.ps1`) z wpisanym kluczem; `?download=1`: do zapisania; `?os=unix`: agent dla macOS / Linux (`howmuchwaterdidaiused.py`) |
 | `POST /api/agent/key` | Nowy klucz agenta (unieważnia wszystkie dotychczasowe klucze użytkownika) |
 | `/api/auth/*` | Endpointy Better Auth |
 
@@ -56,7 +56,18 @@ Ręcznie: strona składa z `sync.ps1`, `build-report.ps1` i plików reguł jeden
 wklejony do Notatnika zapisuje się bez BOM, a Windows PowerShell 5.1 źle czyta wtedy polskie znaki.
 Ustawienia (treść promptów, nazwy projektów) są na początku pliku; użytkownik ustawia uruchamianie co godzinę.
 
-`scripts/copy-shared.mjs` kopiuje instalator i pliki agenta do `web/agent-dist/windows/`.
+**macOS i Linux:** `../agent/unix/howmuchwaterdidaiused.py`, jeden plik w Pythonie 3.8+ bez zewnętrznych
+bibliotek. Liczy dokładnie to samo co `build-report.ps1` + `sync.ps1` (te same pola, ceny, woda, reguły poprawek,
+anonimizacja, przyrostowy cache), więc raporty z różnych komputerów się zgadzają. Strona wpisuje w niego adres,
+klucz agenta i pliki reguł (`buildPythonAgent` w `src/lib/agent-script.ts`). Użytkownik uruchamia
+`python3 howmuchwaterdidaiused.py --install`: pytania w terminalu (co ile, treść promptów, nazwy projektów),
+kopia agenta w `~/Library/Application Support/howmuchwaterdidaiused` (macOS) albo `~/.local/share/howmuchwaterdidaiused`
+(Linux) i wysyłanie w tle: launchd na macOS, timer `systemd --user` albo cron na Linuksie, bez uprawnień
+administratora. Dalej: `--status`, `--all`, `--uninstall`. Testy: `python3 ../agent/unix/tests/test_agent.py`
+(liczenie na przygotowanych transkryptach) i `test_schedule.py` (launchd / systemd).
+
+`scripts/copy-shared.mjs` kopiuje instalator i pliki agenta do `web/agent-dist/windows/`, a agenta dla macOS / Linux
+do `web/agent-dist/unix/`.
 
 ### Prywatność
 

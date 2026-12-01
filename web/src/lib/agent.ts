@@ -7,6 +7,8 @@ import path from "node:path";
 
 export const AGENT_VERSION = "1.0.0";
 export const SETUP_EXE = "howmuchwaterdidaiused-setup.exe";
+/** The agent for macOS and Linux: one Python file, with the key and the counting rules written in by the site. */
+export const UNIX_AGENT = "howmuchwaterdidaiused.py";
 /** Marker after which the site appends {server, apiKey} to the installer (read by Setup.cs). */
 export const CONFIG_MARKER = "#AIWT-CONFIG#";
 
@@ -33,14 +35,15 @@ const REPO_SOURCES: Record<string, string> = {
   "reguly.json": "reguly.json",
   "woda.json": "woda.json",
   "ceny.json": "ceny.json",
+  [UNIX_AGENT]: `agent/unix/${UNIX_AGENT}`,
 };
 
-export function readAgentFile(name: AgentFileName | typeof SETUP_EXE) {
+export function readAgentFile(name: AgentFileName | typeof SETUP_EXE | typeof UNIX_AGENT) {
   if (process.env.NODE_ENV !== "production") {
     const src = path.join(process.cwd(), "..", REPO_SOURCES[name]);
     if (existsSync(src)) return readFile(src);
   }
-  return readFile(path.join(process.cwd(), "agent-dist", "windows", name));
+  return readFile(path.join(process.cwd(), "agent-dist", name === UNIX_AGENT ? "unix" : "windows", name));
 }
 
 /** Public address of the site, given to the agent. */
