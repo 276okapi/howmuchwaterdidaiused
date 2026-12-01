@@ -141,7 +141,7 @@ export default function AuthForm({ mode, providers, lang }: { mode: "login" | "r
         </button>
       </form>
 
-      <p className="switch">
+      <p className="auth-switch">
         {register ? (
           <>{L("Masz już konto?", "Already have an account?")} <Link href={`/login${q}#auth-panel`}>{L("Zaloguj się", "Sign in")}</Link></>
         ) : (
