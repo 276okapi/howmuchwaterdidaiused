@@ -4,6 +4,7 @@ import { APP_NAME } from "@/lib/brand.mjs";
 import { getL } from "@/lib/lang";
 import { localeOf, type Lang } from "@/lib/i18n";
 import LangSwitch from "@/components/LangSwitch";
+import Duck from "./Duck";
 
 // one wave period is 600 units wide; the path holds two periods so it can loop by -50%
 const WAVE = "M0 30 C150 0 150 60 300 30 S450 0 600 30 S750 60 900 30 S1050 0 1200 30 V80 H0 Z";
@@ -82,6 +83,7 @@ export default async function AuthShell({
           <Scale className="auth-scale under" lang={lang} />
           <p className="auth-note">{L("Przyjmujemy ok. 100 l wody na milion tokenów odpowiedzi modelu. To szacunek.", "We assume about 100 l of water per million output tokens. It is an estimate.")}</p>
         </div>
+        <Duck />
       </aside>
 
       <main id="auth-panel" className="auth-panel">
