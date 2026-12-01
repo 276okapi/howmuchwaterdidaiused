@@ -1,0 +1,15 @@
+# Used by BuildKit for deploy/Dockerfile (build context = repository root).
+# Keep secrets, host builds and personal reports out of the image.
+.git
+**/node_modules
+**/.env
+**/.env.*
+!web/.env.example
+web/.next
+web/templates
+web/agent-dist
+agent/desktop
+report/raport.html
+report/prompty.csv
+report/cache
+deploy/.env
