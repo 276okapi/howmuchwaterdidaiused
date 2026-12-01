@@ -19,7 +19,7 @@ export const WINDOWS_FILES = [
   { name: "register-task.ps1", about: "ustawia wysyłanie w Harmonogramie zadań (opcjonalnie)" },
   { name: "reguly.json", about: "reguły wykrywania poprawek" },
   { name: "woda.json", about: "przelicznik wody" },
-  { name: "ceny.json", about: "ceny modeli (agent aktualizuje je sam)" },
+  { name: "ceny.json", about: "ceny modeli (webhook aktualizuje je sam)" },
 ] as const;
 
 export type AgentFileName = (typeof WINDOWS_FILES)[number]["name"] | typeof UNIX_AGENT;

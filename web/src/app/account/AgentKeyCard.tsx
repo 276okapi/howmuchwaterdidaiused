@@ -14,8 +14,8 @@ export default function AgentKeyCard({ lang, ...props }: { lang: Lang; start: st
   async function rotate() {
     const ok = window.confirm(
       L(
-        "Wygenerować nowy klucz?\n\nObecny klucz (i wszystkie starsze) przestanie działać od razu. Agent na Twoich komputerach przestanie wysyłać dane, dopóki nie pobierzesz i nie zainstalujesz go ponownie z zakładki Agent.",
-        "Generate a new key?\n\nThe current key (and all older ones) stops working right away. The agent on your computers stops sending data until you download and install it again from the Agent page.",
+        "Wygenerować nowy klucz?\n\nObecny klucz (i wszystkie starsze) przestanie działać od razu. Webhook na Twoich komputerach przestanie wysyłać dane, dopóki nie pobierzesz i nie zainstalujesz go ponownie z zakładki Webhook.",
+        "Generate a new key?\n\nThe current key (and all older ones) stops working right away. The webhook on your computers stops sending data until you download and install it again from the Webhook page.",
       ),
     );
     if (!ok) return;
@@ -44,8 +44,8 @@ export default function AgentKeyCard({ lang, ...props }: { lang: Lang; start: st
       </dl>
       {done && (
         <div className="notice" style={{ marginTop: 14, marginBottom: 0 }}>
-          {L("Nowy klucz jest gotowy. Pobierz agenta ponownie w zakładce", "The new key is ready. Download the agent again on the")}{" "}
-          <a href="/agent">Agent</a>{" "}
+          {L("Nowy klucz jest gotowy. Pobierz webhook ponownie w zakładce", "The new key is ready. Download the webhook again on the")}{" "}
+          <a href="/agent">Webhook</a>{" "}
           {L("i zainstaluj go na swoich komputerach.", "page and install it on your computers.")}
         </div>
       )}

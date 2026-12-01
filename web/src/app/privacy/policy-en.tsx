@@ -6,7 +6,7 @@ const SECTIONS = [
   ["admin", "Who is responsible for your data"],
   ["dane", "What data we collect"],
   ["cele", "Why, and on what legal basis"],
-  ["agent", "The agent on your computer"],
+  ["agent", "The webhook on your computer"],
   ["cookies", "Cookies and browser storage"],
   ["odbiorcy", "Who we share data with"],
   ["czas", "How long we keep data"],
@@ -52,13 +52,13 @@ export default function PolicyEn() {
         <li>session ID, IP address, browser information (user agent) and session expiry time,</li>
         <li>a count of sign-in attempts linked to an IP address, used to block abuse,</li>
         <li>
-          the agent key: a cryptographic hash and an encrypted copy, so the installer and the agent code come with the
+          the webhook key: a cryptographic hash and an encrypted copy, so the installer and the webhook code come with the
           key already filled in.
         </li>
       </ul>
-      <p><b>Stats sent by the agent</b>, for each prompt:</p>
+      <p><b>Stats sent by the webhook</b>, for each prompt:</p>
       <ul>
-        <li>when the prompt was sent and last answered, agent working time, the assistant's session ID,</li>
+        <li>when the prompt was sent and last answered, AI assistant working time, the assistant's session ID,</li>
         <li>the model used, token counts, number of tools used, estimated cost and estimated water use,</li>
         <li>the prompt's character and word count, and whether it had a question, pasted text or an image,</li>
         <li>whether the prompt was interrupted, ended in an error or was corrected in the next prompt,</li>
@@ -76,7 +76,7 @@ export default function PolicyEn() {
         <li><b>Running your account and showing your report</b>: the service you use (Art. 6(1)(b) GDPR).</li>
         <li>
           <b>Prompt text and real project names</b>: your consent (Art. 6(1)(a) GDPR), which you give by switching
-          these options on in the installer or the agent settings. You can withdraw it at any time (section 4).
+          these options on in the installer or the webhook settings. You can withdraw it at any time (section 4).
         </li>
         <li>
           <b>Gender and occupation</b>: your consent (Art. 6(1)(a) GDPR), for aggregate stats and comparisons with
@@ -89,15 +89,15 @@ export default function PolicyEn() {
       </ul>
       <p>We do not sell data, show ads or profile you for marketing.</p>
 
-      <h2 id="agent">4. The agent on your computer</h2>
+      <h2 id="agent">4. The webhook on your computer</h2>
       <p>
-        The agent reads the local logs of your conversations with an AI assistant (Claude Code for now), counts stats
+        The webhook reads the local logs of your conversations with an AI assistant (Claude Code for now), counts stats
         from them and sends them to your account. Anonymising happens on your computer before anything is sent: with
         prompt text switched off, it never leaves your computer, and project names are replaced with numbers.
       </p>
       <p>
-        When you switch off sharing prompt text or project names, the agent sends your history again at the next sync
-        without that data and replaces the entries stored earlier. You can uninstall the agent at any time; data sent
+        When you switch off sharing prompt text or project names, the webhook sends your history again at the next sync
+        without that data and replaces the entries stored earlier. You can uninstall the webhook at any time; data sent
         before stays in your account until it is deleted.
       </p>
 
@@ -143,9 +143,9 @@ export default function PolicyEn() {
 
       <h2 id="bezpieczenstwo">9. Security</h2>
       <ul>
-        <li>connections to the site and data sent by the agent are encrypted (HTTPS),</li>
-        <li>passwords and API keys are stored as cryptographic hashes, and the copy of the agent key is encrypted,</li>
-        <li>if your agent key may have leaked, generate a new one on the Account page; the old one stops working at once.</li>
+        <li>connections to the site and data sent by the webhook are encrypted (HTTPS),</li>
+        <li>passwords and API keys are stored as cryptographic hashes, and the copy of the webhook key is encrypted,</li>
+        <li>if your webhook key may have leaked, generate a new one on the Account page; the old one stops working at once.</li>
       </ul>
 
       <h2 id="zmiany">10. Changes to this policy</h2>

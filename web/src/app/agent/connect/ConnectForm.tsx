@@ -38,7 +38,7 @@ export default function ConnectForm({ lang, code, device, state }: { lang: Lang;
         <div className="connect-ok" aria-hidden>✓</div>
         <h2>{L("Połączono", "Connected")}</h2>
         <p>{L("Wróć do aplikacji: za chwilę pokaże kolejny krok. To okno możesz zamknąć.", "Go back to the app: it shows the next step in a moment. You can close this window.")}</p>
-        <Link className="btn btn-ghost" href="/agent">{L("Strona agenta", "Agent page")}</Link>
+        <Link className="btn btn-ghost" href="/agent">{L("Strona webhooka", "Webhook page")}</Link>
       </section>
     );
   }

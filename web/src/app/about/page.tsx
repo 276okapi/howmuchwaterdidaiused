@@ -19,7 +19,7 @@ const features = (L: LFn) => [
     icon: <svg {...I}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>,
     text: L("Wszystko najważniejsze na jednym ekranie.", "Everything important on one screen."),
     points: [
-      L("liczba promptów, aktywne dni, czas pracy agenta i szacowany koszt", "prompts, active days, agent time and estimated cost"),
+      L("liczba promptów, aktywne dni, czas pracy asystenta AI i szacowany koszt", "prompts, active days, AI assistant time and estimated cost"),
       L("ile wody zużyła Twoja praca, w litrach i butelkach", "how much water your work used, in litres and bottles"),
       L("kalendarz aktywności i wykres promptów dzień po dniu", "an activity calendar and a day-by-day prompt chart"),
       L("zestawienie projektów", "a breakdown by project"),
@@ -46,7 +46,7 @@ const features = (L: LFn) => [
     ],
   },
   {
-    name: "Agent",
+    name: "Webhook",
     icon: <svg {...I}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4M12 7v5M9.5 9.5 12 12l2.5-2.5" /></svg>,
     text: L("Mały program, który zbiera dane z Twojego komputera.", "A small program that collects data on your computer."),
     points: [
@@ -61,7 +61,7 @@ const features = (L: LFn) => [
     text: L("Twoje dane i bezpieczeństwo.", "Your details and security."),
     points: [
       L("logowanie e-mailem, przez Google albo GitHub", "sign in with e-mail, Google or GitHub"),
-      L("klucz agenta i jego wymiana, jeśli wyciekł", "your agent key, and replacing it if it leaks"),
+      L("klucz webhooka i jego wymiana, jeśli wyciekł", "your webhook key, and replacing it if it leaks"),
       L("motyw jasny, ciemny albo jak w systemie", "light, dark or system theme"),
     ],
   },
@@ -85,8 +85,8 @@ export default async function AboutPage() {
 
       <ol className="about-steps">
         <li><b>{L("Załóż konto", "Create an account")}</b><span>{L("E-mailem albo przez Google lub GitHub.", "With e-mail, Google or GitHub.")}</span></li>
-        <li><b>{L("Zainstaluj agenta", "Install the agent")}</b><span>{L("Na komputerze, na którym pracujesz z asystentem. Zajmuje to minutę.", "On the computer where you work with your assistant. It takes a minute.")}</span></li>
-        <li><b>{L("Oglądaj raport", "Watch your report")}</b><span>{L("Agent wysyła dane w tle, a raport aktualizuje się sam.", "The agent sends data in the background and the report updates itself.")}</span></li>
+        <li><b>{L("Zainstaluj webhook", "Install the webhook")}</b><span>{L("Na komputerze, na którym pracujesz z asystentem. Zajmuje to minutę.", "On the computer where you work with your assistant. It takes a minute.")}</span></li>
+        <li><b>{L("Oglądaj raport", "Watch your report")}</b><span>{L("Webhook wysyła dane w tle, a raport aktualizuje się sam.", "The webhook sends data in the background and the report updates itself.")}</span></li>
       </ol>
 
       <h2 className="about-h2">{L("Co znajdziesz po zalogowaniu", "What you get after signing in")}</h2>
