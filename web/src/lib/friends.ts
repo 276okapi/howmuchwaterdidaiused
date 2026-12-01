@@ -1,0 +1,331 @@
+// Friends & invitations: exact-email search, pending invites, and compact water/prompt summaries.
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import { getPool } from "./db.mjs";
+import { WATER } from "./water";
+
+export type RelationStatus = "none" | "pending_outgoing" | "pending_incoming" | "accepted";
+
+export type FriendRelation = {
+  friendshipId: number | null;
+  status: RelationStatus;
+};
+
+export type FoundUser = {
+  id: string;
+  name: string;
+  email: string;
+};
+
+export type SearchResult =
+  | { status: "self" }
+  | { status: "not_found" }
+  | { status: "found"; user: FoundUser; relation: FriendRelation };
+
+export type PendingInvite = {
+  id: number;
+  userId: string;
+  name: string;
+  email: string;
+  createdAt: string;
+};
+
+export type FriendSummary = {
+  friendshipId: number;
+  userId: string;
+  name: string;
+  todayLitres: number;
+  todayPrompts: number;
+  bestDayLitres: number;
+  totalLitres: number;
+  totalPrompts: number;
+};
+
+export type FriendsOverview = {
+  friends: FriendSummary[];
+  incoming: PendingInvite[];
+  outgoing: PendingInvite[];
+};
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function normalizeEmail(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+export function isValidEmail(email: string): boolean {
+  return email.length > 3 && email.length <= 254 && EMAIL_RE.test(email);
+}
+
+export function clampTzOffset(raw?: number | null): number {
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return -60;
+  return Math.max(-840, Math.min(840, Math.round(raw)));
+}
+
+function canonicalPair(a: string, b: string): [string, string] {
+  return a < b ? [a, b] : [b, a];
+}
+
+function displayName(name: string | null | undefined, email: string): string {
+  const n = (name || "").trim();
+  return n || email.split("@")[0] || email;
+}
+
+/** Exact 1-to-1 lookup by the e-mail the user signed up with (never partial/LIKE search). */
+export async function findUserByExactEmail(currentUserId: string, rawEmail: string): Promise<SearchResult> {
+  const email = normalizeEmail(rawEmail);
+  if (!isValidEmail(email)) return { status: "not_found" };
+
+  const pool = getPool();
+  const [users] = await pool.query<RowDataPacket[]>(
+    "SELECT id, name, email FROM cw_user WHERE LOWER(email) = ? LIMIT 1",
+    [email],
+  );
+  const u = users[0];
+  if (!u) return { status: "not_found" };
+  if (u.id === currentUserId) return { status: "self" };
+
+  const [ua, ub] = canonicalPair(currentUserId, u.id);
+  const [rels] = await pool.query<RowDataPacket[]>(
+    "SELECT id, requester, status FROM cw_friend WHERE user_a = ? AND user_b = ? LIMIT 1",
+    [ua, ub],
+  );
+  const rel = rels[0];
+  let relation: FriendRelation = { friendshipId: null, status: "none" };
+  if (rel) {
+    if (rel.status === "accepted") {
+      relation = { friendshipId: Number(rel.id), status: "accepted" };
+    } else if (rel.requester === currentUserId) {
+      relation = { friendshipId: Number(rel.id), status: "pending_outgoing" };
+    } else {
+      relation = { friendshipId: Number(rel.id), status: "pending_incoming" };
+    }
+  }
+
+  return {
+    status: "found",
+    user: { id: String(u.id), name: displayName(u.name, String(u.email)), email: String(u.email) },
+    relation,
+  };
+}
+
+/** Sends a friend invitation; if the target already invited us, accepts it right away. */
+export async function sendFriendInvite(
+  fromUserId: string,
+  targetUserId: string,
+): Promise<{ ok: true; relation: FriendRelation } | { ok: false; error: string }> {
+  if (!targetUserId || targetUserId === fromUserId) {
+    return { ok: false, error: "Nieprawidłowy użytkownik." };
+  }
+  const pool = getPool();
+  const [targets] = await pool.query<RowDataPacket[]>(
+    "SELECT id FROM cw_user WHERE id = ? LIMIT 1",
+    [targetUserId],
+  );
+  if (!targets[0]) return { ok: false, error: "Nie znaleziono użytkownika." };
+
+  const [ua, ub] = canonicalPair(fromUserId, targetUserId);
+  const [existingRows] = await pool.query<RowDataPacket[]>(
+    "SELECT id, requester, status FROM cw_friend WHERE user_a = ? AND user_b = ? LIMIT 1",
+    [ua, ub],
+  );
+  const existing = existingRows[0];
+  if (existing) {
+    const id = Number(existing.id);
+    if (existing.status === "accepted") {
+      return { ok: true, relation: { friendshipId: id, status: "accepted" } };
+    }
+    if (existing.requester === fromUserId) {
+      return { ok: true, relation: { friendshipId: id, status: "pending_outgoing" } };
+    }
+    // Mutual invite: the other person already invited us, so accept immediately.
+    await pool.query(
+      "UPDATE cw_friend SET status = 'accepted', updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
+      [id],
+    );
+    return { ok: true, relation: { friendshipId: id, status: "accepted" } };
+  }
+
+  try {
+    const [res] = await pool.query<ResultSetHeader>(
+      "INSERT INTO cw_friend (user_a, user_b, requester, status) VALUES (?, ?, ?, 'pending')",
+      [ua, ub, fromUserId],
+    );
+    return { ok: true, relation: { friendshipId: Number(res.insertId), status: "pending_outgoing" } };
+  } catch {
+    // Handle concurrent insert race gracefully
+    const [retry] = await pool.query<RowDataPacket[]>(
+      "SELECT id, requester, status FROM cw_friend WHERE user_a = ? AND user_b = ? LIMIT 1",
+      [ua, ub],
+    );
+    const r = retry[0];
+    if (!r) return { ok: false, error: "Nie udało się wysłać zaproszenia." };
+    const status: RelationStatus =
+      r.status === "accepted" ? "accepted" : r.requester === fromUserId ? "pending_outgoing" : "pending_incoming";
+    return { ok: true, relation: { friendshipId: Number(r.id), status } };
+  }
+}
+
+/** Accepts or declines an incoming pending invitation belonging to userId. */
+export async function respondToInvite(
+  userId: string,
+  friendshipId: number,
+  action: "accept" | "decline",
+): Promise<boolean> {
+  if (!Number.isInteger(friendshipId) || friendshipId <= 0) return false;
+  const pool = getPool();
+  if (action === "accept") {
+    const [res] = await pool.query<ResultSetHeader>(
+      `UPDATE cw_friend
+       SET status = 'accepted', updated_at = CURRENT_TIMESTAMP(3)
+       WHERE id = ? AND status = 'pending' AND requester <> ? AND (user_a = ? OR user_b = ?)`,
+      [friendshipId, userId, userId, userId],
+    );
+    return res.affectedRows > 0;
+  }
+  const [res] = await pool.query<ResultSetHeader>(
+    `DELETE FROM cw_friend
+     WHERE id = ? AND status = 'pending' AND requester <> ? AND (user_a = ? OR user_b = ?)`,
+    [friendshipId, userId, userId, userId],
+  );
+  return res.affectedRows > 0;
+}
+
+/** Removes an accepted friendship or cancels an outgoing pending invitation. */
+export async function removeFriendship(userId: string, friendshipId: number): Promise<boolean> {
+  if (!Number.isInteger(friendshipId) || friendshipId <= 0) return false;
+  const [res] = await getPool().query<ResultSetHeader>(
+    "DELETE FROM cw_friend WHERE id = ? AND (user_a = ? OR user_b = ?)",
+    [friendshipId, userId, userId],
+  );
+  return res.affectedRows > 0;
+}
+
+export async function getPendingInviteCount(userId: string): Promise<number> {
+  const [rows] = await getPool().query<RowDataPacket[]>(
+    `SELECT COUNT(*) AS n FROM cw_friend
+     WHERE status = 'pending' AND requester <> ? AND (user_a = ? OR user_b = ?)`,
+    [userId, userId, userId],
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+/** Returns accepted friends (with today's water, today's prompts, best day & total water) plus pending invites. */
+export async function getFriendsOverview(userId: string, tzOffsetMin?: number | null): Promise<FriendsOverview> {
+  const tz = clampTzOffset(tzOffsetMin);
+  const pool = getPool();
+
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT f.id, f.requester, f.status, f.created_at,
+            u.id AS peer_id, u.name AS peer_name, u.email AS peer_email
+     FROM cw_friend f
+     JOIN cw_user u ON u.id = IF(f.user_a = ?, f.user_b, f.user_a)
+     WHERE f.user_a = ? OR f.user_b = ?
+     ORDER BY f.created_at DESC`,
+    [userId, userId, userId],
+  );
+
+  const incoming: PendingInvite[] = [];
+  const outgoing: PendingInvite[] = [];
+  const acceptedPeers: { friendshipId: number; userId: string; name: string }[] = [];
+
+  for (const r of rows) {
+    const id = Number(r.id);
+    const peerId = String(r.peer_id);
+    const peerEmail = String(r.peer_email);
+    const peerName = displayName(r.peer_name, peerEmail);
+
+    if (r.status === "accepted") {
+      acceptedPeers.push({ friendshipId: id, userId: peerId, name: peerName });
+    } else if (r.requester === userId) {
+      outgoing.push({
+        id,
+        userId: peerId,
+        name: peerName,
+        email: peerEmail,
+        createdAt: new Date(r.created_at).toISOString(),
+      });
+    } else {
+      incoming.push({
+        id,
+        userId: peerId,
+        name: peerName,
+        email: peerEmail,
+        createdAt: new Date(r.created_at).toISOString(),
+      });
+    }
+  }
+
+  if (!acceptedPeers.length) {
+    return { friends: [], incoming, outgoing };
+  }
+
+  const peerIds = acceptedPeers.map(p => p.userId);
+  const localNow = new Date(Date.now() - tz * 60_000);
+  const todayKey = localNow.toISOString().slice(0, 10);
+
+  const [turnRows] = await pool.query<RowDataPacket[]>(
+    `SELECT
+       user_id,
+       DATE_FORMAT(DATE_SUB(started_at, INTERVAL ? MINUTE), '%Y-%m-%d') AS day_key,
+       COUNT(*) AS prompts,
+       SUM(
+         CASE
+           WHEN JSON_TYPE(JSON_EXTRACT(data, '$.h2o')) IN ('INTEGER', 'DOUBLE', 'DECIMAL')
+             THEN CAST(JSON_EXTRACT(data, '$.h2o') AS DECIMAL(20, 6))
+           ELSE (
+             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.in')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.in') AS DECIMAL(20, 6)) END, 0) * ? +
+             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.cw')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.cw') AS DECIMAL(20, 6)) END, 0) * ? +
+             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.cr')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.cr') AS DECIMAL(20, 6)) END, 0) * ? +
+             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.o'))  IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.o')  AS DECIMAL(20, 6)) END, 0) * ?
+           ) / 1000000
+         END
+       ) AS litres
+     FROM cw_turn
+     WHERE user_id IN (?)
+     GROUP BY user_id, day_key`,
+    [tz, WATER.in, WATER.cw, WATER.cr, WATER.out, peerIds],
+  );
+
+  const statsMap = new Map<
+    string,
+    { todayLitres: number; todayPrompts: number; bestDayLitres: number; totalLitres: number; totalPrompts: number }
+  >();
+
+  for (const r of turnRows) {
+    const uid = String(r.user_id);
+    const dayKey = String(r.day_key);
+    const prompts = Number(r.prompts ?? 0);
+    const litres = Math.max(0, Number(r.litres ?? 0));
+
+    let st = statsMap.get(uid);
+    if (!st) {
+      st = { todayLitres: 0, todayPrompts: 0, bestDayLitres: 0, totalLitres: 0, totalPrompts: 0 };
+      statsMap.set(uid, st);
+    }
+    st.totalLitres += litres;
+    st.totalPrompts += prompts;
+    if (litres > st.bestDayLitres) st.bestDayLitres = litres;
+    if (dayKey === todayKey) {
+      st.todayLitres += litres;
+      st.todayPrompts += prompts;
+    }
+  }
+
+  const friends: FriendSummary[] = acceptedPeers
+    .map(p => {
+      const st = statsMap.get(p.userId);
+      return {
+        friendshipId: p.friendshipId,
+        userId: p.userId,
+        name: p.name,
+        todayLitres: st?.todayLitres ?? 0,
+        todayPrompts: st?.todayPrompts ?? 0,
+        bestDayLitres: st?.bestDayLitres ?? 0,
+        totalLitres: st?.totalLitres ?? 0,
+        totalPrompts: st?.totalPrompts ?? 0,
+      };
+    })
+    .sort((a, b) => b.todayLitres - a.todayLitres || b.totalLitres - a.totalLitres || a.name.localeCompare(b.name));
+
+  return { friends, incoming, outgoing };
+}

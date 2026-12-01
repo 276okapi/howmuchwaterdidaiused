@@ -4,7 +4,7 @@ import { createReadStream, statSync } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
-import { desktopDir, desktopRemote, isDesktopFile } from "@/lib/agent-desktop";
+import { desktopDir, desktopDownloadUrl, isDesktopFile } from "@/lib/agent-desktop";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +19,18 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
     /* not on this server */
   }
   if (size < 0) {
-    const remote = desktopRemote();
-    if (remote) return NextResponse.redirect(`${remote}/${encodeURIComponent(file)}`, 302);
+    let url: string | null;
+    try {
+      url = await desktopDownloadUrl(file);
+    } catch (e) {
+      console.error("desktop app download:", e);
+      return new NextResponse("Serwer plików nie odpowiada, spróbuj za chwilę. / The file server is not responding, try again in a moment.", { status: 502 });
+    }
+    if (url) {
+      const res = NextResponse.redirect(url, 302);
+      res.headers.set("cache-control", "no-store"); // signed links expire after a few minutes
+      return res;
+    }
     return new NextResponse("Ta wersja aplikacji nie jest jeszcze dostępna. / This version of the app is not available yet.", { status: 404 });
   }
   const stream = Readable.toWeb(createReadStream(local)) as ReadableStream;
