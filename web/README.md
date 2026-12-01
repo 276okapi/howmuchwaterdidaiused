@@ -4,8 +4,8 @@ Aplikacja Next.js z logowaniem (Better Auth) i bazą MySQL/MariaDB. Po zalogowan
 pokazuje ten sam interaktywny raport co wersja lokalna (`../report/report-template.html`),
 ale z danymi zapisanymi na serwerze dla danego użytkownika.
 
-Wersja lokalna (`../report/build-report.ps1`) działa dalej bez zmian:
-służy do podglądu własnego raportu bez serwera.
+Wersja lokalna (`../report/build-report.ps1`, opis w [../report/README.md](../report/README.md)) działa dalej
+bez zmian: służy do podglądu własnego raportu bez serwera. Przegląd całego projektu: [../README.md](../README.md).
 
 ## Co już działa
 
@@ -77,7 +77,8 @@ Aplikacja bierze z `/api/agent/file/` najnowszego agenta w Pythonie i reguły, w
 i uruchamia jego własne `--install --yes`. Budowanie: GitHub Actions (`.github/workflows/desktop-app.yml`)
 przy każdym pushu, który zmienia aplikację, webhook albo reguły: testy, `.dmg` (arm64 i x64) na macOS,
 `.AppImage` i `.deb` na Linuksie, oraz build `.exe` ze sprawdzeniem API .NET. Tag `v<wersja>` (np. `v1.0.0`,
-zgodny z `agent/VERSION`, opis w `../README.md`, „Wydania”) publikuje pliki jako GitHub Release (latest), a strona linkuje do `…/releases/latest/download/<plik>`; nic dużego nie
+zgodny z `agent/VERSION`, opis w `../README.md`, „Wydania”) publikuje pliki jako GitHub Release (latest), a strona linkuje do `…/releases/download/v<AGENT_VERSION>/<plik>`
+(nazwy plików zawierają wersję); nic dużego nie
 trafia do repozytorium ani na serwer. `AGENT_APP_URL` w `.env` zmienia to źródło (`off`: tylko pliki
 z `web/agent-dist/desktop/`, np. z lokalnego `npm run dist`).
 

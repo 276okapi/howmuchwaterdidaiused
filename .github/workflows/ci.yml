@@ -5,7 +5,7 @@ name: CI
 
 on:
   push:
-    branches: [develop, deploy, "feature/**", "chore/**", "fix/**"]
+    branches: [develop, deploy, "feature/**", "feat/**", "chore/**", "fix/**"]
   pull_request:
     branches: [develop, deploy]
 

@@ -291,6 +291,7 @@ function DataScope({ mode, unix, L }: { mode: "installer" | "terminal" | "manual
 /** macOS / Linux: download the .py, run one command in the terminal, answer three questions. */
 function DesktopSteps({ os, files, L, onTerminal }: { os: "macos" | "linux"; files: DesktopDownload[]; L: LFn; onTerminal: () => void }) {
   const mac = os === "macos";
+  const deb = files.find(f => f.file.endsWith(".deb"))?.file ?? "howmuchwaterdidaiused_*_amd64.deb";
   return (
     <section className="card agent-tab">
       <ol className="steps">
@@ -320,8 +321,8 @@ function DesktopSteps({ os, files, L, onTerminal }: { os: "macos" | "linux"; fil
           <p>{mac
             ? L("Przeciągnij howmuchwaterdidaiused do Programów i otwórz. Aplikacja nie ma jeszcze podpisu Apple, więc za pierwszym razem kliknij ją prawym przyciskiem → Otwórz → Otwórz.",
                 "Drag howmuchwaterdidaiused to Applications and open it. The app is not signed by Apple yet, so the first time right-click it → Open → Open.")
-            : L("AppImage: Właściwości → Uprawnienia → „Zezwól na uruchamianie”, albo chmod +x w terminalu. Plik .deb otwórz w Centrum oprogramowania lub: sudo apt install ./howmuchwaterdidaiused-linux-amd64.deb",
-                "AppImage: Properties → Permissions → “Allow executing”, or chmod +x in a terminal. Open the .deb in the Software centre, or: sudo apt install ./howmuchwaterdidaiused-linux-amd64.deb")}</p>
+            : L("AppImage: Właściwości → Uprawnienia → „Zezwól na uruchamianie”, albo chmod +x w terminalu. Plik .deb otwórz w Centrum oprogramowania lub: sudo apt install ./" + deb,
+                "AppImage: Properties → Permissions → “Allow executing”, or chmod +x in a terminal. Open the .deb in the Software centre, or: sudo apt install ./" + deb)}</p>
         </li>
         <li>
           <h3>{L("Kliknij „Połącz z kontem” i potwierdź kod", "Click “Connect” and confirm the code")}</h3>
