@@ -42,6 +42,13 @@ jobs:
       - name: Build and check
         # build-mono.sh fails when the .exe uses an API that .NET Framework 4.5 does not have
         run: REQUIRE_API_CHECK=1 bash agent/windows/setup/build-mono.sh
+      # also published in the Release (without a key: the site appends the address and key to its own copy)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          retention-days: 7
+          if-no-files-found: error
+          path: agent/windows/howmuchwaterdidaiused-setup.exe
 
   webhook-tests:
     name: Python webhook tests
@@ -118,4 +125,6 @@ jobs:
           body: |
             Aplikacja howmuchwaterdidaiused na macOS i Linux (webhook). Pobierz ją ze strony (zakładka Webhook).
             The howmuchwaterdidaiused app for macOS and Linux (webhook). Download it from the site (Webhook page).
+
+            `howmuchwaterdidaiused-setup.exe`: instalator dla Windows bez klucza konta (wersja z kluczem: strona). / Windows installer without an account key (the site serves one with your key).
           files: out/*
