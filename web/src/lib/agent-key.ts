@@ -66,7 +66,7 @@ export async function getAgentKey(userId: string): Promise<AgentKey> {
   }
 
   const created = await auth.api.createApiKey({
-    body: { name: "Agent", userId, metadata: { source: "agent" } },
+    body: { name: "Webhook", userId, metadata: { source: "agent" } },
   });
   await pool.query(
     `INSERT INTO cw_agent_key (user_id, apikey_id, key_enc) VALUES (?, ?, ?)

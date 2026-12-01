@@ -6,7 +6,7 @@ const SECTIONS = [
   ["admin", "Kto odpowiada za Twoje dane"],
   ["dane", "Jakie dane zbieramy"],
   ["cele", "Po co i na jakiej podstawie"],
-  ["agent", "Agent na Twoim komputerze"],
+  ["agent", "Webhook na Twoim komputerze"],
   ["cookies", "Pliki cookie i pamięć przeglądarki"],
   ["odbiorcy", "Komu przekazujemy dane"],
   ["czas", "Jak długo przechowujemy dane"],
@@ -53,13 +53,13 @@ export default function PolicyPl() {
           <li>identyfikator sesji, adres IP i informacja o przeglądarce (user agent), czas wygaśnięcia sesji,</li>
           <li>licznik prób logowania powiązany z adresem IP, służący do blokowania nadużyć,</li>
           <li>
-            klucz agenta: skrót kryptograficzny oraz zaszyfrowana kopia, dzięki której instalator i kod agenta mają
+            klucz webhooka: skrót kryptograficzny oraz zaszyfrowana kopia, dzięki której instalator i kod webhooka mają
             go od razu wpisanego.
           </li>
         </ul>
-        <p><b>Statystyki wysyłane przez agenta</b>, dla każdego promptu:</p>
+        <p><b>Statystyki wysyłane przez webhook</b>, dla każdego promptu:</p>
         <ul>
-          <li>czas wysłania promptu i ostatniej odpowiedzi, czas pracy agenta, identyfikator sesji asystenta,</li>
+          <li>czas wysłania promptu i ostatniej odpowiedzi, czas pracy asystenta AI, identyfikator sesji asystenta,</li>
           <li>użyty model, liczby tokenów, liczba użytych narzędzi, szacowany koszt i szacowane zużycie wody,</li>
           <li>liczba znaków i słów promptu, czy zawierał pytanie, wklejony tekst albo obrazek,</li>
           <li>czy prompt został przerwany, zakończył się błędem albo był poprawiany w kolejnym prompcie,</li>
@@ -83,7 +83,7 @@ export default function PolicyPl() {
           </li>
           <li>
             <b>Treść promptów i prawdziwe nazwy projektów</b>: na podstawie Twojej zgody (art. 6 ust. 1 lit. a RODO),
-            którą wyrażasz, włączając te opcje w instalatorze albo w ustawieniach agenta. Możesz ją w każdej chwili
+            którą wyrażasz, włączając te opcje w instalatorze albo w ustawieniach webhooka. Możesz ją w każdej chwili
             wycofać (punkt 4).
           </li>
           <li>
@@ -97,15 +97,15 @@ export default function PolicyPl() {
         </ul>
         <p>Nie sprzedajemy danych, nie wyświetlamy reklam i nie profilujemy Cię w celach marketingowych.</p>
 
-        <h2 id="agent">4. Agent na Twoim komputerze</h2>
+        <h2 id="agent">4. Webhook na Twoim komputerze</h2>
         <p>
-          Agent czyta lokalne zapisy rozmów z asystentem AI (na razie Claude Code), liczy z nich statystyki
+          Webhook czyta lokalne zapisy rozmów z asystentem AI (na razie Claude Code), liczy z nich statystyki
           i wysyła je na Twoje konto. Anonimizacja odbywa się na Twoim komputerze, zanim cokolwiek zostanie wysłane:
           gdy treść promptów jest wyłączona, nie opuszcza ona komputera, a nazwy projektów są zamieniane na numery.
         </p>
         <p>
-          Gdy wyłączysz udostępnianie treści albo nazw projektów, przy najbliższej synchronizacji agent wyśle historię
-          ponownie bez tych danych i zastąpi nimi wcześniej zapisane wpisy. Agenta możesz w każdej chwili odinstalować;
+          Gdy wyłączysz udostępnianie treści albo nazw projektów, przy najbliższej synchronizacji webhook wyśle historię
+          ponownie bez tych danych i zastąpi nimi wcześniej zapisane wpisy. Webhook możesz w każdej chwili odinstalować;
           dane wysłane wcześniej zostają na koncie do jego usunięcia.
         </p>
 
@@ -153,9 +153,9 @@ export default function PolicyPl() {
 
         <h2 id="bezpieczenstwo">9. Bezpieczeństwo</h2>
         <ul>
-          <li>połączenie z serwisem i wysyłka danych przez agenta są szyfrowane (HTTPS),</li>
-          <li>hasła i klucze API przechowujemy jako skróty kryptograficzne, a kopię klucza agenta w postaci zaszyfrowanej,</li>
-          <li>jeśli Twój klucz agenta mógł wyciec, wygenerujesz nowy w zakładce Konto; stary przestaje działać od razu.</li>
+          <li>połączenie z serwisem i wysyłka danych przez webhook są szyfrowane (HTTPS),</li>
+          <li>hasła i klucze API przechowujemy jako skróty kryptograficzne, a kopię klucza webhooka w postaci zaszyfrowanej,</li>
+          <li>jeśli Twój klucz webhooka mógł wyciec, wygenerujesz nowy w zakładce Konto; stary przestaje działać od razu.</li>
         </ul>
 
         <h2 id="zmiany">10. Zmiany polityki</h2>

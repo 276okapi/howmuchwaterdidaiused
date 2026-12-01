@@ -588,7 +588,7 @@ footer { color: var(--muted); font-size: 12px; }
   const hideTip = () => tip.style.display = 'none';
   const dayTip = k => {
     const b = dayStat.get(k);
-    return `<b>${esc(fmtDayLong(k))}</b><br>${L('Prompty', 'Prompts')}: <b>${b ? b.n : 0}</b>` + (b ? `<br><span class="m">${L('Aktywny czas agenta', 'Active agent time')}: ${fmtDur(b.sum)}`
+    return `<b>${esc(fmtDayLong(k))}</b><br>${L('Prompty', 'Prompts')}: <b>${b ? b.n : 0}</b>` + (b ? `<br><span class="m">${L('Aktywny czas asystenta AI', 'Active AI assistant time')}: ${fmtDur(b.sum)}`
       + `<br>${L('Szacowany koszt', 'Estimated cost')}: ${fmtUsd(b.usd)}`
       + `<br>${L('Woda', 'Water')}: ${fmtL(b.h2o)}`
       + `<br>${L('Przerwane / awarie', 'Interrupted / failed')}: ${b.corr.n} ${L('z', 'of')} ${b.corr.d}${b.corr.soft ? `, ${L('sygnały w treści', 'signals in text')}: ${b.corr.soft}` : ''}</span>` : '');
@@ -656,7 +656,7 @@ footer { color: var(--muted); font-size: 12px; }
     const k = [
       [L('Prompty', 'Prompts'), fmtNum(turns.length), L(`śr. ${(turns.length / days.length).toLocaleString(LOC, { maximumFractionDigits: 1 })} na dzień aktywny`, `avg. ${(turns.length / days.length).toLocaleString(LOC, { maximumFractionDigits: 1 })} per active day`)],
       [L('Dni aktywne', 'Active days'), fmtNum(days.length), L(`z ${fmtNum(spanDays)} dni kalendarzowych`, `of ${fmtNum(spanDays)} calendar days`)],
-      [L('Aktywny czas agenta (suma)', 'Active agent time (total)'), fmtDur(totDur), L(`śr. ${fmtDur(totDur / days.length)} na dzień`, `avg. ${fmtDur(totDur / days.length)} per day`)],
+      [L('Aktywny czas asystenta AI (suma)', 'Active AI assistant time (total)'), fmtDur(totDur), L(`śr. ${fmtDur(totDur / days.length)} na dzień`, `avg. ${fmtDur(totDur / days.length)} per day`)],
       [L('Szacowany koszt (ceny API)', 'Estimated cost (API prices)'), fmtUsd(totUsd) + (turns.some(t => t.cu) ? '*' : ''), L(`śr. ${fmtUsd(totUsd / days.length)} na dzień`, `avg. ${fmtUsd(totUsd / days.length)} per day`)],
       [L('Przerwane / awarie', 'Interrupted / failed'), fmtPct(allCorr.n, allCorr.d), corrSub(allCorr), null, corrBreakdown(turns)],
       [L('Mediana czasu odpowiedzi', 'Median response time'), fmtDur(median(allDurs)), `${L('najdłuższa', 'longest')}: ${fmtDur(Math.max(0, ...allDurs))}`],
@@ -896,9 +896,9 @@ footer { color: var(--muted); font-size: 12px; }
       const ts = turns.filter(t => t.p === p), cs = corrStats(ts);
       return { p, n: ts.length, d: new Set(ts.map(t => t.day)).size, dur: sum(ts, t => t.dur), usd: sum(ts, t => t.usd), h2o: sum(ts, t => t.h2o), cs };
     });
-    $('#projTbl').innerHTML = L('<thead><tr><th>Projekt</th><th class="n">Prompty</th><th class="n">Dni</th><th class="n">Czas agenta</th>'
+    $('#projTbl').innerHTML = L('<thead><tr><th>Projekt</th><th class="n">Prompty</th><th class="n">Dni</th><th class="n">Czas asystenta AI</th>'
       + '<th class="n">Koszt</th><th class="n">Woda</th><th class="n">Przerwane / awarie</th></tr></thead><tbody>',
-      '<thead><tr><th>Project</th><th class="n">Prompts</th><th class="n">Days</th><th class="n">Agent time</th>'
+      '<thead><tr><th>Project</th><th class="n">Prompts</th><th class="n">Days</th><th class="n">AI assistant time</th>'
       + '<th class="n">Cost</th><th class="n">Water</th><th class="n">Interrupted / failed</th></tr></thead><tbody>')
       + rows.map(r => `<tr><td class="pj"><span class="dot" style="background:${projColor(r.p)}"></span>${esc(r.p)}</td>`
         + `<td class="n">${fmtNum(r.n)}</td><td class="n">${r.d}</td><td class="n">${fmtDur(r.dur)}</td><td class="n">${fmtUsd(r.usd)}</td>`
@@ -942,7 +942,7 @@ footer { color: var(--muted); font-size: 12px; }
     const cs = corrStats(items);
     const k = [
       [L('Prompty', 'Prompts'), fmtNum(items.length)],
-      [L('Aktywny czas agenta (suma)', 'Active agent time (total)'), fmtDur(sum(durs, x => x))],
+      [L('Aktywny czas asystenta AI (suma)', 'Active AI assistant time (total)'), fmtDur(sum(durs, x => x))],
       [L('Mediana czasu odpowiedzi', 'Median response time'), fmtDur(median(durs))],
       [L('Najdłuższa odpowiedź', 'Longest response'), fmtDur(Math.max(0, ...durs))],
       [L('Szacowany koszt (ceny API)', 'Estimated cost (API prices)'), fmtUsd(usd) + (items.some(t => t.cu) ? '*' : ''), L('mediana ', 'median ') + fmtUsd(median(items.map(t => t.usd))) + ' / prompt'],

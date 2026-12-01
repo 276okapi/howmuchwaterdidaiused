@@ -27,7 +27,7 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("howmuchwaterdidaiused - instalator agenta")]
+[assembly: AssemblyTitle("howmuchwaterdidaiused - instalator webhooka")]
 [assembly: AssemblyProduct("howmuchwaterdidaiused")]
 [assembly: AssemblyVersion("1.0.0.0")]
 
@@ -162,7 +162,7 @@ namespace Howmuchwaterdidaiused
                     try { wc.DownloadFile(server.TrimEnd('/') + "/api/agent/file/" + name + "?download=1", tmp); }
                     catch (WebException ex)
                     {
-                        throw new InvalidOperationException(Tr.T("Nie udało się pobrać plików agenta ze strony ", "Could not download the agent files from ") + server + " (" + ex.Message + ").");
+                        throw new InvalidOperationException(Tr.T("Nie udało się pobrać plików webhooka ze strony ", "Could not download the webhook files from ") + server + " (" + ex.Message + ").");
                     }
                     if (File.Exists(target)) File.Delete(target);
                     File.Move(tmp, target);
@@ -230,7 +230,7 @@ namespace Howmuchwaterdidaiused
                 Type lt = lnk.GetType();
                 lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, lnk, new object[] { copy });
                 lt.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, lnk, new object[] { InstallDir });
-                lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { Tr.T("Ustawienia agenta howmuchwaterdidaiused", "howmuchwaterdidaiused agent settings") });
+                lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { Tr.T("Ustawienia webhooka howmuchwaterdidaiused", "howmuchwaterdidaiused webhook settings") });
                 lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
             }
             catch (Exception) { /* the shortcut is a convenience only */ }
@@ -474,9 +474,9 @@ namespace Howmuchwaterdidaiused
                 g.DrawString(Tr.T("Ile wody zużyła Twoja praca z AI?", "How much water did your AI work use?"), f, b, new RectangleF(30, 84, w - 110, 130));
             using (Font f = Ui.F(10f, false))
             using (var b = new SolidBrush(Color.FromArgb(34, 73, 95)))
-                g.DrawString(Tr.T("Każdy prompt to praca serwerów, a serwery chłodzi się wodą. Agent liczy tokeny na tym "
+                g.DrawString(Tr.T("Każdy prompt to praca serwerów, a serwery chłodzi się wodą. Webhook liczy tokeny na tym "
                     + "komputerze i zamienia je na szacunkowe litry, koszt i czas pracy.",
-                    "Every prompt keeps servers busy, and servers are cooled with water. The agent counts the tokens on this "
+                    "Every prompt keeps servers busy, and servers are cooled with water. The webhook counts the tokens on this "
                     + "computer and turns them into estimated litres, cost and working time."), f, b, new RectangleF(32, 218, w - 110, 90));
 
             // waves: a light crest behind, the water in front
@@ -679,7 +679,7 @@ namespace Howmuchwaterdidaiused
             lblStatus = new Label { AutoSize = false, Size = new Size(205, 44), Location = new Point(36, 22), ForeColor = Ui.Muted, Font = Ui.F(8.75f, false) };
             lnkUninstall = new LinkLabel
             {
-                Text = Tr.T("Odinstaluj agenta", "Uninstall the agent"), AutoSize = true, Location = new Point(36, 34), Visible = installed != null,
+                Text = Tr.T("Odinstaluj webhook", "Uninstall the webhook"), AutoSize = true, Location = new Point(36, 34), Visible = installed != null,
                 LinkColor = Ui.Ink2, ActiveLinkColor = Ui.Water, LinkBehavior = LinkBehavior.HoverUnderline
             };
             btnCancel = new RoundButton { Text = Tr.T("Anuluj", "Cancel"), Size = new Size(104, 38), Location = new Point(36 + W - 104 - 10 - 156, 22) };
@@ -706,10 +706,10 @@ namespace Howmuchwaterdidaiused
             Control c;
             int y = 26;
 
-            c = Add(new Label { Text = installed != null ? Tr.T("Ustawienia agenta", "Agent settings") : Tr.T("Instalacja agenta", "Agent setup"), AutoSize = true, Font = Ui.F(17f, true), ForeColor = Ui.Ink }, 0, y);
+            c = Add(new Label { Text = installed != null ? Tr.T("Ustawienia webhooka", "Webhook settings") : Tr.T("Instalacja webhooka", "Webhook setup"), AutoSize = true, Font = Ui.F(17f, true), ForeColor = Ui.Ink }, 0, y);
             y = c.Bottom + 6;
-            c = Add(Wrap(Tr.T("Agent działa w tle i co jakiś czas wysyła statystyki na Twoje konto. Na komputerze nic nie wyświetla i nie zapisuje raportów.",
-                "The agent runs in the background and every so often sends stats to your account. It shows nothing and saves no reports on this computer."), Ui.Ink2, 9.5f), 0, y);
+            c = Add(Wrap(Tr.T("Webhook działa w tle i co jakiś czas wysyła statystyki na Twoje konto. Na komputerze nic nie wyświetla i nie zapisuje raportów.",
+                "The webhook runs in the background and every so often sends stats to your account. It shows nothing and saves no reports on this computer."), Ui.Ink2, 9.5f), 0, y);
             y = c.Bottom + 18;
 
             // source
@@ -726,8 +726,8 @@ namespace Howmuchwaterdidaiused
             y += 3 * 24;
             if (!Directory.Exists(Agent.ClaudeDir))
             {
-                c = Add(Wrap(Tr.T("Nie widać jeszcze danych Claude Code na tym komputerze. Agent zacznie je wysyłać, gdy się pojawią.",
-                    "No Claude Code data on this computer yet. The agent starts sending it once it appears."), Ui.Warn, 8.75f), 0, y);
+                c = Add(Wrap(Tr.T("Nie widać jeszcze danych Claude Code na tym komputerze. Webhook zacznie je wysyłać, gdy się pojawią.",
+                    "No Claude Code data on this computer yet. The webhook starts sending it once it appears."), Ui.Warn, 8.75f), 0, y);
                 y = c.Bottom;
             }
             y += 16;
@@ -763,8 +763,8 @@ namespace Howmuchwaterdidaiused
             // connection
             if (string.IsNullOrEmpty(server) || string.IsNullOrEmpty(apiKey))
             {
-                c = Add(Wrap(Tr.T("Pobierz instalator ze strony (zakładka Agent), żeby miał wpisany klucz konta, albo podaj go tutaj:",
-                    "Download the installer from the site (Agent page) so it has your account key, or enter it here:"), Ui.Muted, 8.75f), 0, y);
+                c = Add(Wrap(Tr.T("Pobierz instalator ze strony (zakładka Webhook), żeby miał wpisany klucz konta, albo podaj go tutaj:",
+                    "Download the installer from the site (Webhook page) so it has your account key, or enter it here:"), Ui.Muted, 8.75f), 0, y);
                 y = c.Bottom + 4;
                 txtServer = new TextBox { Text = keepServer ?? server ?? "https://howmuchwaterdidaiused.sikorajakub.pl", Width = 236 };
                 txtKey = new TextBox { Text = keepKey ?? apiKey ?? "", Width = 236 };
@@ -867,7 +867,7 @@ namespace Howmuchwaterdidaiused
                 || shareText != Agent.Flag(installed, "shareText")
                 || shareProjects != Agent.Flag(installed, "shareProjects");
 
-            SetBusy(true, Tr.T("Pobieram agenta i instaluję…", "Downloading the agent and installing…"));
+            SetBusy(true, Tr.T("Pobieram webhook i instaluję…", "Downloading the webhook and installing…"));
             var worker = new Thread(delegate ()
             {
                 string error = null;
@@ -911,13 +911,13 @@ namespace Howmuchwaterdidaiused
             lnkUninstall.Visible = false;
             lblDoneTitle.Text = synced ? Tr.T("Gotowe", "Done") : Tr.T("Zainstalowano", "Installed");
             lblDoneTitle.ForeColor = synced ? Ui.Water : Ui.Warn;
-            lblDoneText.Text = (synced ? "" : Tr.T("Pierwsza wysyłka się nie udała. Agent spróbuje ponownie przy następnym uruchomieniu.",
-                    "The first send did not work. The agent tries again on its next run.") + "\n\n")
+            lblDoneText.Text = (synced ? "" : Tr.T("Pierwsza wysyłka się nie udała. Webhook spróbuje ponownie przy następnym uruchomieniu.",
+                    "The first send did not work. The webhook tries again on its next run.") + "\n\n")
                 + (last.Length > 0 ? last + ".\n\n" : "")
-                + Tr.T("Agent działa w tle i wysyła dane ", "The agent runs in the background and sends data ") + Agent.IntervalLabel(interval)
+                + Tr.T("Webhook działa w tle i wysyła dane ", "The webhook runs in the background and sends data ") + Agent.IntervalLabel(interval)
                 + Tr.T(". Nie musisz nic więcej robić.", ". There is nothing else to do.") + "\n\n"
-                + Tr.T("Raport oglądasz na stronie " + SiteLabel + ". Ustawienia zmienisz albo odinstalujesz agenta z menu Start: „howmuchwaterdidaiused”.",
-                       "You see the report on " + SiteLabel + ". Change the settings or uninstall the agent from the Start menu: “howmuchwaterdidaiused”.");
+                + Tr.T("Raport oglądasz na stronie " + SiteLabel + ". Ustawienia zmienisz albo odinstalujesz webhook z menu Start: „howmuchwaterdidaiused”.",
+                       "You see the report on " + SiteLabel + ". Change the settings or uninstall the webhook from the Start menu: “howmuchwaterdidaiused”.");
             btnCancel.Text = Tr.T("Zamknij", "Close");
             btnMain.Text = Tr.T("Otwórz raport", "Open the report");
             btnMain.Invalidate();
@@ -932,9 +932,9 @@ namespace Howmuchwaterdidaiused
         void UninstallClicked()
         {
             var answer = MessageBox.Show(this,
-                Tr.T("Odinstalować agenta? Zadanie w Harmonogramie i folder agenta zostaną usunięte.\n\n"
+                Tr.T("Odinstalować webhook? Zadanie w Harmonogramie i folder webhooka zostaną usunięte.\n\n"
                 + "Dane wysłane wcześniej zostają na Twoim koncie, a klucz możesz wymienić na stronie (Konto).",
-                "Uninstall the agent? The Task Scheduler task and the agent folder will be removed.\n\n"
+                "Uninstall the webhook? The Task Scheduler task and the webhook folder will be removed.\n\n"
                 + "Data sent earlier stays in your account, and you can replace the key on the site (Account)."),
                 Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (answer != DialogResult.Yes) return;
@@ -946,7 +946,7 @@ namespace Howmuchwaterdidaiused
                 BeginInvoke(new Action(delegate
                 {
                     SetBusy(false, "");
-                    MessageBox.Show(this, error == null ? Tr.T("Agent został odinstalowany.", "The agent has been uninstalled.") : Tr.T("Nie udało się odinstalować:", "Could not uninstall:") + "\n\n" + error,
+                    MessageBox.Show(this, error == null ? Tr.T("Webhook został odinstalowany.", "The webhook has been uninstalled.") : Tr.T("Nie udało się odinstalować:", "Could not uninstall:") + "\n\n" + error,
                         Text, MessageBoxButtons.OK, error == null ? MessageBoxIcon.Information : MessageBoxIcon.Error);
                     if (error == null) Close();
                 }));

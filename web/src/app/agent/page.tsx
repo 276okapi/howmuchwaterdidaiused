@@ -18,7 +18,7 @@ export default async function AgentPage() {
       <div className="agent-page">
         <header className="page-head">
           <div>
-            <h1>Agent</h1>
+            <h1>Webhook</h1>
             <p className="sub">
               {L(
                 "Mały program na Twoim komputerze: co jakiś czas liczy statystyki pracy z asystentem AI i wysyła je na to konto.",

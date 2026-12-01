@@ -45,8 +45,8 @@ function chooseView() {
 function renderSide() {
   $("side-title").textContent = T("Ile wody zużyła Twoja praca z AI?", "How much water did your AI work use?");
   $("side-text").textContent = T(
-    "Każdy prompt to praca serwerów, a serwery chłodzi się wodą. Agent liczy tokeny na tym komputerze i zamienia je na szacunkowe litry, koszt i czas pracy.",
-    "Every prompt keeps servers busy, and servers are cooled with water. The agent counts the tokens on this computer and turns them into estimated litres, cost and working time.",
+    "Każdy prompt to praca serwerów, a serwery chłodzi się wodą. Webhook liczy tokeny na tym komputerze i zamienia je na szacunkowe litry, koszt i czas pracy.",
+    "Every prompt keeps servers busy, and servers are cooled with water. The webhook counts the tokens on this computer and turns them into estimated litres, cost and working time.",
   );
   $("side-note").textContent = T(
     "Przyjmujemy ok. 100 l wody na milion tokenów odpowiedzi modelu. To szacunek.",
@@ -177,8 +177,8 @@ function viewCode(v, f) {
     v.append(h("div", { class: "waiting" }, h("span", { class: "spinner", "aria-hidden": "true" }), T("Czekam na potwierdzenie…", "Waiting for confirmation…")));
   }
   v.append(h("p", { class: "muted" }, T(
-    "Przeglądarka się nie otworzyła? Wejdź na stronę agenta i wpisz kod ręcznie: ",
-    "The browser did not open? Go to the agent page and type the code: ",
+    "Przeglądarka się nie otworzyła? Wejdź na stronę webhooka i wpisz kod ręcznie: ",
+    "The browser did not open? Go to the webhook page and type the code: ",
   ), pair.url.replace(/^https?:\/\//, "").replace(/\?.*$/, "")));
   f.append(
     h("button", { class: "btn", onclick: () => { clearInterval(pollTimer); pair = null; view = "connect"; render(); } }, T("Wróć", "Back")),
@@ -192,10 +192,10 @@ function viewCode(v, f) {
 function viewOptions(v, f) {
   options ??= { ...st.options };
   v.append(
-    h("h2", {}, st.installed ? T("Ustawienia agenta", "Agent settings") : T("Instalacja agenta", "Agent setup")),
+    h("h2", {}, st.installed ? T("Ustawienia webhooka", "Webhook settings") : T("Instalacja webhooka", "Webhook setup")),
     h("p", { class: "lead" }, T(
-      "Agent działa w tle i co jakiś czas wysyła statystyki na Twoje konto. Na komputerze nic nie wyświetla i nie zapisuje raportów.",
-      "The agent runs in the background and every so often sends stats to your account. It shows nothing and saves no reports on this computer.",
+      "Webhook działa w tle i co jakiś czas wysyła statystyki na Twoje konto. Na komputerze nic nie wyświetla i nie zapisuje raportów.",
+      "The webhook runs in the background and every so often sends stats to your account. It shows nothing and saves no reports on this computer.",
     )),
     h("h3", {}, T("Źródło danych", "Data source")),
     h("div", { class: "sources" },
@@ -206,8 +206,8 @@ function viewOptions(v, f) {
   );
   if (!st.hasClaudeData) {
     v.append(h("p", { class: "warn" }, T(
-      "Nie widać jeszcze danych Claude Code na tym komputerze. Agent zacznie je wysyłać, gdy się pojawią.",
-      "No Claude Code data on this computer yet. The agent starts sending it once it appears.",
+      "Nie widać jeszcze danych Claude Code na tym komputerze. Webhook zacznie je wysyłać, gdy się pojawią.",
+      "No Claude Code data on this computer yet. The webhook starts sending it once it appears.",
     )));
   }
   const seg = h("div", { class: "seg", role: "group", "aria-label": T("Jak często wysyłać dane", "How often to send data") },
@@ -260,10 +260,10 @@ function pythonMissing() {
   const mac = st.platform === "darwin";
   return h("div", {},
     h("p", { class: "error", role: "alert" }, mac
-      ? T("Agent potrzebuje Pythona 3, a na tym Macu go nie ma. Zainstaluj narzędzia Apple (kilka minut), potem kliknij Zainstaluj jeszcze raz.",
-          "The agent needs Python 3, which this Mac does not have. Install Apple's command line tools (a few minutes), then click Install again.")
-      : T("Agent potrzebuje Pythona 3.8 lub nowszego. Zainstaluj go, np.: sudo apt install python3 (Ubuntu/Debian) albo sudo dnf install python3 (Fedora), potem kliknij Zainstaluj jeszcze raz.",
-          "The agent needs Python 3.8 or newer. Install it, e.g. sudo apt install python3 (Ubuntu/Debian) or sudo dnf install python3 (Fedora), then click Install again.")),
+      ? T("Webhook potrzebuje Pythona 3, a na tym Macu go nie ma. Zainstaluj narzędzia Apple (kilka minut), potem kliknij Zainstaluj jeszcze raz.",
+          "The webhook needs Python 3, which this Mac does not have. Install Apple's command line tools (a few minutes), then click Install again.")
+      : T("Webhook potrzebuje Pythona 3.8 lub nowszego. Zainstaluj go, np.: sudo apt install python3 (Ubuntu/Debian) albo sudo dnf install python3 (Fedora), potem kliknij Zainstaluj jeszcze raz.",
+          "The webhook needs Python 3.8 or newer. Install it, e.g. sudo apt install python3 (Ubuntu/Debian) or sudo dnf install python3 (Fedora), then click Install again.")),
     mac ? h("div", { class: "row" }, h("button", { class: "btn", onclick: () => window.api.installPythonTools() }, T("Zainstaluj narzędzia Apple", "Install the command line tools"))) : null,
   );
 }
@@ -274,7 +274,7 @@ async function doInstall() {
   if (py.missing) { render(); return; }
   const wasInstalled = st.installed;
   await runWork("install",
-    wasInstalled ? T("Zapisuję ustawienia…", "Saving the settings…") : T("Instaluję agenta…", "Installing the agent…"),
+    wasInstalled ? T("Zapisuję ustawienia…", "Saving the settings…") : T("Instaluję webhook…", "Installing the webhook…"),
     () => window.api.install(options));
 }
 
@@ -309,8 +309,8 @@ function viewWorking(v, f) {
       T("Za pierwszym razem wysyłanie może potrwać kilka minut.", "The first send can take a few minutes.")));
   } else {
     v.append(h("p", { class: "error", role: "alert" }, T(
-      "Agent zakończył się błędem. Szczegóły poniżej; możesz spróbować jeszcze raz.",
-      "The agent stopped with an error. Details below; you can try again.",
+      "Webhook zakończył się błędem. Szczegóły poniżej; możesz spróbować jeszcze raz.",
+      "The webhook stopped with an error. Details below; you can try again.",
     )));
   }
   const log = h("div", { class: "log", id: "log", "aria-live": "polite" }, work.lines.join("\n") || (work.result ? work.result.tail.join("\n") : ""));
@@ -326,12 +326,12 @@ function viewDone(v, f) {
   const failed = /błąd|error/i.test(st.lastLog || "");
   v.append(
     h("div", { class: failed ? "badge bad" : last ? "badge ok" : "badge" }, failed
-      ? T("Ostatnie wysłanie z błędem: agent spróbuje ponownie", "The last send had an error: the agent will try again")
-      : last ? T("Agent działa", "The agent is running") : T("Agent zainstalowany", "Agent installed")),
-    h("h2", {}, work.kind === "install" && work.result?.code === 0 ? T("Gotowe", "Done") : T("Agent na tym komputerze", "The agent on this computer")),
+      ? T("Ostatnie wysłanie z błędem: webhook spróbuje ponownie", "The last send had an error: the webhook will try again")
+      : last ? T("Webhook działa", "The webhook is running") : T("Webhook zainstalowany", "Webhook installed")),
+    h("h2", {}, work.kind === "install" && work.result?.code === 0 ? T("Gotowe", "Done") : T("Webhook na tym komputerze", "The webhook on this computer")),
     h("p", { class: "lead" }, T(
-      `Agent działa w tle i wysyła dane ${intervalText(st.options.interval)}. Nie musisz nic więcej robić, a tę aplikację możesz zamknąć.`,
-      `The agent runs in the background and sends data ${intervalText(st.options.interval)}. There is nothing else to do, and you can close this app.`,
+      `Webhook działa w tle i wysyła dane ${intervalText(st.options.interval)}. Nie musisz nic więcej robić, a tę aplikację możesz zamknąć.`,
+      `The webhook runs in the background and sends data ${intervalText(st.options.interval)}. There is nothing else to do, and you can close this app.`,
     )),
     h("dl", { class: "facts" },
       h("dt", {}, T("Ostatnie wysłanie", "Last send")),
@@ -352,7 +352,7 @@ function viewDone(v, f) {
   );
   if (error) v.append(h("p", { class: "error", role: "alert" }, error));
   f.append(
-    h("button", { class: "linkish danger", onclick: doUninstall }, T("Odinstaluj agenta", "Uninstall the agent")),
+    h("button", { class: "linkish danger", onclick: doUninstall }, T("Odinstaluj webhook", "Uninstall the webhook")),
     h("span", { class: "grow" }),
     h("button", { class: "btn primary", onclick: () => window.api.openSite("/dashboard") }, T("Otwórz raport", "Open the report")),
   );
@@ -367,8 +367,8 @@ async function syncNow() {
 
 async function doUninstall() {
   const sure = confirm(T(
-    "Odinstalować agenta? Wysyłanie w tle zostanie wyłączone, a folder agenta usunięty.\n\nDane wysłane wcześniej zostają na Twoim koncie.",
-    "Uninstall the agent? Background sending stops and the agent folder is removed.\n\nData sent earlier stays in your account.",
+    "Odinstalować webhook? Wysyłanie w tle zostanie wyłączone, a folder webhooka usunięty.\n\nDane wysłane wcześniej zostają na Twoim koncie.",
+    "Uninstall the webhook? Background sending stops and the webhook folder is removed.\n\nData sent earlier stays in your account.",
   ));
   if (!sure) return;
   py = await window.api.python().catch(() => ({ missing: true }));

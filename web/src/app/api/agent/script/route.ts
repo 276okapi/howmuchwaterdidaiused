@@ -21,9 +21,9 @@ export async function GET(req: Request) {
     const opts = { server: publicUrl(req), apiKey: key, lang: await getLang() };
     script = unix ? await buildPythonAgent(opts) : await buildOneFileAgent(opts);
   } catch (e) {
-    console.error("agent script:", e);
+    console.error("webhook script:", e);
     const msg = e instanceof Error ? e.message : String(e);
-    return new NextResponse(`Nie udało się przygotować kodu agenta: ${msg}`, { status: 500 });
+    return new NextResponse(`Nie udało się przygotować kodu webhooka: ${msg}`, { status: 500 });
   }
   const download = new URL(req.url).searchParams.get("download") === "1" || new URL(req.url).searchParams.get("pobierz") === "1";
   return new NextResponse(script, {

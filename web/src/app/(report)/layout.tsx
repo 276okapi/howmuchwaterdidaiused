@@ -25,16 +25,16 @@ export default async function ReportLayout({ children }: { children: React.React
           <h1>{L("Nie ma jeszcze danych", "No data yet")}</h1>
           <p>
             {L(
-              "Raport pojawi się, gdy agent wyśle statystyki z komputera, na którym pracujesz z asystentem AI.",
-              "The report appears once the agent sends stats from the computer where you work with your AI assistant.",
+              "Raport pojawi się, gdy webhook wyśle statystyki z komputera, na którym pracujesz z asystentem AI.",
+              "The report appears once the webhook sends stats from the computer where you work with your AI assistant.",
             )}
           </p>
           <ol className="empty-steps">
-            <li><b>{L("Zainstaluj agenta", "Install the agent")}</b><span>{L("minuta, bez uprawnień administratora", "a minute, no admin rights")}</span></li>
-            <li><b>{L("Pracuj z AI jak zwykle", "Work with AI as usual")}</b><span>{L("agent liczy wszystko w tle", "the agent counts in the background")}</span></li>
+            <li><b>{L("Zainstaluj webhook", "Install the webhook")}</b><span>{L("minuta, bez uprawnień administratora", "a minute, no admin rights")}</span></li>
+            <li><b>{L("Pracuj z AI jak zwykle", "Work with AI as usual")}</b><span>{L("webhook liczy wszystko w tle", "the webhook counts in the background")}</span></li>
             <li><b>{L("Patrz, jak szklanka się napełnia", "Watch the glass fill up")}</b><span>{L("pierwsze dane po kilku minutach", "first data within minutes")}</span></li>
           </ol>
-          <p><Link className="btn btn-primary" href="/agent">{L("Zainstaluj agenta", "Install the agent")}</Link></p>
+          <p><Link className="btn btn-primary" href="/agent">{L("Zainstaluj webhook", "Install the webhook")}</Link></p>
         </div>
       )}
       {children}

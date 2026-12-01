@@ -205,7 +205,7 @@ export default function AgentSetup({ lang, desktop }: { lang: Lang; desktop: Des
                 <button className="btn btn-ghost" onClick={() => loadScript()}>{L("Spróbuj ponownie", "Try again")}</button>
               </div>
             ) : (
-              <pre className="editor-code">{script ?? L("Wczytuję kod agenta…", "Loading the agent code…")}</pre>
+              <pre className="editor-code">{script ?? L("Wczytuję kod webhooka…", "Loading the webhook code…")}</pre>
             )}
           </div>
 
@@ -221,12 +221,12 @@ function Cadence({ L }: { L: LFn }) {
   // positions on a log scale 10 min .. 3 days
   const pos = (min: number) => `${((Math.log(min) - Math.log(10)) / (Math.log(4320) - Math.log(10))) * 100}%`;
   return (
-    <figure className="cadence" aria-label={L("Jak często uruchamiać agenta", "How often to run the agent")}>
+    <figure className="cadence" aria-label={L("Jak często uruchamiać webhook", "How often to run the webhook")}>
       <figcaption>
         <b>{L("Jak często?", "How often?")}</b>{" "}
         {L(
-          "Najlepiej co godzinę. Częściej niż co 30 minut nie ma sensu, bo agent wysyła tylko nowe dane, a rzadziej niż raz dziennie sprawi, że Twoje wyniki będą nieaktualne.",
-          "Every hour works best. More often than every 30 minutes makes no sense, since the agent only sends new data, and less than once a day leaves your results out of date.",
+          "Najlepiej co godzinę. Częściej niż co 30 minut nie ma sensu, bo webhook wysyła tylko nowe dane, a rzadziej niż raz dziennie sprawi, że Twoje wyniki będą nieaktualne.",
+          "Every hour works best. More often than every 30 minutes makes no sense, since the webhook only sends new data, and less than once a day leaves your results out of date.",
         )}
       </figcaption>
       <div className="cadence-track">
@@ -265,11 +265,11 @@ function DataScope({ mode, unix, L }: { mode: "installer" | "terminal" | "manual
   return (
     <div className="scope">
       <div className="scope-col">
-        <h3>{L("Agent wysyła zawsze", "The agent always sends")}</h3>
+        <h3>{L("Webhook wysyła zawsze", "The webhook always sends")}</h3>
         <ul className="chips">
           {always.map(a => <li key={a}>{a}</li>)}
         </ul>
-        <p className="scope-note">{L("Liczby dla każdego promptu. Na komputerze agent nic nie wyświetla ani nie zapisuje.", "Numbers for each prompt. On your computer the agent shows and saves nothing.")}</p>
+        <p className="scope-note">{L("Liczby dla każdego promptu. Na komputerze webhook nic nie wyświetla ani nie zapisuje.", "Numbers for each prompt. On your computer the webhook shows and saves nothing.")}</p>
       </div>
       <div className="scope-col">
         <h3>{L("Tylko gdy włączysz", "Only when you switch it on")}</h3>
@@ -309,7 +309,7 @@ function DesktopSteps({ os, files, L, onTerminal }: { os: "macos" | "linux"; fil
             </>
           ) : (
             <p>
-              {L("Aplikacja na ten system nie jest jeszcze dostępna do pobrania. Do tego czasu zainstaluj agenta ", "The app for this system is not available for download yet. Until then, set up the agent ")}
+              {L("Aplikacja na ten system nie jest jeszcze dostępna do pobrania. Do tego czasu zainstaluj webhook ", "The app for this system is not available for download yet. Until then, set up the webhook ")}
               <button type="button" className="link-btn" onClick={onTerminal}>{L("w terminalu", "in the terminal")}</button>
               {L(": to jedno polecenie.", ": it is one command.")}
             </p>
@@ -325,11 +325,11 @@ function DesktopSteps({ os, files, L, onTerminal }: { os: "macos" | "linux"; fil
         </li>
         <li>
           <h3>{L("Kliknij „Połącz z kontem” i potwierdź kod", "Click “Connect” and confirm the code")}</h3>
-          <p>{L("Aplikacja otworzy tę stronę z kodem do potwierdzenia, więc nie trzeba niczego kopiować. Potem wybierz opcje i kliknij Zainstaluj: agent ustawi wysyłanie w tle i od razu wyśle pierwsze dane.",
-                "The app opens this site with a code to confirm, so there is nothing to copy. Then pick the options and click Install: the agent sets up sending in the background and sends the first data right away.")}</p>
+          <p>{L("Aplikacja otworzy tę stronę z kodem do potwierdzenia, więc nie trzeba niczego kopiować. Potem wybierz opcje i kliknij Zainstaluj: webhook ustawi wysyłanie w tle i od razu wyśle pierwsze dane.",
+                "The app opens this site with a code to confirm, so there is nothing to copy. Then pick the options and click Install: the webhook sets up sending in the background and sends the first data right away.")}</p>
           <p className="muted">{mac
-            ? L("Agent potrzebuje Pythona 3; jeśli go nie ma, aplikacja zaproponuje instalację narzędzi Apple.", "The agent needs Python 3; if it is missing, the app offers to install Apple's command line tools.")
-            : L("Agent potrzebuje Pythona 3.8 lub nowszego (jest w prawie każdej dystrybucji).", "The agent needs Python 3.8 or newer (it comes with almost every distribution).")}
+            ? L("Webhook potrzebuje Pythona 3; jeśli go nie ma, aplikacja zaproponuje instalację narzędzi Apple.", "The webhook needs Python 3; if it is missing, the app offers to install Apple's command line tools.")
+            : L("Webhook potrzebuje Pythona 3.8 lub nowszego (jest w prawie każdej dystrybucji).", "The webhook needs Python 3.8 or newer (it comes with almost every distribution).")}
             {" "}<a href="/agent/connect">{L("Masz kod z aplikacji? Wpisz go tutaj.", "Have a code from the app? Enter it here.")}</a></p>
         </li>
       </ol>
@@ -344,7 +344,7 @@ function UnixSteps({ os, L }: { os: "macos" | "linux"; L: LFn }) {
     <section className="card agent-tab">
       <ol className="steps">
         <li>
-          <h3>{L("Pobierz agenta", "Download the agent")}</h3>
+          <h3>{L("Pobierz webhook", "Download the webhook")}</h3>
           <p>{L("Jeden plik w Pythonie, bez dodatkowych bibliotek. Klucz Twojego konta jest już w środku, więc nie przekazuj go innym.",
                 "One Python file, no extra libraries. Your account key is already inside, so do not pass it on to others.")}</p>
           <a className="btn btn-primary" href="/api/agent/script?os=unix&download=1">{L("Pobierz", "Download")} howmuchwaterdidaiused.py</a>
@@ -364,7 +364,7 @@ function UnixSteps({ os, L }: { os: "macos" | "linux"; L: LFn }) {
         <li>
           <h3>{L("Odpowiedz na trzy pytania", "Answer three questions")}</h3>
           <p>
-            {L("Jak często wysyłać dane i co udostępniasz. Agent ustawi wysyłanie w tle ", "How often to send data and what you share. The agent sets up sending in the background ")}
+            {L("Jak często wysyłać dane i co udostępniasz. Webhook ustawi wysyłanie w tle ", "How often to send data and what you share. The webhook sets up sending in the background ")}
             {mac ? L("(launchd, bez uprawnień administratora)", "(launchd, no admin rights)") : L("(timer systemd albo cron, bez sudo)", "(a systemd timer or cron, no sudo)")}
             {L(" i od razu wyśle pierwsze dane.", " and sends the first data right away.")}
           </p>

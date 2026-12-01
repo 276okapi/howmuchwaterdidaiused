@@ -11,11 +11,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Zaloguj się, żeby pobrać agenta." }, { status: 401 });
+  if (!session) return NextResponse.json({ error: "Zaloguj się, żeby pobrać webhook." }, { status: 401 });
 
   const url = new URL(req.url);
   if ((url.searchParams.get("os") ?? "windows") !== "windows") {
-    return NextResponse.json({ error: "Na razie agent jest dostępny tylko dla Windows." }, { status: 400 });
+    return NextResponse.json({ error: "Na razie webhook jest dostępny tylko dla Windows." }, { status: 400 });
   }
 
   let exe: Buffer;
