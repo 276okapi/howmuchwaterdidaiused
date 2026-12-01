@@ -1,28 +1,28 @@
-# Builds the desktop app (macOS + Linux) and checks the Windows installer on GitHub, so nothing big
-# has to be built on a Mac or kept in the repository.
+# Builds the desktop app (macOS + Linux) and the Windows installer on GitHub, so nothing big has to
+# be built on a Mac or kept in the repository.
 #  - every push that touches the app / webhook / counting rules: tests + builds (files kept 7 days as
 #    workflow artifacts, to try them out)
-#  - a push to `deploy` (or "Run workflow" with release = true): the files go to a GitHub Release marked
-#    latest; the site links to https://github.com/<repo>/releases/latest/download/<file>
+#  - a tag v<version> (e.g. v1.0.0): the same builds go to a GitHub Release with that version, marked
+#    latest; the site links to https://github.com/<repo>/releases/latest/download/<file>.
+#    v1.1.0-rc.1 and the like: a pre-release, not marked latest.
+#    The version comes from agent/VERSION (node agent/set-version.mjs <version>); the tag must match it.
 name: Desktop app
 
 on:
   push:
     branches: [deploy, develop, "feature/**"]
+    tags: ["v*"]          # path filters below are not applied to tags: a tag always builds and releases
     paths:
+      - "agent/VERSION"
+      - "agent/set-version.mjs"
       - "agent/desktop/**"
       - "agent/unix/**"
       - "agent/windows/setup/**"
-      - "reguly.json"
-      - "woda.json"
-      - "ceny.json"
+      - "report/reguly.json"
+      - "report/woda.json"
+      - "report/ceny.json"
       - ".github/workflows/desktop-app.yml"
-  workflow_dispatch:
-    inputs:
-      release:
-        description: "Publish a GitHub Release with the built files"
-        type: boolean
-        default: false
+  workflow_dispatch:      # builds only; a release needs a tag
 
 permissions:
   contents: write
@@ -32,6 +32,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  version:
+    name: Version (agent/VERSION everywhere, tag matches)
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: node agent/set-version.mjs --check
+      - id: v
+        run: echo "version=$(cat agent/VERSION)" >> "$GITHUB_OUTPUT"
+      - name: Tag matches agent/VERSION
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          tag="${GITHUB_REF_NAME}"; base="${tag%%-*}"
+          [ "$base" = "v$(cat agent/VERSION)" ] || { echo "::error::tag $tag does not match agent/VERSION $(cat agent/VERSION)"; exit 1; }
+
   windows-installer:
     name: Windows installer (build + .NET API check)
     runs-on: ubuntu-24.04
@@ -42,6 +58,13 @@ jobs:
       - name: Build and check
         # build-mono.sh fails when the .exe uses an API that .NET Framework 4.5 does not have
         run: REQUIRE_API_CHECK=1 bash agent/windows/setup/build-mono.sh
+      # also published in the Release (without a key: the site appends the address and key to its own copy)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          retention-days: 7
+          if-no-files-found: error
+          path: agent/windows/howmuchwaterdidaiused-setup.exe
 
   webhook-tests:
     name: Python webhook tests
@@ -57,7 +80,7 @@ jobs:
 
   build:
     name: App (${{ matrix.name }})
-    needs: webhook-tests
+    needs: [webhook-tests, version]
     strategy:
       fail-fast: false
       matrix:
@@ -97,25 +120,27 @@ jobs:
 
   release:
     name: GitHub Release
-    needs: [build, windows-installer]
-    if: github.ref == 'refs/heads/deploy' || (github.event_name == 'workflow_dispatch' && inputs.release)
+    needs: [version, build, windows-installer]
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
-      - name: Version
-        id: v
-        run: echo "tag=app-v$(node -p "require('./agent/desktop/package.json').version")-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+      - run: ls -l out
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.v.outputs.tag }}
-          name: "Aplikacja / App ${{ steps.v.outputs.tag }}"
-          target_commitish: ${{ github.sha }}
-          make_latest: "true"
+          tag_name: ${{ github.ref_name }}
+          name: "howmuchwaterdidaiused ${{ github.ref_name }}"
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ !contains(github.ref_name, '-') }}
+          generate_release_notes: true
           body: |
-            Aplikacja howmuchwaterdidaiused na macOS i Linux (webhook). Pobierz ją ze strony (zakładka Webhook).
-            The howmuchwaterdidaiused app for macOS and Linux (webhook). Download it from the site (Webhook page).
+            Wersja / Version ${{ needs.version.outputs.version }}
+
+            - `howmuchwaterdidaiused-mac-*.dmg`, `howmuchwaterdidaiused-linux-*`: aplikacja na macOS i Linux / the macOS and Linux app
+            - `howmuchwaterdidaiused-setup.exe`: instalator dla Windows bez klucza konta (wersja z kluczem: strona) / Windows installer without an account key (the site serves one with your key)
+
+            Pobierz ze strony (zakładka Webhook). / Download from the site (Webhook page).
           files: out/*

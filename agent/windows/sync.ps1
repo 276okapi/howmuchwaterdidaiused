@@ -36,7 +36,7 @@ param(
 # --- end of parameters: the site builds the one-file agent from the code below ---
 
 $ErrorActionPreference = 'Stop'
-$AgentVersion = '1.1.0'
+$AgentVersion = '1.0.0'
 # one-file agent: settings and files are in the script, the working folder is fixed
 $oneFile = Test-Path variable:AgentConfig
 $here = if ($oneFile) { Join-Path $env:LOCALAPPDATA 'howmuchwaterdidaiused' } else { $PSScriptRoot }

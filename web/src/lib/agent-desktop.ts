@@ -1,5 +1,5 @@
 // The desktop app for macOS and Linux (agent/desktop). GitHub Actions builds it
-// (.github/workflows/desktop-app.yml) and attaches the files to a GitHub Release on every push to deploy,
+// (.github/workflows/desktop-app.yml) and attaches the files to a GitHub Release for every tag v<version> (agent/VERSION),
 // so nothing big is kept in the repository or on the server. Downloads go to that release, unless:
 //  - AGENT_APP_URL in .env points somewhere else (a folder with the same file names), or
 //  - the files are in web/agent-dist/desktop/ (a local build: `cd agent/desktop && npm run dist`).

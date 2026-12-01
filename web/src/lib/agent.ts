@@ -32,10 +32,10 @@ const REPO_SOURCES: Record<string, string> = {
   "sync.ps1": "agent/windows/sync.ps1",
   "register-task.ps1": "agent/windows/register-task.ps1",
   [SETUP_EXE]: `agent/windows/${SETUP_EXE}`,
-  "build-report.ps1": "build-report.ps1",
-  "reguly.json": "reguly.json",
-  "woda.json": "woda.json",
-  "ceny.json": "ceny.json",
+  "build-report.ps1": "report/build-report.ps1",
+  "reguly.json": "report/reguly.json",
+  "woda.json": "report/woda.json",
+  "ceny.json": "report/ceny.json",
   [UNIX_AGENT]: `agent/unix/${UNIX_AGENT}`,
 };
 

@@ -11,9 +11,9 @@ const out = path.join(app, "agent");
 mkdirSync(out, { recursive: true });
 for (const [from, name] of [
   [path.join(repo, "agent", "unix", "howmuchwaterdidaiused.py"), "howmuchwaterdidaiused.py"],
-  [path.join(repo, "reguly.json"), "reguly.json"],
-  [path.join(repo, "woda.json"), "woda.json"],
-  [path.join(repo, "ceny.json"), "ceny.json"],
+  [path.join(repo, "report", "reguly.json"), "reguly.json"],
+  [path.join(repo, "report", "woda.json"), "woda.json"],
+  [path.join(repo, "report", "ceny.json"), "ceny.json"],
 ]) {
   copyFileSync(from, path.join(out, name));
 }
