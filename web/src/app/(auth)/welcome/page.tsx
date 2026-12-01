@@ -25,7 +25,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   const name = (session.user.name || "").trim();
   const firstName = name && name !== session.user.email.split("@")[0] ? name.split(" ")[0] : "";
   return (
-    <AuthShell>
+    <AuthShell mobileFormFirst>
       <WelcomeForm lang={lang} next={safeNext(next)} initial={profile} name={firstName} />
     </AuthShell>
   );

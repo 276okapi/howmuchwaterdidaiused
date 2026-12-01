@@ -28,14 +28,24 @@ function Scale({ className, lang }: { className: string; lang: Lang }) {
   );
 }
 
-export default async function AuthShell({ children }: { children: React.ReactNode }) {
+export default async function AuthShell({
+  children,
+  mobileFormFirst = false,
+}: {
+  children: React.ReactNode;
+  /** On narrow screens, jump straight to the form (e.g. password reset / onboarding). */
+  mobileFormFirst?: boolean;
+}) {
   const { lang, L } = await getL();
   return (
-    <div className="auth">
+    <div className={mobileFormFirst ? "auth auth-mobile-form-first" : "auth"}>
       <aside className="auth-jug" aria-label={L("O aplikacji", "About the app")}>
-        <div className="auth-brand">
-          <span className="auth-drop" aria-hidden />
-          {APP_NAME}
+        <div className="auth-jug-head">
+          <div className="auth-brand">
+            <span className="auth-drop" aria-hidden />
+            {APP_NAME}
+          </div>
+          {!mobileFormFirst && <LangSwitch lang={lang} className="auth-lang-mobile" />}
         </div>
 
         <div className="auth-pitch">
@@ -51,6 +61,11 @@ export default async function AuthShell({ children }: { children: React.ReactNod
             <li>{L("Jeden przelicznik dla wszystkich, więc wyniki da się uczciwie porównać.", "One conversion rate for everyone, so results compare fairly.")}</li>
             <li>{L("Raport dzień po dniu: prompty, tokeny, koszt i woda.", "A day-by-day report: prompts, tokens, cost and water.")}</li>
           </ul>
+          {!mobileFormFirst && (
+            <a href="#auth-panel" className="btn btn-primary auth-mobile-cta">
+              {L("Zaloguj się", "Sign in")}
+            </a>
+          )}
         </div>
 
         <Scale className="auth-scale" lang={lang} />
@@ -69,7 +84,7 @@ export default async function AuthShell({ children }: { children: React.ReactNod
         </div>
       </aside>
 
-      <main className="auth-panel">
+      <main id="auth-panel" className="auth-panel">
         <LangSwitch lang={lang} className="auth-lang" />
         {children}
       </main>
