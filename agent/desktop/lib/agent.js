@@ -53,9 +53,10 @@ const atLeast38 = v => {
  * python3 (3.8 or newer). On macOS /usr/bin/python3 is a stub until the Command Line Tools are
  * installed; running it then fails, so it is simply not found and the app offers to install them.
  */
-async function findPython(platform = process.platform) {
+async function findPython(platform = process.platform, override = null) {
   const env = cleanEnv();
-  const candidates = platform === "darwin"
+  // HOWMUCHWATER_PYTHON: a chosen python3 (an unusual install, or tests)
+  const candidates = override ? [override] : platform === "darwin"
     ? ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3", "python3"]
     : ["/usr/bin/python3", "/usr/local/bin/python3", "python3"];
   for (const bin of candidates) {

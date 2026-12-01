@@ -1,7 +1,7 @@
 // howmuchwaterdidaiused for macOS and Linux: connects this computer to an account (a code confirmed
 // on the site, no key to copy), lets the user pick the options and installs the Python agent.
 "use strict";
-const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, dialog } = require("electron");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -9,10 +9,46 @@ const agent = require("./lib/agent");
 
 const DEFAULT_SERVER = "https://howmuchwaterdidaiused.sikorajakub.pl";
 const statePath = () => path.join(app.getPath("userData"), "state.json");
+const logPath = () => path.join(app.getPath("userData"), "app.log");
+
+/** Errors go to app.log in the app's folder (kept short), so a problem can be reported. */
+function logError(where, e) {
+  try {
+    const line = `${new Date().toISOString()}  ${where}: ${e && e.stack ? e.stack : String(e)}\n`;
+    const p = logPath();
+    if (fs.existsSync(p) && fs.statSync(p).size > 256 * 1024) fs.writeFileSync(p, fs.readFileSync(p, "utf8").slice(-64 * 1024));
+    fs.appendFileSync(p, line);
+  } catch {
+    /* nowhere to write */
+  }
+}
+
+process.on("uncaughtException", e => {
+  logError("uncaught", e);
+  try {
+    dialog.showErrorBox("howmuchwaterdidaiused", `${e && e.message ? e.message : e}\n\n${logPath()}`);
+  } catch {
+    /* no UI yet */
+  }
+});
+process.on("unhandledRejection", e => logError("unhandled", e));
+
+/** ipcMain.handle that never throws into the window: an error comes back as { error, message }. */
+function handle(name, fn) {
+  ipcMain.handle(name, async (...args) => {
+    try {
+      return await fn(...args);
+    } catch (e) {
+      logError(name, e);
+      return { error: "exception", message: String(e && e.message ? e.message : e), code: -1, tail: [String(e && e.message ? e.message : e)] };
+    }
+  });
+}
 
 // ---------- the app's own state: language, site, the account key ----------
 function loadState() {
-  const s = agent.readJson(statePath(), {}) || {};
+  let s = agent.readJson(statePath(), {});
+  if (!s || typeof s !== "object" || Array.isArray(s)) s = {}; // damaged file: start over
   let apiKey = null;
   try {
     if (s.keyEnc && safeStorage.isEncryptionAvailable()) apiKey = safeStorage.decryptString(Buffer.from(s.keyEnc, "base64"));
@@ -35,8 +71,12 @@ function saveState(st) {
     if (safeStorage.isEncryptionAvailable()) out.keyEnc = safeStorage.encryptString(st.apiKey).toString("base64");
     else out.key = st.apiKey; // no keychain (some Linux desktops): the file is readable only by this user
   }
-  fs.mkdirSync(path.dirname(statePath()), { recursive: true });
-  fs.writeFileSync(statePath(), JSON.stringify(out, null, 2), { mode: 0o600 });
+  try {
+    fs.mkdirSync(path.dirname(statePath()), { recursive: true });
+    fs.writeFileSync(statePath(), JSON.stringify(out, null, 2), { mode: 0o600 });
+  } catch (e) {
+    logError("saveState", e); // e.g. a full disk: the app keeps working for this run
+  }
 }
 
 let state;
@@ -49,7 +89,7 @@ function send(channel, payload) {
 }
 
 async function getPython() {
-  if (!python) python = await agent.findPython();
+  if (!python) python = await agent.findPython(process.platform, process.env.HOWMUCHWATER_PYTHON);
   return python;
 }
 
@@ -67,9 +107,9 @@ function publicState() {
 }
 
 // ---------- IPC ----------
-ipcMain.handle("state", () => publicState());
+handle("state", () => publicState());
 
-ipcMain.handle("set-lang", (_e, lang) => {
+handle("set-lang", (_e, lang) => {
   if (lang === "pl" || lang === "en") {
     state.lang = lang;
     saveState(state);
@@ -77,7 +117,7 @@ ipcMain.handle("set-lang", (_e, lang) => {
   return publicState();
 });
 
-ipcMain.handle("set-server", (_e, server) => {
+handle("set-server", (_e, server) => {
   const s = String(server || "").trim().replace(/\/+$/, "");
   if (!/^https?:\/\/[^\s/]+/.test(s)) return { error: "bad-server" };
   state.server = s;
@@ -85,7 +125,7 @@ ipcMain.handle("set-server", (_e, server) => {
   return publicState();
 });
 
-ipcMain.handle("pair-start", async () => {
+handle("pair-start", async () => {
   const server = state.server;
   try {
     const r = await fetch(`${server}/api/agent/pair`, {
@@ -96,15 +136,17 @@ ipcMain.handle("pair-start", async () => {
     });
     if (!r.ok) return { error: r.status === 429 ? "too-many" : "server" };
     const p = await r.json();
+    if (!p || typeof p.code !== "string" || typeof p.id !== "string") return { error: "server" };
     pairing = { id: p.id, secret: p.secret, server };
-    shell.openExternal(p.url);
+    shell.openExternal(p.url).catch(e => logError("openExternal", e));
     return { code: p.code, url: p.url, expiresIn: p.expiresIn };
-  } catch {
+  } catch (e) {
+    logError("pair-start", e);
     return { error: "offline" };
   }
 });
 
-ipcMain.handle("pair-poll", async () => {
+handle("pair-poll", async () => {
   if (!pairing) return { status: "expired" };
   try {
     const r = await fetch(`${pairing.server}/api/agent/pair/${pairing.id}`, {
@@ -127,26 +169,29 @@ ipcMain.handle("pair-poll", async () => {
   }
 });
 
-ipcMain.handle("open-site", (_e, page) => {
+handle("open-site", (_e, page) => {
   const allowed = ["/dashboard", "/agent", "/account", "/privacy"];
-  shell.openExternal(state.server + (allowed.includes(page) ? page : "/dashboard"));
+  shell.openExternal(state.server + (allowed.includes(page) ? page : "/dashboard")).catch(e => logError("openExternal", e));
 });
 
-ipcMain.handle("open-pair-url", (_e, url) => {
-  if (typeof url === "string" && url.startsWith(state.server + "/agent/connect")) shell.openExternal(url);
+handle("open-pair-url", (_e, url) => {
+  if (typeof url === "string" && url.startsWith(state.server + "/agent/connect")) shell.openExternal(url).catch(e => logError("openExternal", e));
 });
 
-ipcMain.handle("python", async () => {
+handle("python", async () => {
   python = null;
   return (await getPython()) || { missing: true, platform: process.platform };
 });
 
-ipcMain.handle("install-python-tools", () => {
+handle("install-python-tools", () => {
   // macOS: the system dialog that installs the Command Line Tools (python3 included)
-  if (process.platform === "darwin") require("node:child_process").spawn("xcode-select", ["--install"], { detached: true, stdio: "ignore" }).unref();
+  if (process.platform !== "darwin") return;
+  const p = require("node:child_process").spawn("xcode-select", ["--install"], { detached: true, stdio: "ignore" });
+  p.on("error", e => logError("xcode-select", e));
+  p.unref();
 });
 
-ipcMain.handle("install", async (_e, options) => {
+handle("install", async (_e, options) => {
   if (!state.apiKey) return { code: -1, tail: ["not connected"] };
   const py = await getPython();
   if (!py) return { code: -1, python: false, tail: [] };
@@ -163,21 +208,21 @@ ipcMain.handle("install", async (_e, options) => {
   return { ...r, state: publicState() };
 });
 
-ipcMain.handle("sync-now", async () => {
+handle("sync-now", async () => {
   const py = await getPython();
   if (!py) return { code: -1, python: false, tail: [] };
   const r = await agent.syncNow(py.bin, l => send("progress", l));
   return { ...r, state: publicState() };
 });
 
-ipcMain.handle("uninstall", async () => {
+handle("uninstall", async () => {
   const py = await getPython();
   if (!py) return { code: -1, python: false, tail: [] };
   const r = await agent.uninstall(py.bin, l => send("progress", l));
   return { ...r, state: publicState() };
 });
 
-ipcMain.handle("disconnect", () => {
+handle("disconnect", () => {
   state.apiKey = null;
   saveState(state);
   return publicState();
@@ -207,6 +252,11 @@ function createWindow() {
   // nothing from the web inside the window; links go to the browser
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", e => e.preventDefault());
+  win.webContents.on("render-process-gone", (_e, d) => logError("renderer", d.reason));
+  win.webContents.on("console-message", (ev, level, message) => {
+    const l = ev && ev.level !== undefined ? ev.level : level;
+    if (l === "error" || l === 3) logError("window", ev && ev.message !== undefined ? ev.message : message);
+  });
   win.loadFile(path.join(__dirname, "ui", "index.html"));
 }
 

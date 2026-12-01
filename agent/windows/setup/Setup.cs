@@ -385,10 +385,52 @@ namespace Howmuchwaterdidaiused
         }
     }
 
+    /// <summary>PL / EN: a plain control, no focus and no mouse capture (a RadioButton here lost the
+    /// next click after the window was rebuilt). Picked fires after a full click (button released over it).</summary>
+    class LangButton : Control
+    {
+        bool chosen;
+        public event EventHandler Picked;
+        public bool Checked { get { return chosen; } set { chosen = value; Invalidate(); } }
+
+        public LangButton()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false);
+            TabStop = false;
+            Cursor = Cursors.Hand;
+            Font = Ui.F(9.25f, false);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button == MouseButtons.Left && ClientRectangle.Contains(e.Location) && Enabled && Picked != null) Picked(this, EventArgs.Empty);
+        }
+
+        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Parent != null ? Parent.BackColor : Ui.Page);
+            var r = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (GraphicsPath p = Ui.Round(r, 7))
+            {
+                using (var b = new SolidBrush(chosen ? Ui.Selected : Color.White)) g.FillPath(b, p);
+                using (var pen = new Pen(chosen ? Ui.Water : Ui.Border, chosen ? 1.5f : 1f)) g.DrawPath(pen, p);
+            }
+            using (Font f = chosen ? Ui.F(Font.Size, true) : null)
+                TextRenderer.DrawText(g, Text, f ?? Font, r, !Enabled ? Ui.Muted : chosen ? Ui.Deep : Ui.Ink2,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+    }
+
     /// <summary>Left side of the window: the same "water jug" as on the website's sign-in page.</summary>
     class WaterPanel : Panel
     {
-        public string SiteLabel = "howmuchwaterdidaiused.com";
+        public string SiteLabel = "howmuchwaterdidaiused.sikorajakub.pl";
 
         public WaterPanel()
         {
@@ -498,7 +540,7 @@ namespace Howmuchwaterdidaiused
         LinkLabel lnkUninstall;
         Label lblDoneTitle, lblDoneText;
         LinkLabel sideLink;
-        ChoiceButton btnPl, btnEn;
+        LangButton btnPl, btnEn;
         // answers kept when the window is rebuilt in the other language
         int keepInterval = -1;
         bool? keepText, keepProjects;
@@ -539,7 +581,12 @@ namespace Howmuchwaterdidaiused
         void BuildAll()
         {
             SuspendLayout();
-            right.Controls.Clear();
+            // focus must not stay on a control about to be removed: Windows then swallowed the next click
+            ActiveControl = null;
+            // everything in the right column except the language switch, which lives as long as the window
+            var old = new List<Control>();
+            foreach (Control c in right.Controls) if (c != btnPl && c != btnEn) old.Add(c);
+            foreach (Control c in old) { right.Controls.Remove(c); c.Dispose(); }
             if (sideLink != null) { side.Controls.Remove(sideLink); sideLink.Dispose(); }
             BuildSideLink();
             BuildFooter();
@@ -549,27 +596,39 @@ namespace Howmuchwaterdidaiused
             side.Invalidate();
             if (doneShown) ShowDone(doneSynced, doneLast, doneInterval);
             ResumeLayout();
+            if (btnMain != null && btnMain.CanFocus) ActiveControl = btnMain;
         }
 
         void BuildLangSwitch()
         {
-            btnPl = new ChoiceButton { Text = "PL", Size = new Size(40, 28), Checked = !Tr.En };
-            btnEn = new ChoiceButton { Text = "EN", Size = new Size(40, 28), Checked = Tr.En };
+            if (btnPl != null)
+            {
+                btnPl.Checked = !Tr.En;
+                btnEn.Checked = Tr.En;
+                btnPl.BringToFront();
+                btnEn.BringToFront();
+                return;
+            }
+            btnPl = new LangButton { Text = "PL", Size = new Size(40, 28), Checked = !Tr.En };
+            btnEn = new LangButton { Text = "EN", Size = new Size(40, 28), Checked = Tr.En };
             // the window has a fixed size; the right column's width is not laid out yet in the constructor
             int rw = ClientSize.Width - side.Width;
             btnPl.Location = new Point(rw - 2 * 40 - 4 - 20, 16);
             btnEn.Location = new Point(rw - 40 - 20, 16);
-            btnPl.Click += delegate { SetLanguage(false); };
-            btnEn.Click += delegate { SetLanguage(true); };
+                        // the window is rebuilt after the click has completely finished
+            btnPl.Picked += delegate { BeginInvoke(new Action(delegate { SetLanguage(false); })); };
+            btnEn.Picked += delegate { BeginInvoke(new Action(delegate { SetLanguage(true); })); };
             right.Controls.Add(btnPl);
             right.Controls.Add(btnEn);
             btnPl.BringToFront();
             btnEn.BringToFront();
         }
 
+        bool busyNow;
+
         void SetLanguage(bool en)
         {
-            if (Tr.En == en) return;
+            if (Tr.En == en || busyNow || IsDisposed) return;
             // keep what was chosen so far
             if (choices != null) keepInterval = SelectedInterval();
             if (tglText != null) keepText = tglText.Checked;
@@ -579,7 +638,7 @@ namespace Howmuchwaterdidaiused
             BuildAll();
         }
 
-        string SiteUrl { get { return string.IsNullOrEmpty(server) ? "https://howmuchwaterdidaiused.com" : server.TrimEnd('/'); } }
+        string SiteUrl { get { return string.IsNullOrEmpty(server) ? "https://howmuchwaterdidaiused.sikorajakub.pl" : server.TrimEnd('/'); } }
         string SiteLabel { get { return SiteUrl.Replace("https://", "").Replace("http://", ""); } }
 
         void OpenSite(string path)
@@ -640,7 +699,8 @@ namespace Howmuchwaterdidaiused
 
         void BuildContent()
         {
-            content = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Page };
+            // scrolls when it does not fit (e.g. an installer downloaded without a key shows two more fields)
+            content = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Page, AutoScroll = true };
             right.Controls.Add(content);
             content.BringToFront();
             Control c;
@@ -706,7 +766,7 @@ namespace Howmuchwaterdidaiused
                 c = Add(Wrap(Tr.T("Pobierz instalator ze strony (zakładka Agent), żeby miał wpisany klucz konta, albo podaj go tutaj:",
                     "Download the installer from the site (Agent page) so it has your account key, or enter it here:"), Ui.Muted, 8.75f), 0, y);
                 y = c.Bottom + 4;
-                txtServer = new TextBox { Text = keepServer ?? server ?? "https://howmuchwaterdidaiused.com", Width = 236 };
+                txtServer = new TextBox { Text = keepServer ?? server ?? "https://howmuchwaterdidaiused.sikorajakub.pl", Width = 236 };
                 txtKey = new TextBox { Text = keepKey ?? apiKey ?? "", Width = 236 };
                 Add(txtServer, 0, y);
                 Add(txtKey, 252, y);
@@ -767,6 +827,9 @@ namespace Howmuchwaterdidaiused
         {
             content.Enabled = !busy;
             btnMain.Enabled = btnCancel.Enabled = lnkUninstall.Enabled = !busy;
+            // no language switch while installing: it would rebuild the window under the running install
+            busyNow = busy;
+            btnPl.Enabled = btnEn.Enabled = !busy;
             progress.Visible = busy;
             lnkUninstall.Visible = !busy && installed != null && !donePanel.Visible;
             lblStatus.Text = status;
