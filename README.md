@@ -18,17 +18,17 @@ pobranie publicznego cennika (raz dziennie, można je wyłączyć).
 ## Uruchomienie
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build-report.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\report\build-report.ps1
 ```
 
-Potem otwórz `raport.html` w przeglądarce.
+Potem otwórz `report\raport.html` w przeglądarce.
 
 Parametry:
 
 | Parametr | Domyślnie | Znaczenie |
 |---|---|---|
 | `-ProjectsDir` | `%USERPROFILE%\.claude\projects` | Skąd czytać transkrypty |
-| `-OutDir` | folder skryptu | Gdzie zapisać raport, CSV, cache i `ceny.json` |
+| `-OutDir` | folder skryptu (`report\`) | Gdzie zapisać raport, CSV, cache i `ceny.json` |
 | `-ExcerptLength` | `200` | Długość fragmentu promptu w raporcie i CSV |
 | `-IdleGapMinutes` | `15` | Przerwa między odpowiedziami dłuższa niż tyle minut nie liczy się do czasu pracy |
 | `-Full` | – | Przeczytaj wszystkie transkrypty od początku |
@@ -38,7 +38,7 @@ Parametry:
 ### Codzienne odświeżanie
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\zarejestruj-zadanie.ps1 -At 17:30
+powershell -NoProfile -ExecutionPolicy Bypass -File .\report\zarejestruj-zadanie.ps1 -At 17:30
 ```
 
 Rejestruje w Harmonogramie zadań zadanie `Claude prompt stats`, które codziennie
@@ -51,7 +51,19 @@ Start-ScheduledTask -TaskName 'Claude prompt stats'                      # uruch
 Unregister-ScheduledTask -TaskName 'Claude prompt stats' -Confirm:$false # usuń
 ```
 
+## Struktura repozytorium
+
+```
+report/   lokalny raport (ten README) + reguły liczenia wspólne dla agentów
+agent/    agenci: windows/ (instalator .exe + skrypty), unix/ (Python), desktop/ (aplikacja Electron)
+web/      strona (Next.js), opis w web/README.md
+docs/     dokumenty projektowe
+.github/  CI (ci.yml) i budowanie aplikacji + GitHub Release (desktop-app.yml)
+```
+
 ## Pliki
+
+Wszystkie w folderze `report/`.
 
 | Plik | Opis | W repozytorium |
 |---|---|---|
