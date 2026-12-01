@@ -64,3 +64,21 @@ CREATE TABLE IF NOT EXISTS cw_profile (
   PRIMARY KEY (user_id),
   CONSTRAINT fk_cw_profile_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
 ) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
+
+-- Pairing the desktop app with an account without copying a key: the app asks for a code
+-- (POST /api/agent/pair), the user confirms it on /agent/connect while signed in, and the app
+-- collects the agent key once with its secret. Rows expire after 15 minutes.
+CREATE TABLE IF NOT EXISTS cw_agent_pair (
+  id           VARCHAR(36)  NOT NULL,
+  code         VARCHAR(9)   NOT NULL,
+  secret_hash  CHAR(64)     NOT NULL,
+  device       VARCHAR(100) NULL,
+  user_id      VARCHAR(36)  NULL,
+  created_at   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  expires_at   DATETIME(3)  NOT NULL,
+  approved_at  DATETIME(3)  NULL,
+  collected_at DATETIME(3)  NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_cw_agent_pair_code (code),
+  CONSTRAINT fk_cw_agent_pair_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
+) ENGINE=InnoDB;

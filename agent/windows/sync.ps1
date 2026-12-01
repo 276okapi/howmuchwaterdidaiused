@@ -88,7 +88,7 @@ try {
         $cfg = Read-JsonFile $cfgPath
     }
     if (-not $cfg -or -not $cfg['server'] -or -not $cfg['apiKey']) {
-        throw "Brak adresu strony albo klucza API (config.json). Pobierz agenta ponownie ze strony."
+        throw "Brak adresu strony albo klucza API (config.json). Pobierz webhook ponownie ze strony."
     }
     $server = ([string]$cfg['server']).TrimEnd('/')
     $sources = @($cfg['sources'])
@@ -150,7 +150,7 @@ try {
         } catch {
             $code = 0
             if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
-            if ($code -eq 401) { throw "Serwer nie przyjął klucza API (401). Na stronie wygenerowano nowy klucz: pobierz agenta ponownie (zakładka Agent)." }
+            if ($code -eq 401) { throw "Serwer nie przyjął klucza API (401). Na stronie wygenerowano nowy klucz: pobierz webhook ponownie (zakładka Webhook)." }
             throw "Nie udało się wysłać danych na $server ($($_.Exception.Message))."
         }
         $accepted += [int]$res.accepted
