@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import SideMenu from "./SideMenu";
 import { getLang } from "@/lib/lang";
 import { getProfile } from "@/lib/profile";
+import { getPendingInviteCount } from "@/lib/friends";
 import "./app.css";
 
 export default async function AppShell({
@@ -24,9 +25,15 @@ export default async function AppShell({
   if (!session) redirect(`/login?next=${encodeURIComponent(path)}`);
   // the first time: "A little about you" before anything else
   if (!(await getProfile(session.user.id))) redirect(`/welcome?next=${encodeURIComponent(path)}`);
+  const pendingInvites = await getPendingInviteCount(session.user.id).catch(() => 0);
   return (
     <div className="app">
-      <SideMenu name={session.user.name || session.user.email} email={session.user.email} lang={await getLang()} />
+      <SideMenu
+        name={session.user.name || session.user.email}
+        email={session.user.email}
+        lang={await getLang()}
+        pendingInvites={pendingInvites}
+      />
       <main className={full ? "app-main full" : wide ? "app-main wide" : "app-main"}>{children}</main>
     </div>
   );
