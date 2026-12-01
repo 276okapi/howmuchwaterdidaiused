@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "howmuchwaterdidaiused — Ile wody zużyła Twoja praca z AI?";
+export const alt = "howmuchwaterdidaiused — How much water did your AI work use?";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -32,10 +32,10 @@ export default function OpenGraphImage() {
 
         <div style={{ display: "flex", flexDirection: "column", gap: "18px", maxWidth: "900px" }}>
           <div style={{ fontSize: "62px", fontWeight: 800, lineHeight: 1.06, letterSpacing: "-0.03em" }}>
-            Ile wody zużyła Twoja praca z AI?
+            How much water did your AI work use?
           </div>
           <div style={{ fontSize: "28px", color: "#22495f", lineHeight: 1.35 }}>
-            Litry, tokeny, czas i koszty Twoich sesji AI dzień po dniu — z pełną prywatnością promptów.
+            Litres, tokens, active time, and cost of your AI sessions day by day — keeping your prompts private.
           </div>
         </div>
 
@@ -44,10 +44,10 @@ export default function OpenGraphImage() {
             Windows · macOS · Linux
           </div>
           <div style={{ background: "rgba(255,255,255,0.16)", padding: "10px 20px", borderRadius: "999px" }}>
-            100% prywatności promptów
+            Prompts stay local
           </div>
           <div style={{ background: "rgba(255,255,255,0.16)", padding: "10px 20px", borderRadius: "999px" }}>
-            Raporty i znajomi
+            Reports & Friends
           </div>
         </div>
       </div>

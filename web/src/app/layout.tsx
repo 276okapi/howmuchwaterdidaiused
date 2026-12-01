@@ -3,7 +3,18 @@ import "./globals.css";
 import { APP_NAME } from "@/lib/brand.mjs";
 import { THEME_BOOT } from "@/lib/theme";
 import { getLang } from "@/lib/lang";
+import { LANG_COOKIE, LANG_KEY } from "@/lib/i18n";
 import { seoCopy, siteUrl } from "@/lib/seo";
+
+const LANG_BOOT = `(function(){try{
+var l=localStorage.getItem(${JSON.stringify(LANG_KEY)});
+if(l==="pl"||l==="en"){
+document.documentElement.lang=l;
+if(!/(?:^|;\\s*)${LANG_COOKIE}=(pl|en)\\b/.test(document.cookie)){
+document.cookie="${LANG_COOKIE}="+l+"; path=/; max-age=31536000; samesite=lax";
+}
+}
+}catch(e){}})();`;
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
@@ -65,6 +76,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={await getLang()} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: LANG_BOOT }} />
       </head>
       <body>{children}</body>
     </html>
