@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { APP_NAME } from "./brand.mjs";
 import type { Lang } from "./i18n";
 
-const FALLBACK_URL = "https://howmuchwaterdidaiused.sikorajakub.pl";
+const FALLBACK_URL = "https://howmuchwaterdidaiused.com";
 
 /** Canonical origin of the site, derived from BETTER_AUTH_URL with safe fallback. */
 export function siteUrl(): URL {
