@@ -11,6 +11,8 @@
 // (znacznik CONFIG_MARKER + JSON na końcu pliku). Bez nich instalator pyta o nie w okienku.
 //
 // Kod zgodny z C# 5, żeby dało się go zbudować kompilatorem wbudowanym w Windows (build.cmd).
+// Język: polski albo angielski, przełącznik PL | EN w prawym górnym rogu; na start język strony,
+// z której pobrano instalator (lang w konfiguracji), a bez niego język systemu.
 
 using System;
 using System.Collections.Generic;
@@ -31,6 +33,13 @@ using System.Windows.Forms;
 
 namespace Howmuchwaterdidaiused
 {
+    /// <summary>Polish / English texts: T("po polsku", "in English").</summary>
+    static class Tr
+    {
+        public static bool En;
+        public static string T(string pl, string en) { return En ? en : pl; }
+    }
+
     static class Program
     {
         [STAThread]
@@ -59,8 +68,8 @@ namespace Howmuchwaterdidaiused
         static void Fatal(Exception ex)
         {
             Log("BŁĄD: " + ex);
-            MessageBox.Show("Wystąpił nieoczekiwany błąd instalatora:\n\n" + (ex == null ? "?" : ex.Message)
-                + "\n\nSzczegóły: " + LogPath, "howmuchwaterdidaiused", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(Tr.T("Wystąpił nieoczekiwany błąd instalatora:", "The installer hit an unexpected error:") + "\n\n" + (ex == null ? "?" : ex.Message)
+                + "\n\n" + Tr.T("Szczegóły: ", "Details: ") + LogPath, "howmuchwaterdidaiused", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -71,7 +80,16 @@ namespace Howmuchwaterdidaiused
         // files of the agent, downloaded from <server>/api/agent/file/<name>
         public static readonly string[] FILES = { "sync.ps1", "build-report.ps1", "register-task.ps1", "reguly.json", "woda.json", "ceny.json" };
         public static readonly string[] INTERVALS = { "30m", "1h", "6h", "1d" };
-        public static readonly string[] INTERVAL_LABELS = { "co 30 minut", "co godzinę (zalecane)", "co 6 godzin", "raz dziennie (o 17:30)" };
+        public static string IntervalLabel(int i)
+        {
+            switch (i)
+            {
+                case 0: return Tr.T("co 30 minut", "every 30 minutes");
+                case 2: return Tr.T("co 6 godzin", "every 6 hours");
+                case 3: return Tr.T("raz dziennie (o 17:30)", "once a day (at 17:30)");
+                default: return Tr.T("co godzinę", "every hour");
+            }
+        }
 
         public static string InstallDir
         {
@@ -144,7 +162,7 @@ namespace Howmuchwaterdidaiused
                     try { wc.DownloadFile(server.TrimEnd('/') + "/api/agent/file/" + name + "?download=1", tmp); }
                     catch (WebException ex)
                     {
-                        throw new InvalidOperationException("Nie udało się pobrać plików agenta ze strony " + server + " (" + ex.Message + ").");
+                        throw new InvalidOperationException(Tr.T("Nie udało się pobrać plików agenta ze strony ", "Could not download the agent files from ") + server + " (" + ex.Message + ").");
                     }
                     if (File.Exists(target)) File.Delete(target);
                     File.Move(tmp, target);
@@ -154,6 +172,7 @@ namespace Howmuchwaterdidaiused
 
         public static void WriteConfig(string server, string apiKey, string interval, bool shareText, bool shareProjects)
         {
+            // the chosen language is kept, so the installer opens in it next time (from the Start menu)
             var cfg = new Dictionary<string, object>();
             cfg["server"] = server;
             cfg["apiKey"] = apiKey;
@@ -161,6 +180,7 @@ namespace Howmuchwaterdidaiused
             cfg["interval"] = interval;
             cfg["shareText"] = shareText;
             cfg["shareProjects"] = shareProjects;
+            cfg["lang"] = Tr.En ? "en" : "pl";
             cfg["installedAt"] = DateTimeOffset.Now.ToString("o");
             File.WriteAllText(Path.Combine(InstallDir, "config.json"), Json.Serialize(cfg), new UTF8Encoding(false));
         }
@@ -210,7 +230,7 @@ namespace Howmuchwaterdidaiused
                 Type lt = lnk.GetType();
                 lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, lnk, new object[] { copy });
                 lt.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, lnk, new object[] { InstallDir });
-                lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { "Ustawienia agenta howmuchwaterdidaiused" });
+                lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { Tr.T("Ustawienia agenta howmuchwaterdidaiused", "howmuchwaterdidaiused agent settings") });
                 lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
             }
             catch (Exception) { /* the shortcut is a convenience only */ }
@@ -409,11 +429,13 @@ namespace Howmuchwaterdidaiused
             // headline and a few words
             using (Font f = Ui.F(21f, true))
             using (var b = new SolidBrush(Ui.Navy))
-                g.DrawString("Ile wody zużyła Twoja praca z AI?", f, b, new RectangleF(30, 84, w - 110, 130));
+                g.DrawString(Tr.T("Ile wody zużyła Twoja praca z AI?", "How much water did your AI work use?"), f, b, new RectangleF(30, 84, w - 110, 130));
             using (Font f = Ui.F(10f, false))
             using (var b = new SolidBrush(Color.FromArgb(34, 73, 95)))
-                g.DrawString("Każdy prompt to praca serwerów, a serwery chłodzi się wodą. Agent liczy tokeny na tym "
-                    + "komputerze i zamienia je na szacunkowe litry, koszt i czas pracy.", f, b, new RectangleF(32, 218, w - 110, 90));
+                g.DrawString(Tr.T("Każdy prompt to praca serwerów, a serwery chłodzi się wodą. Agent liczy tokeny na tym "
+                    + "komputerze i zamienia je na szacunkowe litry, koszt i czas pracy.",
+                    "Every prompt keeps servers busy, and servers are cooled with water. The agent counts the tokens on this "
+                    + "computer and turns them into estimated litres, cost and working time."), f, b, new RectangleF(32, 218, w - 110, 90));
 
             // waves: a light crest behind, the water in front
             using (GraphicsPath back = Wave(w, h, top - 6, 9, 0.6f))
@@ -433,14 +455,15 @@ namespace Howmuchwaterdidaiused
                         g.DrawLine(pen, w - (i % 2 == 0 ? 22 : 12), y, w, y);
                     if (i % 2 == 0)
                         using (var b = new SolidBrush(under ? Color.FromArgb(210, 255, 255, 255) : Color.FromArgb(140, Ui.Navy)))
-                            g.DrawString((i / 4.0).ToString("0.#", new System.Globalization.CultureInfo("pl-PL")) + " l", f, b, w - 58, y - 7);
+                            g.DrawString((i / 4.0).ToString("0.#", new System.Globalization.CultureInfo(Tr.En ? "en-US" : "pl-PL")) + " l", f, b, w - 58, y - 7);
                 }
 
             // a note in the water
             using (Font f = Ui.F(8.75f, false))
             using (var b = new SolidBrush(Color.FromArgb(225, 255, 255, 255)))
-                g.DrawString("Przyjmujemy ok. 100 l wody na milion tokenów odpowiedzi modelu. To szacunek.", f, b,
-                    new RectangleF(32, h - 112, w - 110, 40));
+                g.DrawString(Tr.T("Przyjmujemy ok. 100 l wody na milion tokenów odpowiedzi modelu. To szacunek.",
+                    "We assume about 100 l of water per million output tokens. It is an estimate."), f, b,
+                    new RectangleF(32, h - 130, w - 110, 40));
         }
 
         static GraphicsPath Wave(int w, int h, int y, int amp, float phase)
@@ -474,6 +497,16 @@ namespace Howmuchwaterdidaiused
         RoundButton btnMain, btnCancel;
         LinkLabel lnkUninstall;
         Label lblDoneTitle, lblDoneText;
+        LinkLabel sideLink;
+        ChoiceButton btnPl, btnEn;
+        // answers kept when the window is rebuilt in the other language
+        int keepInterval = -1;
+        bool? keepText, keepProjects;
+        string keepServer, keepKey;
+        // the "done" screen, shown again after a language switch
+        bool doneShown, doneSynced;
+        string doneLast;
+        int doneInterval;
         // what the main button does: install, then (after installing) open the report
         Action mainAction;
 
@@ -483,6 +516,8 @@ namespace Howmuchwaterdidaiused
         {
             server = Agent.Str(embedded, "server") ?? Agent.Str(installed, "server");
             apiKey = Agent.Str(embedded, "apiKey") ?? Agent.Str(installed, "apiKey");
+            string lang = Agent.Str(installed, "lang") ?? Agent.Str(embedded, "lang");
+            Tr.En = lang != null ? lang == "en" : System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "pl";
 
             Text = "howmuchwaterdidaiused";
             Font = Ui.F(9.5f, false);
@@ -497,10 +532,51 @@ namespace Howmuchwaterdidaiused
             side = new WaterPanel { Dock = DockStyle.Left, Width = 360 };
             Controls.Add(right);
             Controls.Add(side);
+            BuildAll();
+        }
+
+        /// <summary>Builds the right column (and the link on the left) in the current language.</summary>
+        void BuildAll()
+        {
+            SuspendLayout();
+            right.Controls.Clear();
+            if (sideLink != null) { side.Controls.Remove(sideLink); sideLink.Dispose(); }
             BuildSideLink();
             BuildFooter();
             BuildContent();
             BuildDonePanel();
+            BuildLangSwitch();
+            side.Invalidate();
+            if (doneShown) ShowDone(doneSynced, doneLast, doneInterval);
+            ResumeLayout();
+        }
+
+        void BuildLangSwitch()
+        {
+            btnPl = new ChoiceButton { Text = "PL", Size = new Size(40, 28), Checked = !Tr.En };
+            btnEn = new ChoiceButton { Text = "EN", Size = new Size(40, 28), Checked = Tr.En };
+            // the window has a fixed size; the right column's width is not laid out yet in the constructor
+            int rw = ClientSize.Width - side.Width;
+            btnPl.Location = new Point(rw - 2 * 40 - 4 - 20, 16);
+            btnEn.Location = new Point(rw - 40 - 20, 16);
+            btnPl.Click += delegate { SetLanguage(false); };
+            btnEn.Click += delegate { SetLanguage(true); };
+            right.Controls.Add(btnPl);
+            right.Controls.Add(btnEn);
+            btnPl.BringToFront();
+            btnEn.BringToFront();
+        }
+
+        void SetLanguage(bool en)
+        {
+            if (Tr.En == en) return;
+            // keep what was chosen so far
+            if (choices != null) keepInterval = SelectedInterval();
+            if (tglText != null) keepText = tglText.Checked;
+            if (tglProjects != null) keepProjects = tglProjects.Checked;
+            if (txtServer != null) { keepServer = txtServer.Text; keepKey = txtKey.Text; }
+            Tr.En = en;
+            BuildAll();
         }
 
         string SiteUrl { get { return string.IsNullOrEmpty(server) ? "https://howmuchwaterdidaiused.com" : server.TrimEnd('/'); } }
@@ -515,17 +591,22 @@ namespace Howmuchwaterdidaiused
 
         void BuildSideLink()
         {
+            string lead = Tr.T("Przejdź na stronę: ", "Go to the site: ");
+            Font font = Ui.F(9.5f, true);
+            // a long site address goes onto its own line instead of being cut off at the panel's edge
+            if (TextRenderer.MeasureText(lead + SiteLabel, font).Width > side.Width - 50) lead = lead.TrimEnd() + "\n";
             var link = new LinkLabel
             {
-                Text = "Przejdź na stronę: " + SiteLabel, AutoSize = true, BackColor = Color.Transparent,
+                Text = lead + SiteLabel, AutoSize = true, BackColor = Color.Transparent,
                 LinkColor = Color.White, ActiveLinkColor = Color.FromArgb(223, 243, 251), VisitedLinkColor = Color.White,
-                Font = Ui.F(9.5f, true), Location = new Point(30, side.Height - 64), Anchor = AnchorStyles.Left | AnchorStyles.Bottom,
+                Font = font, Location = new Point(30, side.Height - (lead.EndsWith("\n") ? 80 : 64)), Anchor = AnchorStyles.Left | AnchorStyles.Bottom,
                 LinkBehavior = LinkBehavior.HoverUnderline
             };
-            link.LinkArea = new LinkArea("Przejdź na stronę: ".Length, SiteLabel.Length);
+            link.LinkArea = new LinkArea(lead.Length, SiteLabel.Length);
             link.ForeColor = Color.FromArgb(225, 255, 255, 255);
             link.LinkClicked += delegate { OpenSite("/dashboard"); };
             side.Controls.Add(link);
+            sideLink = link;
         }
 
         void BuildFooter()
@@ -539,13 +620,13 @@ namespace Howmuchwaterdidaiused
             lblStatus = new Label { AutoSize = false, Size = new Size(205, 44), Location = new Point(36, 22), ForeColor = Ui.Muted, Font = Ui.F(8.75f, false) };
             lnkUninstall = new LinkLabel
             {
-                Text = "Odinstaluj agenta", AutoSize = true, Location = new Point(36, 34), Visible = installed != null,
+                Text = Tr.T("Odinstaluj agenta", "Uninstall the agent"), AutoSize = true, Location = new Point(36, 34), Visible = installed != null,
                 LinkColor = Ui.Ink2, ActiveLinkColor = Ui.Water, LinkBehavior = LinkBehavior.HoverUnderline
             };
-            btnCancel = new RoundButton { Text = "Anuluj", Size = new Size(104, 38), Location = new Point(36 + W - 104 - 10 - 156, 22) };
+            btnCancel = new RoundButton { Text = Tr.T("Anuluj", "Cancel"), Size = new Size(104, 38), Location = new Point(36 + W - 104 - 10 - 156, 22) };
             btnMain = new RoundButton
             {
-                Primary = true, Text = installed != null ? "Zapisz zmiany" : "Zainstaluj",
+                Primary = true, Text = installed != null ? Tr.T("Zapisz zmiany", "Save changes") : Tr.T("Zainstaluj", "Install"),
                 Size = new Size(156, 38), Location = new Point(36 + W - 156, 22)
             };
             btnCancel.Click += delegate { Close(); };
@@ -565,13 +646,14 @@ namespace Howmuchwaterdidaiused
             Control c;
             int y = 26;
 
-            c = Add(new Label { Text = installed != null ? "Ustawienia agenta" : "Instalacja agenta", AutoSize = true, Font = Ui.F(17f, true), ForeColor = Ui.Ink }, 0, y);
+            c = Add(new Label { Text = installed != null ? Tr.T("Ustawienia agenta", "Agent settings") : Tr.T("Instalacja agenta", "Agent setup"), AutoSize = true, Font = Ui.F(17f, true), ForeColor = Ui.Ink }, 0, y);
             y = c.Bottom + 6;
-            c = Add(Wrap("Agent działa w tle i co jakiś czas wysyła statystyki na Twoje konto. Na komputerze nic nie wyświetla i nie zapisuje raportów.", Ui.Ink2, 9.5f), 0, y);
+            c = Add(Wrap(Tr.T("Agent działa w tle i co jakiś czas wysyła statystyki na Twoje konto. Na komputerze nic nie wyświetla i nie zapisuje raportów.",
+                "The agent runs in the background and every so often sends stats to your account. It shows nothing and saves no reports on this computer."), Ui.Ink2, 9.5f), 0, y);
             y = c.Bottom + 18;
 
             // source
-            c = Add(Heading("Źródło danych"), 0, y);
+            c = Add(Heading(Tr.T("Źródło danych", "Data source")), 0, y);
             y = c.Bottom + 6;
             chkClaude = new CheckBox { Text = "Claude Code", Checked = true, AutoSize = true, Font = Ui.F(9.5f, true) };
             Add(chkClaude, 0, y);
@@ -579,22 +661,23 @@ namespace Howmuchwaterdidaiused
             for (int i = 0; i < soon.Length; i++)
             {
                 int col = (i + 1) % 2, row = (i + 1) / 2;
-                Add(new CheckBox { Text = soon[i] + "  (wkrótce)", Enabled = false, AutoSize = true }, col * 244, y + row * 24);
+                Add(new CheckBox { Text = soon[i] + Tr.T("  (wkrótce)", "  (soon)"), Enabled = false, AutoSize = true }, col * 244, y + row * 24);
             }
             y += 3 * 24;
             if (!Directory.Exists(Agent.ClaudeDir))
             {
-                c = Add(Wrap("Nie widać jeszcze danych Claude Code na tym komputerze. Agent zacznie je wysyłać, gdy się pojawią.", Ui.Warn, 8.75f), 0, y);
+                c = Add(Wrap(Tr.T("Nie widać jeszcze danych Claude Code na tym komputerze. Agent zacznie je wysyłać, gdy się pojawią.",
+                    "No Claude Code data on this computer yet. The agent starts sending it once it appears."), Ui.Warn, 8.75f), 0, y);
                 y = c.Bottom;
             }
             y += 16;
 
             // how often
-            c = Add(Heading("Jak często wysyłać dane"), 0, y);
+            c = Add(Heading(Tr.T("Jak często wysyłać dane", "How often to send data")), 0, y);
             y = c.Bottom + 8;
-            string[] labels = { "co 30 min", "co godzinę", "co 6 godzin", "raz dziennie" };
+            string[] labels = { Tr.T("co 30 min", "every 30 min"), Tr.T("co godzinę", "every hour"), Tr.T("co 6 godzin", "every 6 h"), Tr.T("raz dziennie", "once a day") };
             choices = new ChoiceButton[4];
-            int cur = Array.IndexOf(Agent.INTERVALS, Agent.Str(installed, "interval") ?? "1h");
+            int cur = keepInterval >= 0 ? keepInterval : Array.IndexOf(Agent.INTERVALS, Agent.Str(installed, "interval") ?? "1h");
             int cw = (W - 3 * 8) / 4;
             for (int i = 0; i < 4; i++)
             {
@@ -602,32 +685,38 @@ namespace Howmuchwaterdidaiused
                 Add(choices[i], i * (cw + 8), y);
             }
             y += 42;
-            c = Add(Wrap("Zalecane: co godzinę. Częściej nie ma sensu, a rzadziej niż raz dziennie wyniki będą nieaktualne.", Ui.Muted, 8.75f), 0, y);
+            c = Add(Wrap(Tr.T("Zalecane: co godzinę. Częściej nie ma sensu, a rzadziej niż raz dziennie wyniki będą nieaktualne.",
+                "Recommended: every hour. More often makes no sense, and less than once a day leaves your results out of date."), Ui.Muted, 8.75f), 0, y);
             y = c.Bottom + 16;
 
             // what is shared
-            c = Add(Heading("Co udostępniasz"), 0, y);
+            c = Add(Heading(Tr.T("Co udostępniasz", "What you share")), 0, y);
             y = c.Bottom + 8;
-            tglText = new ToggleSwitch { Checked = Agent.Flag(installed, "shareText") };
-            y = Toggle(tglText, "Treść promptów",
-                "Bez niej nie będzie raportów z promptów (najczęstsze słowa, sformułowania, podgląd treści).", y) + 10;
-            tglProjects = new ToggleSwitch { Checked = Agent.Flag(installed, "shareProjects") };
-            y = Toggle(tglProjects, "Nazwy projektów", "Bez nich: „projekt 1”, „projekt 2”… zamiast nazw folderów.", y) + 14;
+            tglText = new ToggleSwitch { Checked = keepText ?? Agent.Flag(installed, "shareText") };
+            y = Toggle(tglText, Tr.T("Treść promptów", "Prompt text"),
+                Tr.T("Bez niej nie będzie raportów z promptów (najczęstsze słowa, sformułowania, podgląd treści).",
+                     "Without it there are no prompt reports (top words, phrases, text preview)."), y) + 10;
+            tglProjects = new ToggleSwitch { Checked = keepProjects ?? Agent.Flag(installed, "shareProjects") };
+            y = Toggle(tglProjects, Tr.T("Nazwy projektów", "Project names"),
+                Tr.T("Bez nich: „projekt 1”, „projekt 2”… zamiast nazw folderów.", "Without them: “projekt 1”, “projekt 2”… instead of folder names."), y) + 14;
 
             // connection
             if (string.IsNullOrEmpty(server) || string.IsNullOrEmpty(apiKey))
             {
-                c = Add(Wrap("Pobierz instalator ze strony (zakładka Agent), żeby miał wpisany klucz konta, albo podaj go tutaj:", Ui.Muted, 8.75f), 0, y);
+                c = Add(Wrap(Tr.T("Pobierz instalator ze strony (zakładka Agent), żeby miał wpisany klucz konta, albo podaj go tutaj:",
+                    "Download the installer from the site (Agent page) so it has your account key, or enter it here:"), Ui.Muted, 8.75f), 0, y);
                 y = c.Bottom + 4;
-                txtServer = new TextBox { Text = server ?? "https://howmuchwaterdidaiused.com", Width = 236 };
-                txtKey = new TextBox { Text = apiKey ?? "", Width = 236 };
+                txtServer = new TextBox { Text = keepServer ?? server ?? "https://howmuchwaterdidaiused.com", Width = 236 };
+                txtKey = new TextBox { Text = keepKey ?? apiKey ?? "", Width = 236 };
                 Add(txtServer, 0, y);
                 Add(txtKey, 252, y);
             }
             else
             {
-                Add(Wrap("Liczby (czas, tokeny, koszt, woda) są wysyłane zawsze. Anonimizacja odbywa się na tym komputerze. "
-                    + "Połączone z kontem na " + SiteLabel + ".", Ui.Muted, 8.75f), 0, y);
+                Add(Wrap(Tr.T("Liczby (czas, tokeny, koszt, woda) są wysyłane zawsze. Anonimizacja odbywa się na tym komputerze. "
+                    + "Połączone z kontem na " + SiteLabel + ".",
+                    "Numbers (time, tokens, cost, water) are always sent. Anonymising happens on this computer. "
+                    + "Linked to your account on " + SiteLabel + "."), Ui.Muted, 8.75f), 0, y);
             }
         }
 
@@ -693,7 +782,7 @@ namespace Howmuchwaterdidaiused
         {
             if (!chkClaude.Checked)
             {
-                MessageBox.Show(this, "Wybierz co najmniej jedno źródło danych.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, Tr.T("Wybierz co najmniej jedno źródło danych.", "Choose at least one data source."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (txtServer != null)
@@ -702,20 +791,20 @@ namespace Howmuchwaterdidaiused
                 apiKey = txtKey.Text.Trim();
                 if (!server.StartsWith("http") || apiKey.Length < 10)
                 {
-                    MessageBox.Show(this, "Podaj adres strony (https://...) i klucz API.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(this, Tr.T("Podaj adres strony (https://...) i klucz API.", "Enter the site address (https://...) and the API key."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
             }
             int sel = SelectedInterval();
             string interval = Agent.INTERVALS[sel];
-            string intervalLabel = Agent.INTERVAL_LABELS[sel].Replace(" (zalecane)", "");
+
             bool shareText = tglText.Checked, shareProjects = tglProjects.Checked;
             // changed sharing: send the whole history again, so the site gets the new form of it
             bool resendAll = installed == null
                 || shareText != Agent.Flag(installed, "shareText")
                 || shareProjects != Agent.Flag(installed, "shareProjects");
 
-            SetBusy(true, "Pobieram agenta i instaluję…");
+            SetBusy(true, Tr.T("Pobieram agenta i instaluję…", "Downloading the agent and installing…"));
             var worker = new Thread(delegate ()
             {
                 string error = null;
@@ -727,9 +816,9 @@ namespace Howmuchwaterdidaiused
                     Agent.DownloadFiles(server);
                     Agent.WriteConfig(server, apiKey, interval, shareText, shareProjects);
                     if (Agent.RunScript("register-task.ps1", "-Interval " + interval) != 0)
-                        throw new InvalidOperationException("Nie udało się utworzyć zadania w Harmonogramie zadań.");
+                        throw new InvalidOperationException(Tr.T("Nie udało się utworzyć zadania w Harmonogramie zadań.", "Could not create the task in Task Scheduler."));
                     Agent.CreateShortcut();
-                    BeginInvoke(new Action(delegate { lblStatus.Text = "Wysyłam dane, za pierwszym razem może to potrwać kilka minut…"; }));
+                    BeginInvoke(new Action(delegate { lblStatus.Text = Tr.T("Wysyłam dane, za pierwszym razem może to potrwać kilka minut…", "Sending data; the first time this can take a few minutes…"); }));
                     syncCode = Agent.RunScript("sync.ps1", resendAll ? "-All -Quiet" : "-Quiet");
                     last = Agent.LastLogLine();
                     Program.Log("Synchronizacja: kod " + syncCode + ", " + last);
@@ -741,30 +830,33 @@ namespace Howmuchwaterdidaiused
                     SetBusy(false, "");
                     if (error != null)
                     {
-                        MessageBox.Show(this, "Instalacja nie powiodła się:\n\n" + error, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        MessageBox.Show(this, Tr.T("Instalacja nie powiodła się:", "Installation failed:") + "\n\n" + error, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                         return;
                     }
-                    ShowDone(syncCode == 0, last, intervalLabel);
+                    ShowDone(syncCode == 0, last, sel);
                 }));
             });
             worker.IsBackground = true;
             worker.Start();
         }
 
-        void ShowDone(bool synced, string last, string intervalLabel)
+        void ShowDone(bool synced, string last, int interval)
         {
+            doneShown = true; doneSynced = synced; doneLast = last; doneInterval = interval;
             content.Visible = false;
             donePanel.Visible = true;
             lnkUninstall.Visible = false;
-            lblDoneTitle.Text = synced ? "Gotowe" : "Zainstalowano";
+            lblDoneTitle.Text = synced ? Tr.T("Gotowe", "Done") : Tr.T("Zainstalowano", "Installed");
             lblDoneTitle.ForeColor = synced ? Ui.Water : Ui.Warn;
-            lblDoneText.Text = (synced ? "" : "Pierwsza wysyłka się nie udała. Agent spróbuje ponownie przy następnym uruchomieniu.\n\n")
+            lblDoneText.Text = (synced ? "" : Tr.T("Pierwsza wysyłka się nie udała. Agent spróbuje ponownie przy następnym uruchomieniu.",
+                    "The first send did not work. The agent tries again on its next run.") + "\n\n")
                 + (last.Length > 0 ? last + ".\n\n" : "")
-                + "Agent działa w tle i wysyła dane " + intervalLabel + ". Nie musisz nic więcej robić.\n\n"
-                + "Raport oglądasz na stronie " + SiteLabel + ". Ustawienia zmienisz albo odinstalujesz agenta "
-                + "z menu Start: „howmuchwaterdidaiused”.";
-            btnCancel.Text = "Zamknij";
-            btnMain.Text = "Otwórz raport";
+                + Tr.T("Agent działa w tle i wysyła dane ", "The agent runs in the background and sends data ") + Agent.IntervalLabel(interval)
+                + Tr.T(". Nie musisz nic więcej robić.", ". There is nothing else to do.") + "\n\n"
+                + Tr.T("Raport oglądasz na stronie " + SiteLabel + ". Ustawienia zmienisz albo odinstalujesz agenta z menu Start: „howmuchwaterdidaiused”.",
+                       "You see the report on " + SiteLabel + ". Change the settings or uninstall the agent from the Start menu: “howmuchwaterdidaiused”.");
+            btnCancel.Text = Tr.T("Zamknij", "Close");
+            btnMain.Text = Tr.T("Otwórz raport", "Open the report");
             btnMain.Invalidate();
             btnCancel.Invalidate();
             mainAction = delegate
@@ -777,11 +869,13 @@ namespace Howmuchwaterdidaiused
         void UninstallClicked()
         {
             var answer = MessageBox.Show(this,
-                "Odinstalować agenta? Zadanie w Harmonogramie i folder agenta zostaną usunięte.\n\n"
+                Tr.T("Odinstalować agenta? Zadanie w Harmonogramie i folder agenta zostaną usunięte.\n\n"
                 + "Dane wysłane wcześniej zostają na Twoim koncie, a klucz możesz wymienić na stronie (Konto).",
+                "Uninstall the agent? The Task Scheduler task and the agent folder will be removed.\n\n"
+                + "Data sent earlier stays in your account, and you can replace the key on the site (Account)."),
                 Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (answer != DialogResult.Yes) return;
-            SetBusy(true, "Odinstalowuję…");
+            SetBusy(true, Tr.T("Odinstalowuję…", "Uninstalling…"));
             var worker = new Thread(delegate ()
             {
                 string error = null;
@@ -789,7 +883,7 @@ namespace Howmuchwaterdidaiused
                 BeginInvoke(new Action(delegate
                 {
                     SetBusy(false, "");
-                    MessageBox.Show(this, error == null ? "Agent został odinstalowany." : "Nie udało się odinstalować:\n\n" + error,
+                    MessageBox.Show(this, error == null ? Tr.T("Agent został odinstalowany.", "The agent has been uninstalled.") : Tr.T("Nie udało się odinstalować:", "Could not uninstall:") + "\n\n" + error,
                         Text, MessageBoxButtons.OK, error == null ? MessageBoxIcon.Information : MessageBoxIcon.Error);
                     if (error == null) Close();
                 }));

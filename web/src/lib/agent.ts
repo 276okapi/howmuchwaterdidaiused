@@ -22,8 +22,9 @@ export const WINDOWS_FILES = [
   { name: "ceny.json", about: "ceny modeli (agent aktualizuje je sam)" },
 ] as const;
 
-export type AgentFileName = (typeof WINDOWS_FILES)[number]["name"];
-export const isAgentFile = (n: string): n is AgentFileName => WINDOWS_FILES.some(f => f.name === n);
+export type AgentFileName = (typeof WINDOWS_FILES)[number]["name"] | typeof UNIX_AGENT;
+// the Python agent too: the desktop app (macOS / Linux) takes the newest one from the site
+export const isAgentFile = (n: string): n is AgentFileName => n === UNIX_AGENT || WINDOWS_FILES.some(f => f.name === n);
 
 // in a repository checkout (local development) the sources are read directly, so edits show up
 // without restarting; on the hosting only the copies in agent-dist/ exist
@@ -38,7 +39,7 @@ const REPO_SOURCES: Record<string, string> = {
   [UNIX_AGENT]: `agent/unix/${UNIX_AGENT}`,
 };
 
-export function readAgentFile(name: AgentFileName | typeof SETUP_EXE | typeof UNIX_AGENT) {
+export function readAgentFile(name: AgentFileName | typeof SETUP_EXE) {
   if (process.env.NODE_ENV !== "production") {
     const src = path.join(process.cwd(), "..", REPO_SOURCES[name]);
     if (existsSync(src)) return readFile(src);

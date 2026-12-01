@@ -24,12 +24,14 @@ const SOURCES = [
 
 const I = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-export default function AgentSetup({ lang }: { lang: Lang }) {
+export type DesktopDownload = { file: string; os: "macos" | "linux"; label: string };
+
+export default function AgentSetup({ lang, desktop }: { lang: Lang; desktop: DesktopDownload[] }) {
   const L = pick(lang);
   const [os, setOs] = useState<Os>("windows");
   const unix = os !== "windows";
   const kind = unix ? "py" : "ps";
-  const [tab, setTab] = useState<"installer" | "manual">("installer");
+  const [tab, setTab] = useState<"installer" | "terminal" | "manual">("installer");
   const [scripts, setScripts] = useState<Record<string, string>>({});
   const [scriptError, setScriptError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -56,6 +58,7 @@ export default function AgentSetup({ lang }: { lang: Lang }) {
 
   function chooseOs(next: Os) {
     setOs(next);
+    if (next === "windows" && tab === "terminal") setTab("installer");
     const k = next === "windows" ? "ps" : "py";
     if (tab === "manual" && !(k in scripts)) loadScript(k);
   }
@@ -104,14 +107,21 @@ export default function AgentSetup({ lang }: { lang: Lang }) {
       <div className="agent-main">
       <div className="agent-tabs" role="tablist">
         <button role="tab" aria-selected={tab === "installer"} onClick={() => setTab("installer")}>
-          {unix ? L("Instalacja w terminalu", "Terminal setup") : L("Instalator", "Installer")}
+          {unix ? L("Aplikacja", "App") : L("Instalator", "Installer")}
         </button>
+        {unix && (
+          <button role="tab" aria-selected={tab === "terminal"} onClick={() => setTab("terminal")}>
+            {L("W terminalu", "In the terminal")}
+          </button>
+        )}
         <button role="tab" aria-selected={tab === "manual"} onClick={openManual}>
           {L("Ręcznie: skopiuj kod", "Manual: copy the code")}
         </button>
       </div>
 
       {tab === "installer" && unix ? (
+        <DesktopSteps os={os as "macos" | "linux"} files={desktop.filter(d => d.os === os)} L={L} onTerminal={() => setTab("terminal")} />
+      ) : tab === "terminal" && unix ? (
         <UnixSteps os={os as "macos" | "linux"} L={L} />
       ) : tab === "installer" ? (
         <section className="card agent-tab">
@@ -135,7 +145,7 @@ export default function AgentSetup({ lang }: { lang: Lang }) {
               <p>
                 {L(
                   "Źródło danych, jak często wysyłać dane i co udostępniasz. Instalator ustawia wysyłanie w tle i od razu wysyła pierwsze dane. Ustawienia zmienisz później z menu Start: „howmuchwaterdidaiused”.",
-                  "The data source, how often to send data and what you share. The installer sets up sending in the background and sends the first data right away. Change the settings later from the Start menu: “howmuchwaterdidaiused”. The installer is in Polish for now.",
+                  "The data source, how often to send data and what you share. The installer sets up sending in the background and sends the first data right away. Change the settings later from the Start menu: “howmuchwaterdidaiused”.",
                 )}
               </p>
             </li>
@@ -235,7 +245,7 @@ function Cadence({ L }: { L: LFn }) {
 }
 
 /** What the agent sends: always the numbers; prompt text and project names only when switched on. */
-function DataScope({ mode, unix, L }: { mode: "installer" | "manual"; unix: boolean; L: LFn }) {
+function DataScope({ mode, unix, L }: { mode: "installer" | "terminal" | "manual"; unix: boolean; L: LFn }) {
   const always = L(
     ["Czas pracy", "Tokeny", "Model", "Koszt", "Woda", "Przerwania i błędy"],
     ["Working time", "Tokens", "Model", "Cost", "Water", "Interruptions and errors"],
@@ -243,12 +253,12 @@ function DataScope({ mode, unix, L }: { mode: "installer" | "manual"; unix: bool
   const optional = [
     {
       name: L("Treść promptów", "Prompt text"),
-      how: unix ? L("pytanie przy --install", "a question in --install") : mode === "manual" ? <code>shareText = $true</code> : L("pole „Udostępniaj treść promptów”", "the “Share prompt text” option"),
+      how: unix && mode === "installer" ? L("przełącznik w aplikacji", "a switch in the app") : unix ? L("pytanie przy --install", "a question in --install") : mode === "manual" ? <code>shareText = $true</code> : L("pole „Udostępniaj treść promptów”", "the “Share prompt text” option"),
       off: L("Bez niej nie będzie raportów z promptów (najczęstsze słowa, sformułowania, podgląd treści).", "Without it there are no prompt reports (top words, phrases, text preview)."),
     },
     {
       name: L("Nazwy projektów", "Project names"),
-      how: unix ? L("pytanie przy --install", "a question in --install") : mode === "manual" ? <code>shareProjects = $true</code> : L("pole „Udostępniaj nazwy projektów”", "the “Share project names” option"),
+      how: unix && mode === "installer" ? L("przełącznik w aplikacji", "a switch in the app") : unix ? L("pytanie przy --install", "a question in --install") : mode === "manual" ? <code>shareProjects = $true</code> : L("pole „Udostępniaj nazwy projektów”", "the “Share project names” option"),
       off: L("Bez nich: „projekt 1”, „projekt 2”… zamiast nazw folderów.", "Without them: “project 1”, “project 2”… instead of folder names."),
     },
   ];
@@ -279,6 +289,54 @@ function DataScope({ mode, unix, L }: { mode: "installer" | "manual"; unix: bool
 }
 
 /** macOS / Linux: download the .py, run one command in the terminal, answer three questions. */
+function DesktopSteps({ os, files, L, onTerminal }: { os: "macos" | "linux"; files: DesktopDownload[]; L: LFn; onTerminal: () => void }) {
+  const mac = os === "macos";
+  return (
+    <section className="card agent-tab">
+      <ol className="steps">
+        <li>
+          <h3>{L("Pobierz aplikację", "Download the app")}</h3>
+          {files.length ? (
+            <>
+              <p>{mac
+                ? L("Wybierz wersję dla swojego Maca (menu Apple → Ten Mac: „Chip Apple” albo „Intel”).", "Pick the version for your Mac (Apple menu → About This Mac: “Apple chip” or “Intel”).")
+                : L("AppImage działa w każdej dystrybucji; .deb instaluje się jak zwykły program w Ubuntu i Debianie.", "The AppImage runs on any distribution; the .deb installs like any program on Ubuntu and Debian.")}</p>
+              <div className="dl-row">
+                {files.map((f, i) => (
+                  <a key={f.file} className={i === 0 ? "btn btn-primary" : "btn btn-ghost"} href={`/api/agent/app/${f.file}`}>{f.label}</a>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p>
+              {L("Aplikacja na ten system nie jest jeszcze dostępna do pobrania. Do tego czasu zainstaluj agenta ", "The app for this system is not available for download yet. Until then, set up the agent ")}
+              <button type="button" className="link-btn" onClick={onTerminal}>{L("w terminalu", "in the terminal")}</button>
+              {L(": to jedno polecenie.", ": it is one command.")}
+            </p>
+          )}
+        </li>
+        <li>
+          <h3>{mac ? L("Otwórz ją", "Open it") : L("Uruchom ją", "Run it")}</h3>
+          <p>{mac
+            ? L("Przeciągnij howmuchwaterdidaiused do Programów i otwórz. Aplikacja nie ma jeszcze podpisu Apple, więc za pierwszym razem kliknij ją prawym przyciskiem → Otwórz → Otwórz.",
+                "Drag howmuchwaterdidaiused to Applications and open it. The app is not signed by Apple yet, so the first time right-click it → Open → Open.")
+            : L("AppImage: Właściwości → Uprawnienia → „Zezwól na uruchamianie”, albo chmod +x w terminalu. Plik .deb otwórz w Centrum oprogramowania lub: sudo apt install ./howmuchwaterdidaiused-linux-amd64.deb",
+                "AppImage: Properties → Permissions → “Allow executing”, or chmod +x in a terminal. Open the .deb in the Software centre, or: sudo apt install ./howmuchwaterdidaiused-linux-amd64.deb")}</p>
+        </li>
+        <li>
+          <h3>{L("Kliknij „Połącz z kontem” i potwierdź kod", "Click “Connect” and confirm the code")}</h3>
+          <p>{L("Aplikacja otworzy tę stronę z kodem do potwierdzenia, więc nie trzeba niczego kopiować. Potem wybierz opcje i kliknij Zainstaluj: agent ustawi wysyłanie w tle i od razu wyśle pierwsze dane.",
+                "The app opens this site with a code to confirm, so there is nothing to copy. Then pick the options and click Install: the agent sets up sending in the background and sends the first data right away.")}</p>
+          <p className="muted">{mac
+            ? L("Agent potrzebuje Pythona 3; jeśli go nie ma, aplikacja zaproponuje instalację narzędzi Apple.", "The agent needs Python 3; if it is missing, the app offers to install Apple's command line tools.")
+            : L("Agent potrzebuje Pythona 3.8 lub nowszego (jest w prawie każdej dystrybucji).", "The agent needs Python 3.8 or newer (it comes with almost every distribution).")}
+            {" "}<a href="/agent/connect">{L("Masz kod z aplikacji? Wpisz go tutaj.", "Have a code from the app? Enter it here.")}</a></p>
+        </li>
+      </ol>
+    </section>
+  );
+}
+
 function UnixSteps({ os, L }: { os: "macos" | "linux"; L: LFn }) {
   const mac = os === "macos";
   const installCmd = "python3 ~/Downloads/howmuchwaterdidaiused.py --install";

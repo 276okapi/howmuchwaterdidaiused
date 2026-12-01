@@ -26,6 +26,10 @@ Nową funkcję dodaje się jako stronę owiniętą w `AppShell` i pozycję w `IT
 | `GET /api/agent/download?os=windows` | `howmuchwaterdidaiused-setup.exe` z dopisanym adresem strony i kluczem agenta (`&key=0`: bez nich) |
 | `GET /api/agent/file/<nazwa>` | Plik agenta (publiczny), `?download=1`: pobiera go instalator |
 | `GET /api/agent/script` | Agent w jednym pliku (`howmuchwaterdidaiused.ps1`) z wpisanym kluczem; `?download=1`: do zapisania; `?os=unix`: agent dla macOS / Linux (`howmuchwaterdidaiused.py`) |
+| `POST /api/agent/pair` | Aplikacja na macOS / Linux prosi o kod parowania (bez logowania); zwraca `{id, code, secret, url}` |
+| `GET /api/agent/pair/<id>` | Nagłówek `x-pair-secret`: `pending`, albo raz `approved` z kluczem agenta |
+| `POST /api/agent/pair/approve` | Zalogowany użytkownik potwierdza kod (strona `/agent/connect?code=…`) |
+| `GET /api/agent/app/<plik>` | Aplikacja na macOS / Linux (`.dmg`, `.AppImage`, `.deb`) z `agent-dist/desktop/` albo przekierowanie na `AGENT_APP_URL` |
 | `POST /api/agent/key` | Nowy klucz agenta (unieważnia wszystkie dotychczasowe klucze użytkownika) |
 | `/api/auth/*` | Endpointy Better Auth |
 
@@ -66,8 +70,17 @@ kopia agenta w `~/Library/Application Support/howmuchwaterdidaiused` (macOS) alb
 administratora. Dalej: `--status`, `--all`, `--uninstall`. Testy: `python3 ../agent/unix/tests/test_agent.py`
 (liczenie na przygotowanych transkryptach) i `test_schedule.py` (launchd / systemd).
 
-`scripts/copy-shared.mjs` kopiuje instalator i pliki agenta do `web/agent-dist/windows/`, a agenta dla macOS / Linux
-do `web/agent-dist/unix/`.
+**Aplikacja na macOS i Linux:** `../agent/desktop` (Electron), tak samo prosta jak instalator `.exe`:
+„Połącz z kontem” pokazuje kod i otwiera `/agent/connect?code=…`, użytkownik potwierdza go zalogowany
+(tabela `cw_agent_pair`, kod ważny 15 minut, klucz wydawany raz), potem wybiera opcje i klika Zainstaluj.
+Aplikacja bierze z `/api/agent/file/` najnowszego agenta w Pythonie i reguły, wpisuje w niego adres i klucz
+i uruchamia jego własne `--install --yes`. Budowanie lokalnie: `cd agent/desktop && npm install && npm run dist`
+(`.dmg` tylko na Macu, `.AppImage` i `.deb` na Linuksie). Pliki są za duże na git: `copy-shared` bierze je
+z `agent/desktop/dist/`, można je też wgrać ręcznie do `web/agent-dist/desktop/` albo ustawić `AGENT_APP_URL`
+(np. wydanie na GitHubie). Bez nich strona Agent kieruje na instalację w terminalu.
+
+`scripts/copy-shared.mjs` kopiuje instalator i pliki agenta do `web/agent-dist/windows/`, agenta dla macOS / Linux
+do `web/agent-dist/unix/`, a zbudowaną aplikację (jeśli jest) do `web/agent-dist/desktop/`.
 
 ### Prywatność
 
@@ -240,6 +253,6 @@ web/
 ## Do zrobienia później
 
 - Ustawienia SMTP w panelu administratora (teraz tylko w bazie, tabela `cw_smtp`)
-- Agent dla macOS / Linux i kolejne źródła (Codex CLI, Gemini CLI, Cursor, Copilot)
+- Podpis aplikacji (Apple Developer ID, Authenticode dla `.exe`) i kolejne źródła (Codex CLI, Gemini CLI, Cursor, Copilot)
 - Wspólny przelicznik wody liczony na serwerze (teraz wartość `h2o` przychodzi z komputera)
 - Rankingi i grupy
