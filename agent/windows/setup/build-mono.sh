@@ -23,6 +23,8 @@ if [ -n "$CECIL" ]; then
   mono "$T/check-api.exe" ../howmuchwaterdidaiused-setup.exe >/dev/null || { mono "$T/check-api.exe" ../howmuchwaterdidaiused-setup.exe; rm -rf "$T"; echo "BŁĄD: .exe używa API, którego nie ma w .NET Framework"; exit 1; }
   rm -rf "$T"
 else
+  # in CI the check is required (REQUIRE_API_CHECK=1)
+  [ "${REQUIRE_API_CHECK:-}" = "1" ] && { echo "BŁĄD: brak Mono.Cecil do sprawdzenia API"; exit 1; }
   echo "(bez sprawdzenia API: brak Mono.Cecil, apt install mono-devel)"
 fi
 echo "Gotowe: $(cd .. && pwd)/howmuchwaterdidaiused-setup.exe"

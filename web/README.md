@@ -74,10 +74,12 @@ administratora. Dalej: `--status`, `--all`, `--uninstall`. Testy: `python3 ../ag
 „Połącz z kontem” pokazuje kod i otwiera `/agent/connect?code=…`, użytkownik potwierdza go zalogowany
 (tabela `cw_agent_pair`, kod ważny 15 minut, klucz wydawany raz), potem wybiera opcje i klika Zainstaluj.
 Aplikacja bierze z `/api/agent/file/` najnowszego agenta w Pythonie i reguły, wpisuje w niego adres i klucz
-i uruchamia jego własne `--install --yes`. Budowanie lokalnie: `cd agent/desktop && npm install && npm run dist`
-(`.dmg` tylko na Macu, `.AppImage` i `.deb` na Linuksie). Pliki są za duże na git: `copy-shared` bierze je
-z `agent/desktop/dist/`, można je też wgrać ręcznie do `web/agent-dist/desktop/` albo ustawić `AGENT_APP_URL`
-(np. wydanie na GitHubie). Bez nich strona Agent kieruje na instalację w terminalu.
+i uruchamia jego własne `--install --yes`. Budowanie: GitHub Actions (`.github/workflows/desktop-app.yml`)
+przy każdym pushu, który zmienia aplikację, webhook albo reguły: testy, `.dmg` (arm64 i x64) na macOS,
+`.AppImage` i `.deb` na Linuksie, oraz build `.exe` ze sprawdzeniem API .NET. Push na `deploy` publikuje
+pliki jako GitHub Release (latest), a strona linkuje do `…/releases/latest/download/<plik>`; nic dużego nie
+trafia do repozytorium ani na serwer. `AGENT_APP_URL` w `.env` zmienia to źródło (`off`: tylko pliki
+z `web/agent-dist/desktop/`, np. z lokalnego `npm run dist`).
 
 `scripts/copy-shared.mjs` kopiuje instalator i pliki agenta do `web/agent-dist/windows/`, agenta dla macOS / Linux
 do `web/agent-dist/unix/`, a zbudowaną aplikację (jeśli jest) do `web/agent-dist/desktop/`.

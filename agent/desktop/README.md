@@ -15,7 +15,14 @@ Okno tak samo proste jak instalator `.exe` na Windows (PL / EN w prawym górnym 
 Agent potrzebuje Pythona 3.8+. Na Macu bez niego aplikacja proponuje instalację narzędzi Apple
 (`xcode-select --install`).
 
-## Budowanie (lokalnie)
+## Budowanie
+
+GitHub Actions (`.github/workflows/desktop-app.yml`) buduje aplikację przy każdym pushu, który ją zmienia:
+`.dmg` (arm64 i x64) na macOS i `.AppImage` + `.deb` na Linuksie, po testach. Pliki są do pobrania przez
+7 dni w zakładce Actions (artefakty), a push na `deploy` publikuje je jako GitHub Release (latest), skąd
+pobiera je strona. Ręcznie: Actions → Desktop app → Run workflow (opcja release).
+
+Lokalnie, do prób:
 
 ```bash
 cd agent/desktop
@@ -27,7 +34,6 @@ npm run dist:linux   # na Linuksie: dist/howmuchwaterdidaiused-linux-x86_64.AppI
 ```
 
 Domyślna strona: `https://howmuchwaterdidaiused.sikorajakub.pl` (`DEFAULT_SERVER` w `main.js`; w oknie
-„zmień” pod przyciskiem Połącz). Pliki z `dist/` trafiają na stronę przez `web/scripts/copy-shared.mjs`
-(albo `AGENT_APP_URL`, patrz `web/README.md`).
+„zmień” pod przyciskiem Połącz).
 
 Aplikacja nie jest podpisana: na macOS za pierwszym razem prawy przycisk → Otwórz → Otwórz.
