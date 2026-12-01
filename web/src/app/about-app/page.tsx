@@ -42,21 +42,6 @@ function pluralBottles(n: number, lang: Lang): string {
   return d >= 2 && d <= 4 && (h < 12 || h > 14) ? "butelki" : "butelek";
 }
 
-const CREATORS = [
-  {
-    initials: "PS",
-    name: "Piotr Sokolski",
-    url: "https://asujamuto.pl/",
-    displayUrl: "asujamuto.pl",
-  },
-  {
-    initials: "JS",
-    name: "Jakub Sikora",
-    url: "https://sikorajakub.pl/",
-    displayUrl: "sikorajakub.pl",
-  },
-] as const;
-
 export default async function AboutAppPage() {
   const session = await getSession();
   if (!session) redirect("/login?next=%2Fabout-app");
@@ -74,8 +59,8 @@ export default async function AboutAppPage() {
             <h1>{L("O aplikacji", "About the app")}</h1>
             <p className="sub">
               {L(
-                "Łączne statystyki wszystkich użytkowników oraz twórcy projektu.",
-                "Aggregate statistics across all users and the people behind the project.",
+                "Łączne statystyki wszystkich użytkowników.",
+                "Aggregate statistics across all users.",
               )}
             </p>
           </div>
@@ -118,47 +103,25 @@ export default async function AboutAppPage() {
           </div>
         </section>
 
-        <section className="card about-creators-card" aria-labelledby="about-us-heading">
+        <section className="about-us-note" aria-labelledby="about-us-heading">
           <h2 id="about-us-heading">{L("O nas", "About us")}</h2>
-          <p className="muted about-creators-lead">
-            {L(
-              "Aplikacja howmuchwaterdidaiused to wspólny twór Piotra Sokolskiego i Jakuba Sikory.",
-              "howmuchwaterdidaiused was created together by Piotr Sokolski and Jakub Sikora.",
-            )}
-          </p>
-          <div className="creators-grid">
-            {CREATORS.map(c => (
-              <a
-                key={c.url}
-                href={c.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="creator-card"
-              >
-                <span className="friend-avatar" aria-hidden="true">{c.initials}</span>
-                <span className="creator-meta">
-                  <strong className="creator-name">{c.name}</strong>
-                  <span className="creator-url">{c.displayUrl}</span>
-                </span>
-                <svg
-                  className="creator-ext"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                  <polyline points="15 3 21 3 21 9" />
-                  <line x1="10" y1="14" x2="21" y2="3" />
-                </svg>
+          <p>
+            <span>
+              Jakub Sikora (
+              <a href="https://sikorajakub.pl/" target="_blank" rel="noopener noreferrer">
+                sikorajakub.pl
               </a>
-            ))}
-          </div>
+              )
+            </span>
+            <span className="about-us-sep" aria-hidden="true">·</span>
+            <span>
+              Piotr Sokolski (
+              <a href="https://asujamuto.pl/" target="_blank" rel="noopener noreferrer">
+                asujamuto.pl
+              </a>
+              )
+            </span>
+          </p>
         </section>
       </div>
     </AppShell>
