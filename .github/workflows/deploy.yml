@@ -1,8 +1,8 @@
 # Deploys the `develop` branch to the cPanel server (cpaneluser@v103) over SSH after CI passes.
 # Required repository secrets (Settings -> Secrets and variables -> Actions):
-#   DEPLOY_HOST  server hostname or IP (e.g. v103.... or domain)
+#   DEPLOY_HOST  server hostname or IP (e.g. server.example.com)
 #   DEPLOY_USER  SSH username (e.g. cpaneluser)
-#   DEPLOY_KEY   private SSH key authorized in ~/.ssh/authorized_keys on the server
+#   DEPLOY_KEY   private SSH key (raw OpenSSH PEM or single-line base64) authorized in ~/.ssh/authorized_keys
 # Optional:
 #   DEPLOY_PORT  SSH port (default: 22)
 #   DEPLOY_DIR   repository path on the server (Actions variable, default: ~/howmuchwaterdidaiused)
@@ -48,8 +48,21 @@ jobs:
           DIR="${DEPLOY_DIR:-~/howmuchwaterdidaiused}"
 
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          if printf '%s' "$SSH_KEY" | grep -q '^ssh-'; then
+            echo "::error::DEPLOY_KEY contains a public key (ssh-...). Paste the PRIVATE key (~/.ssh/gh_actions) or its base64."
+            exit 1
+          elif printf '%s' "$SSH_KEY" | grep -q 'BEGIN '; then
+            printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          else
+            printf '%s' "$SSH_KEY" | tr -d '[:space:]' | base64 -d > ~/.ssh/deploy_key
+          fi
           chmod 600 ~/.ssh/deploy_key
+
+          if ! ssh-keygen -y -P "" -f ~/.ssh/deploy_key >/dev/null 2>&1; then
+            echo "::error::DEPLOY_KEY could not be parsed as an unencrypted private SSH key (check line breaks or use base64 -w0 ~/.ssh/gh_actions)."
+            exit 1
+          fi
+
           ssh-keyscan -p "$PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
