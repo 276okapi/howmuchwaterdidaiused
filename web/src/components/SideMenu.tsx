@@ -9,12 +9,12 @@ import { getThemePref, setThemePref, type ThemePref } from "@/lib/theme";
 import { pick, type Lang, type L as LFn } from "@/lib/i18n";
 import LangSwitch from "./LangSwitch";
 
-type Item = { href: string; label: string; icon: React.ReactNode };
+type Item = { href: string; label: string; icon: React.ReactNode; badge?: number };
 
 const ICON = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 // groups of menu items; a group with a title is shown under a small heading
-const groups = (L: LFn): { title?: string; items: Item[] }[] => [
+const groups = (L: LFn, pendingInvites = 0): { title?: string; items: Item[] }[] => [
   {
     items: [
       {
@@ -42,6 +42,12 @@ const groups = (L: LFn): { title?: string; items: Item[] }[] => [
   {
     items: [
       {
+        href: "/friends",
+        label: L("Znajomi", "Friends"),
+        badge: pendingInvites > 0 ? pendingInvites : undefined,
+        icon: <svg {...ICON}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>,
+      },
+      {
         href: "/agent",
         label: "Webhook",
         icon: <svg {...ICON}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4M12 7v5M9.5 9.5 12 12l2.5-2.5" /></svg>,
@@ -61,9 +67,19 @@ const themes = (L: LFn): { t: ThemePref; label: string; icon: React.ReactNode }[
   { t: "dark", label: L("Motyw ciemny", "Dark theme"), icon: <svg {...ICON}><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" /></svg> },
 ];
 
-export default function SideMenu({ name, email, lang }: { name: string; email: string; lang: Lang }) {
+export default function SideMenu({
+  name,
+  email,
+  lang,
+  pendingInvites = 0,
+}: {
+  name: string;
+  email: string;
+  lang: Lang;
+  pendingInvites?: number;
+}) {
   const L = pick(lang);
-  const GROUPS = groups(L);
+  const GROUPS = groups(L, pendingInvites);
   const ITEMS = GROUPS.flatMap(g => g.items);
   const THEMES = themes(L);
   const [open, setOpen] = useState(false);
@@ -110,7 +126,7 @@ export default function SideMenu({ name, email, lang }: { name: string; email: s
       <header className="app-top">
         <button
           ref={toggleRef}
-          className="app-burger"
+          className={pendingInvites > 0 ? "app-burger has-badge" : "app-burger"}
           aria-expanded={open}
           aria-controls="app-menu"
           aria-label={open ? L("Zamknij menu", "Close menu") : L("Otwórz menu", "Open menu")}
@@ -141,7 +157,8 @@ export default function SideMenu({ name, email, lang }: { name: string; email: s
                 <li key={i.href}>
                   <Link href={i.href} aria-current={pathname.startsWith(i.href) ? "page" : undefined}>
                     {i.icon}
-                    {i.label}
+                    <span>{i.label}</span>
+                    {i.badge !== undefined && <span className="menu-badge">{i.badge}</span>}
                   </Link>
                 </li>
               ))}
