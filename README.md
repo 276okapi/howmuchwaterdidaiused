@@ -139,7 +139,14 @@ Pliki nie są pakowane w `.tgz` / `.zip`: `.dmg`, `.AppImage` i `.deb` same są 
 
 Strona linkuje do wydania swojej wersji: `…/releases/download/v<AGENT_VERSION>/<plik>`. Dlatego najpierw
 tag i gotowe wydanie, potem wdrożenie strony z nową wersją. `AGENT_APP_URL` w `web/.env` zmienia to
-źródło. Przy prywatnym repozytorium linki do Releases nie działają dla użytkowników bez dostępu.
+źródło.
+
+**Prywatne repozytorium:** bezpośrednie linki do Releases nie działają dla użytkowników bez dostępu. Wtedy
+ustaw w `web/.env` na serwerze `AGENT_RELEASES_TOKEN`: token „fine-grained” tylko do tego repozytorium,
+z uprawnieniem *Contents: Read-only* (instrukcja w `web/.env.example`). Strona pyta wtedy GitHub API
+o wydanie swojej wersji i odsyła użytkownika na jednorazowy, ważny kilka minut link do pliku. Token nie trafia
+do przeglądarki, a pliki nie przechodzą przez serwer. Po restarcie aplikacji pobieranie działa od razu.
+Token ma datę ważności: odnów go przed jej upływem, inaczej pobieranie aplikacji zwróci błąd 502.
 
 ## Prywatność
 
