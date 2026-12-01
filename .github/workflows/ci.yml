@@ -17,6 +17,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  version:
+    name: Version (agent/VERSION everywhere)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node agent/set-version.mjs --check
+
   web:
     name: Web (typecheck + build)
     runs-on: ubuntu-latest

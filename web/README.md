@@ -76,8 +76,8 @@ administratora. Dalej: `--status`, `--all`, `--uninstall`. Testy: `python3 ../ag
 Aplikacja bierze z `/api/agent/file/` najnowszego agenta w Pythonie i reguły, wpisuje w niego adres i klucz
 i uruchamia jego własne `--install --yes`. Budowanie: GitHub Actions (`.github/workflows/desktop-app.yml`)
 przy każdym pushu, który zmienia aplikację, webhook albo reguły: testy, `.dmg` (arm64 i x64) na macOS,
-`.AppImage` i `.deb` na Linuksie, oraz build `.exe` ze sprawdzeniem API .NET. Push na `deploy` publikuje
-pliki jako GitHub Release (latest), a strona linkuje do `…/releases/latest/download/<plik>`; nic dużego nie
+`.AppImage` i `.deb` na Linuksie, oraz build `.exe` ze sprawdzeniem API .NET. Tag `v<wersja>` (np. `v1.0.0`,
+zgodny z `agent/VERSION`, opis w `../README.md`, „Wydania”) publikuje pliki jako GitHub Release (latest), a strona linkuje do `…/releases/latest/download/<plik>`; nic dużego nie
 trafia do repozytorium ani na serwer. `AGENT_APP_URL` w `.env` zmienia to źródło (`off`: tylko pliki
 z `web/agent-dist/desktop/`, np. z lokalnego `npm run dist`).
 
