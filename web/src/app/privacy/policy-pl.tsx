@@ -46,6 +46,8 @@ export default function PolicyPl() {
             zdjęcie profilowe oraz tokeny dostępu, które dostawca przekazuje przy logowaniu.
           </li>
         </ul>
+        <p><b>Kilka słów o Tobie.</b> Po pierwszym zalogowaniu pytamy o płeć (z opcją „Wolę nie podawać”) i o to,
+          czym się zajmujesz. Zmienisz to w każdej chwili w zakładce Konto.</p>
         <p><b>Sesje i bezpieczeństwo.</b></p>
         <ul>
           <li>identyfikator sesji, adres IP i informacja o przeglądarce (user agent), czas wygaśnięcia sesji,</li>
@@ -85,6 +87,10 @@ export default function PolicyPl() {
             wycofać (punkt 4).
           </li>
           <li>
+            <b>Płeć i zajęcie</b>: na podstawie Twojej zgody (art. 6 ust. 1 lit. a RODO), do zbiorczych statystyk
+            i porównań z osobami o podobnej pracy. Innym użytkownikom ich nie pokazujemy. Płci nie musisz podawać.
+          </li>
+          <li>
             <b>Bezpieczeństwo</b>, np. limit prób logowania i dzienniki serwera: nasz prawnie uzasadniony interes
             w ochronie serwisu i kont (art. 6 ust. 1 lit. f RODO).
           </li>
@@ -116,7 +122,7 @@ export default function PolicyPl() {
             firmie hostingowej, na której serwerach działa serwis: <Fill>[nazwa dostawcy, kraj serwerów]</Fill>,
           </li>
           <li>
-            dostawcy poczty, przez którego wysyłamy wiadomości z linkiem do potwierdzenia adresu i do zmiany hasła
+            dostawcy poczty, przez którego wysyłamy wiadomości z kodem potwierdzającym adres i z linkiem do zmiany hasła
             (adres e-mail i treść wiadomości): <Fill>[nazwa dostawcy SMTP]</Fill>,
           </li>
           <li>

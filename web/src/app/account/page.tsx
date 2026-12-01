@@ -5,30 +5,31 @@ import AppShell from "@/components/AppShell";
 import AgentKeyCard from "./AgentKeyCard";
 import EmailStatus from "./EmailStatus";
 import DeleteAccount from "./DeleteAccount";
+import Link from "next/link";
+import { getProfile } from "@/lib/profile";
+import { GENDERS, OCCUPATIONS } from "@/lib/profile-options";
 import { getL } from "@/lib/lang";
 import { localeOf } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ verified?: string; error?: string }> }) {
-  const sp = await searchParams;
+export default async function AccountPage() {
   const session = await getSession();
   const accounts = session ? await auth.api.listUserAccounts({ headers: await headers() }).catch(() => []) : [];
   const key = session ? await getAgentKey(session.user.id) : null;
   const { lang, L } = await getL();
+  const profile = session ? await getProfile(session.user.id) : null;
+  const label = (list: readonly { id: string; pl: string; en: string }[], id?: string) => {
+    const o = list.find(x => x.id === id);
+    return o ? L(o.pl, o.en) : "–";
+  };
   const PROVIDER: Record<string, string> = { credential: L("E-mail i hasło", "E-mail and password"), google: "Google", github: "GitHub" };
 
   return (
     <AppShell path="/account">
       <h1>{L("Konto", "Account")}</h1>
       <p className="sub">{L("Twoje dane, sposoby logowania i klucz agenta.", "Your details, sign-in methods and agent key.")}</p>
-      {sp.verified && session?.user.emailVerified && (
-        <p className="notice">{L("Adres e-mail jest potwierdzony. Dziękujemy!", "Your e-mail address is confirmed. Thank you!")}</p>
-      )}
-      {sp.error && (
-        <p className="notice">{L("Link potwierdzający wygasł albo był już użyty. Wyślij nowy poniżej.", "The confirmation link has expired or was already used. Send a new one below.")}</p>
-      )}
       {session && (
         <section className="card">
           <dl className="facts">
@@ -38,6 +39,13 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <dd><EmailStatus email={session.user.email} verified={!!session.user.emailVerified} lang={lang} /></dd>
             <dt>{L("Logowanie", "Sign-in")}</dt>
             <dd>{accounts.map(a => PROVIDER[a.providerId] ?? a.providerId).join(", ") || "–"}</dd>
+            <dt>{L("Płeć", "Gender")}</dt>
+            <dd>{label(GENDERS, profile?.gender)}</dd>
+            <dt>{L("Zajęcie", "Occupation")}</dt>
+            <dd>
+              {profile?.occupation === "other" && profile.occupationOther ? profile.occupationOther : label(OCCUPATIONS, profile?.occupation)}{" "}
+              <Link className="link-btn" href="/welcome?next=%2Faccount">{L("Zmień", "Change")}</Link>
+            </dd>
             <dt>{L("Konto od", "Member since")}</dt>
             <dd>{new Date(session.user.createdAt).toLocaleDateString(localeOf(lang), { dateStyle: "long" })}</dd>
           </dl>
