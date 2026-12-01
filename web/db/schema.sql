@@ -82,3 +82,23 @@ CREATE TABLE IF NOT EXISTS cw_agent_pair (
   UNIQUE KEY uq_cw_agent_pair_code (code),
   CONSTRAINT fk_cw_agent_pair_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+-- Friends & invitations: one row per user pair (user_a < user_b prevents duplicate A->B / B->A rows).
+-- status = 'pending' while waiting for the other user to accept; 'accepted' once accepted.
+-- Declining or removing deletes the row so a new invitation can be sent later.
+CREATE TABLE IF NOT EXISTS cw_friend (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_a      VARCHAR(36)     NOT NULL,
+  user_b      VARCHAR(36)     NOT NULL,
+  requester   VARCHAR(36)     NOT NULL,
+  status      ENUM('pending', 'accepted') NOT NULL DEFAULT 'pending',
+  created_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_cw_friend_pair (user_a, user_b),
+  KEY ix_cw_friend_a_status (user_a, status),
+  KEY ix_cw_friend_b_status (user_b, status),
+  CONSTRAINT fk_cw_friend_a FOREIGN KEY (user_a) REFERENCES cw_user (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cw_friend_b FOREIGN KEY (user_b) REFERENCES cw_user (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cw_friend_req FOREIGN KEY (requester) REFERENCES cw_user (id) ON DELETE CASCADE
+) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
