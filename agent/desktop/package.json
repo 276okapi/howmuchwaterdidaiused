@@ -1,0 +1,43 @@
+{
+  "name": "howmuchwaterdidaiused-desktop",
+  "productName": "howmuchwaterdidaiused",
+  "version": "1.0.0",
+  "description": "Desktop app for macOS and Linux: connects the computer to a howmuchwaterdidaiused account and sets up the agent",
+  "homepage": "https://howmuchwaterdidaiused.sikorajakub.pl",
+  "author": { "name": "howmuchwaterdidaiused", "email": "kontakt@sikorajakub.pl" },
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "prepare-agent": "node scripts/prepare-agent.mjs",
+    "start": "npm run prepare-agent && electron .",
+    "test": "npm run prepare-agent && node --test tests/*.test.js",
+    "dist": "npm run prepare-agent && electron-builder --publish never",
+    "dist:mac": "npm run prepare-agent && electron-builder --mac --publish never",
+    "dist:linux": "npm run prepare-agent && electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "pl.sikorajakub.howmuchwaterdidaiused",
+    "productName": "howmuchwaterdidaiused",
+    "artifactName": "howmuchwaterdidaiused-${os}-${arch}.${ext}",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "lib/**", "ui/**", "agent/**", "package.json"],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "icon": "build/icon.png"
+    },
+    "dmg": { "title": "howmuchwaterdidaiused" },
+    "linux": {
+      "target": [{ "target": "AppImage", "arch": ["x64"] }, { "target": "deb", "arch": ["x64"] }],
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "maintainer": "howmuchwaterdidaiused <kontakt@sikorajakub.pl>",
+      "synopsis": "How much water did your AI work use?"
+    }
+  }
+}
