@@ -1,13 +1,13 @@
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
-import { apiKeyPlugin, baseOptions } from "./auth-options.mjs";
+import { apiKeyPlugin, baseOptions, emailOtpPlugin } from "./auth-options.mjs";
 
 export const auth = betterAuth({
   ...baseOptions(),
   // keep in sync with authOptions() in auth-options.mjs (used by migrations);
   // nextCookies must be last: lets server actions set the session cookie
-  plugins: [apiKeyPlugin(), nextCookies()],
+  plugins: [apiKeyPlugin(), emailOtpPlugin(), nextCookies()],
 });
 
 /** Session of the current request, or null when not signed in. */

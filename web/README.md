@@ -12,6 +12,7 @@ służy do podglądu własnego raportu bez serwera.
 | Adres | Opis |
 |---|---|
 | `/register`, `/login` | Rejestracja i logowanie: e-mail + hasło, Google, GitHub (przyciski OAuth pokazują się po ustawieniu kluczy w `.env`) |
+| `/welcome` | „Kilka słów o Tobie”: płeć i zajęcie, pytane raz przed pierwszym Pulpitem (tabela `cw_profile`, zmiana w Koncie) |
 | `/forgot-password`, `/reset-password` | „Nie pamiętasz hasła?”: link e-mailem, potem nowe hasło (wymaga SMTP, patrz niżej) |
 | `/dashboard`, `/days`, `/prompts` | Raport zalogowanego użytkownika, trzy widoki (szablon z `report-template.html` w ramce `/report/view`) |
 | `/agent` | Instalacja agenta: instalator `.exe` z okienkiem albo ręcznie (agent w jednym pliku do skopiowania) |
@@ -137,8 +138,9 @@ się logować na kilka sposobów.
 
 ## Wysyłka e-maili (SMTP)
 
-Strona wysyła dwa rodzaje wiadomości: link do potwierdzenia adresu (po rejestracji i z zakładki Konto)
-oraz link do ustawienia nowego hasła („Nie pamiętasz hasła?” przy logowaniu). Język wiadomości jest
+Strona wysyła dwa rodzaje wiadomości: 6-cyfrowy kod potwierdzający adres (po rejestracji formularz
+przesuwa się na pole do wpisania kodu; to samo w zakładce Konto) oraz link do ustawienia nowego hasła
+(„Nie pamiętasz hasła?” przy logowaniu). Kod działa 10 minut, 3 próby. Język wiadomości jest
 taki, jak język strony u osoby, która ją wywołała.
 
 Ustawienia serwera pocztowego są na razie w bazie danych, w tabeli `cw_smtp` (jeden wiersz, `id = 1`).

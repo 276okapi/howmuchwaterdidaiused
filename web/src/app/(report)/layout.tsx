@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { getTurns } from "@/lib/turns";
 import AppShell from "@/components/AppShell";
 import ReportFrame from "./ReportFrame";
+import EmptyGlass from "./EmptyGlass";
 import { getL } from "@/lib/lang";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function ReportLayout({ children }: { children: React.React
         <ReportFrame title={L("Raport", "Report")} />
       ) : (
         <div className="empty-state">
+          <EmptyGlass />
           <h1>{L("Nie ma jeszcze danych", "No data yet")}</h1>
           <p>
             {L(
@@ -27,6 +29,11 @@ export default async function ReportLayout({ children }: { children: React.React
               "The report appears once the agent sends stats from the computer where you work with your AI assistant.",
             )}
           </p>
+          <ol className="empty-steps">
+            <li><b>{L("Zainstaluj agenta", "Install the agent")}</b><span>{L("minuta, bez uprawnień administratora", "a minute, no admin rights")}</span></li>
+            <li><b>{L("Pracuj z AI jak zwykle", "Work with AI as usual")}</b><span>{L("agent liczy wszystko w tle", "the agent counts in the background")}</span></li>
+            <li><b>{L("Patrz, jak szklanka się napełnia", "Watch the glass fill up")}</b><span>{L("pierwsze dane po kilku minutach", "first data within minutes")}</span></li>
+          </ol>
           <p><Link className="btn btn-primary" href="/agent">{L("Zainstaluj agenta", "Install the agent")}</Link></p>
         </div>
       )}
