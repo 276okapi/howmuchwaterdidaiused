@@ -660,28 +660,36 @@ dl.facts dd { margin: 0; }
 .group-search-hint { margin: -6px 0 10px; font-size: 12.5px; }
 .group-hero { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr); gap: 18px; align-items: stretch; padding: 18px; }
 .group-hero-stats { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.group-hero .friend-overall { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.group-hero .friend-overall { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 600px) { .group-hero .friend-overall { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .group-today .friend-stat-val { font-size: 32px; }
 .group-hero .friend-stat-subval { font-size: 18px; }
 .group-hero-vessel { align-self: stretch; justify-content: flex-end; }
 .group-hero-vessel:hover { transform: none; box-shadow: none; }
 @media (max-width: 720px) { .group-hero { grid-template-columns: 1fr; } }
 
-.group-members { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.group-members { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .group-member {
-  display: grid; grid-template-columns: minmax(150px, 1.2fr) minmax(0, 2fr) auto; gap: 12px; align-items: center;
-  padding: 10px 12px; border-radius: 9px; background: var(--page); border: 1px solid var(--border);
+  display: grid; gap: 10px;
+  padding: 12px 14px; border-radius: 10px; background: var(--page); border: 1px solid var(--border);
 }
 .group-total { background: color-mix(in srgb, var(--water) 9%, var(--page)); border-color: color-mix(in srgb, var(--water) 30%, var(--border)); }
-.group-member-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.group-member-stats { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
-.group-member-stats dt { font-size: 11px; color: var(--muted); }
-.group-member-stats dd { margin: 0; font-family: var(--display); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.group-member-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; flex-wrap: wrap; }
+.group-member-who { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 200px; }
+.group-member-side { display: flex; align-items: center; gap: 10px; flex-shrink: 0; margin-left: auto; }
+.group-member-no-agent { font-size: 12.5px; color: var(--muted); }
+.group-member-stats {
+  margin: 0; padding-top: 9px; border-top: 1px solid var(--border);
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px;
+}
+.group-member-stats > div { min-width: 0; }
+.group-member-stats dt { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group-member-stats dd { margin: 2px 0 0; font-family: var(--display); font-weight: 700; font-size: 14.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .group-member-stats dd.water { color: var(--water); }
 
 /* ---------- agent badges & breakdowns ---------- */
 .agent-pill {
-  display: inline-flex; align-items: center; gap: 5px;
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0;
   padding: 2px 8px 2px 6px; border-radius: 999px;
   font-size: 12px; font-weight: 600; line-height: 1.3;
   color: var(--ink);
@@ -689,8 +697,9 @@ dl.facts dd { margin: 0; }
   border: 1px solid color-mix(in srgb, var(--agent-color, var(--water)) 32%, transparent);
   white-space: nowrap;
 }
+.agent-pill-name { overflow: hidden; text-overflow: ellipsis; }
 .agent-pill .agent-svg { flex-shrink: 0; }
-.agent-pill-meta { color: var(--ink2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.agent-pill-meta { color: var(--ink2); font-weight: 500; font-variant-numeric: tabular-nums; flex-shrink: 0; }
 .agent-pill-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .agent-meta-label { font-size: 11.5px; color: var(--muted); font-weight: 500; }
 .agent-card-meta {
@@ -698,7 +707,7 @@ dl.facts dd { margin: 0; }
   background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border);
 }
 .agent-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.friend-stat-badge { display: flex; align-items: center; margin-top: 2px; min-height: 22px; }
+.friend-stat-badge { display: flex; align-items: center; margin-top: 2px; min-height: 22px; min-width: 0; }
 .group-agents-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   padding: 9px 11px; border-radius: 8px;
@@ -707,9 +716,8 @@ dl.facts dd { margin: 0; }
 .group-member-actions { display: flex; justify-content: flex-end; min-width: 28px; }
 .group-tag { font-weight: 500; font-size: 11.5px; color: var(--muted); margin-left: 4px; }
 .group-tag.owner { color: var(--accent-ink); background: color-mix(in srgb, var(--accent-ink) 13%, transparent); padding: 1px 7px; border-radius: 999px; }
-@media (max-width: 720px) {
-  .group-member { grid-template-columns: 1fr auto; }
-  .group-member-stats { grid-column: 1 / -1; grid-row: 2; }
+@media (max-width: 600px) {
+  .group-member-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .group-side { display: flex; flex-direction: column; gap: 16px; }
 .group-side .card { margin: 0; }
