@@ -5,6 +5,7 @@ import SideMenu from "./SideMenu";
 import { getLang } from "@/lib/lang";
 import { getProfile } from "@/lib/profile";
 import { getPendingInviteCount } from "@/lib/friends";
+import { getPendingGroupInviteCount } from "@/lib/groups";
 import "./app.css";
 
 export default async function AppShell({
@@ -25,7 +26,10 @@ export default async function AppShell({
   if (!session) redirect(`/login?next=${encodeURIComponent(path)}`);
   // the first time: "A little about you" before anything else
   if (!(await getProfile(session.user.id))) redirect(`/welcome?next=${encodeURIComponent(path)}`);
-  const pendingInvites = await getPendingInviteCount(session.user.id).catch(() => 0);
+  const [pendingInvites, pendingGroupInvites] = await Promise.all([
+    getPendingInviteCount(session.user.id).catch(() => 0),
+    getPendingGroupInviteCount(session.user.id).catch(() => 0),
+  ]);
   return (
     <div className="app">
       <SideMenu
@@ -33,6 +37,7 @@ export default async function AppShell({
         email={session.user.email}
         lang={await getLang()}
         pendingInvites={pendingInvites}
+        pendingGroupInvites={pendingGroupInvites}
       />
       <main className={full ? "app-main full" : wide ? "app-main wide" : "app-main"}>{children}</main>
     </div>
