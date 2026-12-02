@@ -17,6 +17,7 @@ export default function robots(): MetadataRoute.Robots {
           "/prompts",
           "/friends",
           "/agent",
+          "/webhook",
           "/account",
           "/about-app",
           "/welcome",
