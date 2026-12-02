@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getSession } from "@/lib/auth";
 import { getLastIngest } from "@/lib/turns";
 import AppShell from "@/components/AppShell";
@@ -5,8 +6,14 @@ import AgentSetup from "./AgentSetup";
 import { getL } from "@/lib/lang";
 import { localeOf } from "@/lib/i18n";
 import { availableDesktopFiles } from "@/lib/agent-desktop";
+import { NO_INDEX } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Webhook",
+  robots: NO_INDEX,
+};
 
 export default async function AgentPage() {
   const session = await getSession();

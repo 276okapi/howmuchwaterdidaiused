@@ -5,13 +5,14 @@ import { getSession } from "@/lib/auth";
 import { getGlobalStats } from "@/lib/global-stats";
 import { localeOf, pick, type Lang } from "@/lib/i18n";
 import { getL } from "@/lib/lang";
+import { NO_INDEX } from "@/lib/seo";
 import MacroTankCard from "./MacroTankCard";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { L } = await getL();
-  return { title: `${L("O aplikacji", "About the app")} · howmuchwaterdidaiused` };
+  return { title: L("O aplikacji", "About the app"), robots: NO_INDEX };
 }
 
 function fmtLitres(l: number, lang: Lang): string {
