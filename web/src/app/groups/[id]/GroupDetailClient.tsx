@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pick, type Lang } from "@/lib/i18n";
 import type { GroupDetail, GroupSearchResult } from "@/lib/groups";
+import { agentInfo } from "@/lib/agent-stats.mjs";
 import { AgentBadge } from "@/components/AgentBadge";
 import VesselMini, { type WaterLevelInput } from "../../friends/VesselMini";
 import { fmtCount, fmtDateTime, fmtDurationLong, fmtHours, fmtLitres, initialsOf } from "../format";
@@ -257,19 +258,15 @@ export default function GroupDetailClient({
               <span className="friend-stat-label">{L("Prompty łącznie", "Prompts in total")}</span>
               <strong className="friend-stat-subval">{fmtCount(g.totals.totalPrompts, lang)}</strong>
             </div>
-            <div className="friend-stat-box">
-              <span className="friend-stat-label">{L("Członkowie", "Members")}</span>
-              <strong className="friend-stat-subval">{g.members.length}</strong>
-            </div>
-            <div className="friend-stat-box">
+            <div className="friend-stat-box" title={g.totals.topAgent ? `${g.totals.topAgent.pct}% (${fmtCount(g.totals.topAgent.prompts, lang)})` : undefined}>
               <span className="friend-stat-label">{L("Najczęstszy agent", "Top agent")}</span>
-              <div className="friend-stat-badge">
-                {g.totals.topAgent ? (
-                  <AgentBadge src={g.totals.topAgent.src} pct={g.totals.topAgent.pct} short />
-                ) : (
-                  <strong className="friend-stat-subval">–</strong>
-                )}
-              </div>
+              <strong className="friend-stat-subval">
+                {g.totals.topAgent ? agentInfo(g.totals.topAgent.src).label : "–"}
+              </strong>
+            </div>
+            <div className="friend-stat-box" title={fmtDurationLong(g.totals.totalActiveSeconds, lang)}>
+              <span className="friend-stat-label">{L("Godziny łącznie", "Total hours")}</span>
+              <strong className="friend-stat-subval">{fmtHours(g.totals.totalActiveSeconds, lang)}</strong>
             </div>
             <div className="friend-stat-box" title={fmtDurationLong(g.totals.streakSeconds, lang)}>
               <span className="friend-stat-label">{L("Pod rząd (maks.)", "Streak (max)")}</span>
@@ -288,7 +285,7 @@ export default function GroupDetailClient({
           )}
         </div>
         <div className="group-hero-vessel friend-card">
-          <VesselMini totalLitres={g.totals.totalLitres} levels={levels} lang={lang} />
+          <VesselMini totalLitres={g.totals.totalLitres} levels={levels} lang={lang} large />
         </div>
       </section>
 
@@ -407,11 +404,12 @@ export default function GroupDetailClient({
                       </div>
                     </div>
                     <div className="group-member-side">
-                      {m.topAgent ? (
-                        <AgentBadge src={m.topAgent.src} pct={m.topAgent.pct} short />
-                      ) : (
-                        <span className="group-member-no-agent">–</span>
-                      )}
+                      <span
+                        className="group-member-agent"
+                        title={m.topAgent ? `${m.topAgent.pct}% (${fmtCount(m.topAgent.prompts, lang)})` : undefined}
+                      >
+                        {m.topAgent ? agentInfo(m.topAgent.src).label : "–"}
+                      </span>
                       <div className="group-member-actions">
                         {isOwner && m.role !== "owner" && (
                           confirm === kickKey ? (
@@ -462,6 +460,10 @@ export default function GroupDetailClient({
                       <dt>{L("W sumie", "Total")}</dt>
                       <dd>{fmtLitres(m.totalLitres, lang)}</dd>
                     </div>
+                    <div title={fmtDurationLong(m.totalActiveSeconds, lang)}>
+                      <dt>{L("Łącznie", "Total time")}</dt>
+                      <dd>{fmtHours(m.totalActiveSeconds, lang)}</dd>
+                    </div>
                     <div title={fmtDurationLong(m.streakSeconds, lang)}>
                       <dt>{L("Pod rząd", "Streak")}</dt>
                       <dd>{fmtHours(m.streakSeconds, lang)}</dd>
@@ -482,11 +484,12 @@ export default function GroupDetailClient({
                   </div>
                 </div>
                 <div className="group-member-side">
-                  {g.totals.topAgent ? (
-                    <AgentBadge src={g.totals.topAgent.src} pct={g.totals.topAgent.pct} short />
-                  ) : (
-                    <span className="group-member-no-agent">–</span>
-                  )}
+                  <span
+                    className="group-member-agent"
+                    title={g.totals.topAgent ? `${g.totals.topAgent.pct}% (${fmtCount(g.totals.topAgent.prompts, lang)})` : undefined}
+                  >
+                    {g.totals.topAgent ? agentInfo(g.totals.topAgent.src).label : "–"}
+                  </span>
                   <div className="group-member-actions" />
                 </div>
               </div>
@@ -506,6 +509,10 @@ export default function GroupDetailClient({
                 <div>
                   <dt>{L("W sumie", "Total")}</dt>
                   <dd>{fmtLitres(g.totals.totalLitres, lang)}</dd>
+                </div>
+                <div title={fmtDurationLong(g.totals.totalActiveSeconds, lang)}>
+                  <dt>{L("Łącznie", "Total time")}</dt>
+                  <dd>{fmtHours(g.totals.totalActiveSeconds, lang)}</dd>
                 </div>
                 <div title={fmtDurationLong(g.totals.streakSeconds, lang)}>
                   <dt>{L("Pod rząd", "Streak")}</dt>
