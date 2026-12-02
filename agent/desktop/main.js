@@ -170,7 +170,7 @@ handle("pair-poll", async () => {
 });
 
 handle("open-site", (_e, page) => {
-  const allowed = ["/dashboard", "/agent", "/account", "/privacy"];
+  const allowed = ["/dashboard", "/webhook", "/agent", "/account", "/privacy"];
   shell.openExternal(state.server + (allowed.includes(page) ? page : "/dashboard")).catch(e => logError("openExternal", e));
 });
 

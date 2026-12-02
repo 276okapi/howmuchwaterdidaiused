@@ -27,6 +27,48 @@ const appSql = readFileSync(path.join(root, "db", "schema.sql"), "utf8")
   .map(s => s.trim())
   .filter(s => s && !/^(--[^\n]*\n?)+$/.test(s));
 
+async function migrateExistingTables() {
+  // Add cw_turn.source and multi-source indexes if upgrading an existing database.
+  const [[col]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cw_turn' AND COLUMN_NAME = 'source'`,
+  );
+  if (Number(col.n) === 0) {
+    await pool.query(
+      "ALTER TABLE cw_turn ADD COLUMN source VARCHAR(32) NOT NULL DEFAULT 'claude-code' AFTER user_id",
+    );
+    await pool.query(
+      `UPDATE cw_turn
+       SET source = COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(data, '$.src')), ''), 'claude-code')`,
+    );
+    console.log("Migracja cw_turn: dodano kolumnę source");
+  }
+
+  const [[uq]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM INFORMATION_SCHEMA.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cw_turn'
+       AND INDEX_NAME = 'uq_cw_turn' AND COLUMN_NAME = 'source'`,
+  );
+  if (Number(uq.n) === 0) {
+    await pool.query(
+      "ALTER TABLE cw_turn DROP INDEX uq_cw_turn, ADD UNIQUE KEY uq_cw_turn (user_id, source, sid, started_at)",
+    );
+    console.log("Migracja cw_turn: zaktualizowano klucz uq_cw_turn");
+  }
+
+  const [[ix]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM INFORMATION_SCHEMA.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cw_turn'
+       AND INDEX_NAME = 'ix_cw_turn_user_source_time'`,
+  );
+  if (Number(ix.n) === 0) {
+    await pool.query(
+      "ALTER TABLE cw_turn ADD KEY ix_cw_turn_user_source_time (user_id, source, started_at)",
+    );
+    console.log("Migracja cw_turn: dodano indeks ix_cw_turn_user_source_time");
+  }
+}
+
 try {
   const { toBeCreated, toBeAdded, runMigrations, compileMigrations } = await getMigrations(authOptions());
   if (dryRun) {
@@ -41,6 +83,7 @@ try {
       console.log("Better Auth: schemat aktualny");
     }
     for (const stmt of appSql) await pool.query(stmt);
+    await migrateExistingTables();
     console.log("Tabele aplikacji: OK");
   }
 } finally {
