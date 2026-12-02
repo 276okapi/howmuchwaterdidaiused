@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pick, type Lang } from "@/lib/i18n";
 import type { GroupDetail, GroupSearchResult } from "@/lib/groups";
+import { AgentBadge } from "@/components/AgentBadge";
 import VesselMini, { type WaterLevelInput } from "../../friends/VesselMini";
-import { fmtCount, fmtDateTime, fmtLitres, initialsOf } from "../format";
+import { fmtCount, fmtDateTime, fmtDurationLong, fmtHours, fmtLitres, initialsOf } from "../format";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -260,7 +261,31 @@ export default function GroupDetailClient({
               <span className="friend-stat-label">{L("Członkowie", "Members")}</span>
               <strong className="friend-stat-subval">{g.members.length}</strong>
             </div>
+            <div className="friend-stat-box">
+              <span className="friend-stat-label">{L("Najczęstszy agent", "Top agent")}</span>
+              <div className="friend-stat-badge">
+                {g.totals.topAgent ? (
+                  <AgentBadge src={g.totals.topAgent.src} pct={g.totals.topAgent.pct} short />
+                ) : (
+                  <strong className="friend-stat-subval">–</strong>
+                )}
+              </div>
+            </div>
+            <div className="friend-stat-box" title={fmtDurationLong(g.totals.streakSeconds, lang)}>
+              <span className="friend-stat-label">{L("Pod rząd (maks.)", "Streak (max)")}</span>
+              <strong className="friend-stat-subval">{fmtHours(g.totals.streakSeconds, lang)}</strong>
+            </div>
           </div>
+          {g.totals.agentBreakdown.length > 0 && (
+            <div className="group-agents-bar">
+              <span className="agent-meta-label">{L("Użycie agentów (overall)", "Agent mix (overall)")}</span>
+              <div className="agent-pill-list">
+                {g.totals.agentBreakdown.map(a => (
+                  <AgentBadge key={a.src} src={a.src} pct={a.pct} />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
         <div className="group-hero-vessel friend-card">
           <VesselMini totalLitres={g.totals.totalLitres} levels={levels} lang={lang} />
@@ -397,6 +422,14 @@ export default function GroupDetailClient({
                       <dt>{L("W sumie", "Total")}</dt>
                       <dd>{fmtLitres(m.totalLitres, lang)}</dd>
                     </div>
+                    <div>
+                      <dt>{L("Agent", "Agent")}</dt>
+                      <dd>{m.topAgent ? <AgentBadge src={m.topAgent.src} pct={m.topAgent.pct} short /> : "–"}</dd>
+                    </div>
+                    <div title={fmtDurationLong(m.streakSeconds, lang)}>
+                      <dt>{L("Pod rząd", "Streak")}</dt>
+                      <dd>{fmtHours(m.streakSeconds, lang)}</dd>
+                    </div>
                   </dl>
                   {isOwner && m.role !== "owner" && (
                     <div className="group-member-actions">
@@ -458,6 +491,14 @@ export default function GroupDetailClient({
                 <div>
                   <dt>{L("W sumie", "Total")}</dt>
                   <dd>{fmtLitres(g.totals.totalLitres, lang)}</dd>
+                </div>
+                <div>
+                  <dt>{L("Agent", "Agent")}</dt>
+                  <dd>{g.totals.topAgent ? <AgentBadge src={g.totals.topAgent.src} pct={g.totals.topAgent.pct} short /> : "–"}</dd>
+                </div>
+                <div title={fmtDurationLong(g.totals.streakSeconds, lang)}>
+                  <dt>{L("Pod rząd", "Streak")}</dt>
+                  <dd>{fmtHours(g.totals.streakSeconds, lang)}</dd>
                 </div>
               </dl>
               <div className="group-member-actions" />

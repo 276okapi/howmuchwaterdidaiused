@@ -16,6 +16,7 @@ ${XDG_DATA_HOME:-~/.local/share}/howmuchwaterdidaiused (Linux).
 """
 import argparse
 import datetime as _dt
+import hashlib
 import json
 import os
 import platform
@@ -28,7 +29,7 @@ import time
 import urllib.error
 import urllib.request
 
-AGENT_VERSION = "1.0.0"
+AGENT_VERSION = "1.1.0"
 APP = "howmuchwaterdidaiused"
 
 # ===== filled in by the site when you download the agent (your account key and the counting rules) =====
@@ -125,6 +126,63 @@ def net_round(x, digits=0):
     return round(x, digits) if digits else int(round(x))
 
 
+def source_signature(root):
+    """Fast metadata signature of all *.jsonl transcripts; avoids parsing/HTTP when unchanged."""
+    if not os.path.isdir(root):
+        return "0|0|0"
+    count = total_bytes = max_ns = 0
+    for dp, _, names in os.walk(root):
+        for n in names:
+            if not n.endswith(".jsonl"):
+                continue
+            try:
+                st = os.stat(os.path.join(dp, n))
+            except OSError:
+                continue
+            count += 1
+            total_bytes += st.st_size
+            ns = getattr(st, "st_mtime_ns", int(st.st_mtime * 1000000000))
+            if ns > max_ns:
+                max_ns = ns
+    return "%d|%d|%d" % (count, total_bytes, max_ns)
+
+
+def anon_project_name(name, projects):
+    if name in projects:
+        return projects[name]
+    anon = "projekt-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:8]
+    projects[name] = anon
+    return anon
+
+
+def utc_day_from_ms(ms):
+    return (_dt.datetime(1970, 1, 1, tzinfo=_dt.timezone.utc) + _dt.timedelta(milliseconds=ms)).strftime("%Y-%m-%d")
+
+
+def compute_day_digests(turn_list):
+    by_day = {}
+    for o in turn_list:
+        src = str(o.get("src") or "claude-code")
+        s_ms = (parse_ticks(o["s"]) - TICKS_EPOCH) // 10000
+        e_ms = (parse_ticks(o["e"]) - TICKS_EPOCH) // 10000
+        day = utc_day_from_ms(s_ms)
+        p_raw = str(o.get("p") or "")
+        p_val = u16cut(p_raw, 120) if u16len(p_raw) > 120 else p_raw
+        x_len = min(u16len(o["x"]), 1000) if isinstance(o.get("x"), str) else 0
+        tw_len = min(u16len(o["tw"]), 4000) if isinstance(o.get("tw"), str) else 0
+        line = "%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%s|%d|%d" % (
+            src, o["sid"], s_ms, e_ms,
+            int(o.get("o") or 0), int(o.get("in") or 0), int(o.get("cr") or 0), int(o.get("cw") or 0),
+            int(o.get("a") or 0), int(o.get("k") or 0), p_val, x_len, tw_len,
+        )
+        by_day.setdefault(day, []).append(line)
+    out = {}
+    for day, lines in by_day.items():
+        lines.sort()
+        out[day] = hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()[:16]
+    return out
+
+
 # ----------------------------------------------------------------------------------------------
 # Messages (Polish / English, from the language of the site you downloaded the agent from)
 # ----------------------------------------------------------------------------------------------
@@ -147,6 +205,13 @@ MSG = {
     "error": ("BŁĄD: {}", "ERROR: {}"),
     "prices_fail": ("Nie udało się pobrać cennika ({}) - używam zapisanych cen.", "Could not download the price list ({}) - using the saved prices."),
     "unknown_models": ("Brak ceny dla modeli: {}", "No price for models: {}"),
+    "no_local_changes": ("Brak zmian lokalnych w transkryptach — pomijam wysyłkę.",
+                         "No local transcript changes — skipping upload."),
+    "already_on_server": ("Dane już są na serwerze (pominięto {} niezmienionych dni) — pomijam wysyłkę.",
+                          "Data already up to date on the server ({} unchanged days skipped) — skipping upload."),
+    "no_new_turns": ("Brak nowych lub zmienionych promptów — pomijam zapytanie HTTP.",
+                     "No new or changed prompts — skipping HTTP request."),
+    "skipped_unchanged": (" (bez zmian {})", " ({} unchanged)"),
 }
 
 
@@ -800,6 +865,18 @@ class Agent:
             return 0
         share_text = cfg.get("shareText") is True
         share_projects = cfg.get("shareProjects") is True
+        state_path = os.path.join(self.work, "stan.json")
+        map_path = os.path.join(self.work, "projekty.json")
+        state = read_json(state_path, {}) or {}
+        sharing_changed = "shareText" in state and ((state.get("shareText") is True) != share_text
+                                                    or (state.get("shareProjects") is True) != share_projects)
+        source_sig = source_signature(projects_dir())
+
+        if (not send_all and not full and not sharing_changed and state.get("lastSync")
+                and state.get("agentVersion") == AGENT_VERSION and state.get("sourceSig") == source_sig):
+            self.log(t("no_local_changes"))
+            return 0
+
         if not os.path.isdir(projects_dir()):
             self.log(t("no_projects", projects_dir()))
 
@@ -807,16 +884,12 @@ class Agent:
         if meta["unknownModels"]:
             self.log("    " + t("unknown_models", ", ".join(meta["unknownModels"])))
 
-        state_path = os.path.join(self.work, "stan.json")
-        map_path = os.path.join(self.work, "projekty.json")
-        state = read_json(state_path, {}) or {}
-        sharing_changed = "shareText" in state and ((state.get("shareText") is True) != share_text
-                                                    or (state.get("shareProjects") is True) != share_projects)
+        has_last_end = bool(state.get("lastEnd"))
         since = None
-        if not send_all and not sharing_changed and state.get("lastEnd"):
+        if not send_all and not sharing_changed and has_last_end:
             since = parse_ticks(state["lastEnd"]) - 2 * TICKS_DAY   # prompts can still grow: resend 2 days
         projects = read_json(map_path, {}) or {}
-        last_end = parse_ticks(state["lastEnd"]) if state.get("lastEnd") else None
+        last_end = parse_ticks(state["lastEnd"]) if has_last_end else None
         send = []
         for o in turns:
             end = parse_ticks(o["e"])
@@ -827,22 +900,68 @@ class Agent:
             if not share_text:
                 o.pop("x", None); o.pop("tw", None)
             if not share_projects:
-                p = o["p"]
-                if p not in projects:
-                    projects[p] = "projekt %d" % (len(projects) + 1)
-                o["p"] = projects[p]
+                o["p"] = anon_project_name(str(o["p"]), projects)
             send.append(o)
         if not share_projects:
             write_json(map_path, projects)
 
         os_name = "macos" if IS_MAC else "linux"
-        accepted = rejected = 0
+        ua = "%s-agent/%s (%s)" % (APP, AGENT_VERSION, os_name)
+
+        def save_state(payload_hash):
+            state["lastSync"] = _dt.datetime.now().astimezone().isoformat()
+            if last_end is not None:
+                state["lastEnd"] = ticks_to_iso(last_end)
+            state["agentVersion"] = AGENT_VERSION
+            state["shareText"] = share_text
+            state["shareProjects"] = share_projects
+            state["sourceSig"] = source_sig
+            state["lastPayloadHash"] = payload_hash
+            write_json(state_path, state)
+
+        server_skipped_days = 0
+        if send and (not has_last_end or send_all):
+            server_days = None
+            state_req = urllib.request.Request(server + "/api/ingest/state", method="GET", headers={
+                "x-api-key": str(cfg["apiKey"]), "user-agent": ua})
+            try:
+                with urllib.request.urlopen(state_req, timeout=20) as r:
+                    state_res = json.loads(r.read().decode("utf-8") or "{}")
+                    if isinstance(state_res.get("days"), dict):
+                        server_days = state_res["days"]
+            except urllib.error.HTTPError as e:
+                if e.code == 401:
+                    raise RuntimeError(t("key_401"))
+            except urllib.error.URLError:
+                pass
+            if server_days:
+                local_days = compute_day_digests(send)
+                filtered = []
+                matched_days = set()
+                for o in send:
+                    day = utc_day_from_ms((parse_ticks(o["s"]) - TICKS_EPOCH) // 10000)
+                    if day in server_days and local_days.get(day) == server_days[day]:
+                        matched_days.add(day)
+                        continue
+                    filtered.append(o)
+                server_skipped_days = len(matched_days)
+                send = filtered
+
+        payload_raw = json.dumps({"shareText": share_text, "shareProjects": share_projects, "turns": send},
+                                 ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        payload_hash = hashlib.sha256(payload_raw.encode("utf-8")).hexdigest()
+        if not send or (not send_all and not sharing_changed and state.get("lastPayloadHash") == payload_hash):
+            save_state(payload_hash)
+            self.log(t("already_on_server", server_skipped_days) if server_skipped_days else t("no_new_turns"))
+            return 0
+
+        accepted = rejected = skipped = 0
         for i in range(0, len(send), 1000):
             body = json.dumps({"turns": send[i:i + 1000], "agent": {"version": AGENT_VERSION, "os": os_name, "source": "claude-code"}},
                               ensure_ascii=False).encode("utf-8")
             req = urllib.request.Request(server + "/api/ingest", data=body, method="POST", headers={
                 "x-api-key": str(cfg["apiKey"]), "content-type": "application/json; charset=utf-8",
-                "user-agent": "%s-agent/%s (%s)" % (APP, AGENT_VERSION, os_name)})
+                "user-agent": ua})
             try:
                 with urllib.request.urlopen(req, timeout=120) as r:
                     res = json.loads(r.read().decode("utf-8") or "{}")
@@ -855,15 +974,12 @@ class Agent:
                 raise RuntimeError(t("send_fail", server, e.reason) + hint)
             accepted += int(res.get("accepted", 0))
             rejected += int(res.get("rejectedCount", 0))
+            skipped += int(res.get("skipped", 0))
 
-        state["lastSync"] = _dt.datetime.now().astimezone().isoformat()
-        if last_end is not None:
-            state["lastEnd"] = ticks_to_iso(last_end)
-        state["agentVersion"] = AGENT_VERSION
-        state["shareText"] = share_text
-        state["shareProjects"] = share_projects
-        write_json(state_path, state)
+        save_state(payload_hash)
         msg = t("sent", len(send), len(turns), accepted)
+        if skipped:
+            msg += t("skipped_unchanged", skipped)
         if rejected:
             msg += t("rejected", rejected)
         self.log(msg)

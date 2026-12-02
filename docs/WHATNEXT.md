@@ -124,3 +124,28 @@ Przykładowe żądanie wysyłane cyklicznie przez lokalnego agenta na endpoint P
     "estimated_water_ml": 412.5
   }
 }
+
+
+6. Planowane i wdrożone usprawnienia synchronizacji oraz deduplikacji
+
+Poniższe rozszerzenia działają w agentach (`agent/windows/sync.ps1`, `agent/unix/howmuchwaterdidaiused.py`) oraz na backendzie (`web/src/app/api/ingest/route.ts`, `web/src/app/api/ingest/state/route.ts`, `web/src/lib/turns.ts`, `web/src/lib/turn-sync.mjs`):
+
+6.1. Pomijanie zapytań HTTP przy braku lokalnych zmian (ZAIMPLEMENTOWANE)
+
+Obecnie cykliczny agent (`sync.ps1`) przy każdym wybudzeniu przelicza ostatnie 2 dni (okno od `lastEnd - 2 dni` w `stan.json`) i wysyła je na `POST /api/ingest`, nawet jeśli użytkownik nie prowadził w tym czasie żadnej nowej sesji z AI.
+
+Założenia wdrożenia:
+- Szybki pre-check plików transkryptów (`~/.claude/projects/**/*.jsonl`): zapis w `stan.json` maksymalnego `LastWriteTimeUtc` oraz sumarycznego rozmiaru / liczby plików; jeśli od ostatniej udanej synchronizacji żaden plik nie zmienił rozmiaru ani czasu modyfikacji, agent kończy pracę natychmiast (0 uruchomień parsera i 0 zapytań HTTP).
+- Druga linia ochrony (hash payloadu): jeśli plik został tylko dotknięty lub znormalizowany, przed wykonaniem `POST /api/ingest` agent wylicza SHA-256 ze zserializowanych tur zakwalifikowanych do wysyłki i porównuje z `lastPayloadHash` w `stan.json`. Identyczny hash = brak wysyłki.
+
+6.2. Ochrona przed duplikatami i zbędną wysyłką po odinstalowaniu/reinstalacji agenta (ZAIMPLEMENTOWANE)
+
+Podczas odinstalowania na Windows (`Setup.cs`) usuwany jest folder `%LOCALAPPDATA%\howmuchwaterdidaiused` (w tym `stan.json` i `projekty.json`). Po ponownej instalacji agent nie ma lokalnego stanu.
+
+Wdrożone mechanizmy:
+- Klucz unikalny w bazie (`cw_turn`: `UNIQUE KEY uq_cw_turn (user_id, sid, started_at)`) oraz porównywanie kanonicznego JSON-a w `upsertTurns`: niezmienione tury nie powodują nawet zapisu `UPDATE` ani zmiany `updated_at`, a duplikaty w obrębie jednej paczki są odfiltrowywane przed zapisem.
+- Deterministyczna anonimizacja projektów: zamiast sekwencyjnego licznika dla nowych wpisów używany jest skrót `projekt-<8 znaków SHA-256>` (przy zachowaniu ewentualnych starych mapowań w `projekty.json`), dzięki czemu po reinstalacji nazwy zanonimizowanych projektów są identyczne.
+- Uzgadnianie stanu z serwerem (`GET /api/ingest/state`): zwraca dzienne skróty (`days` — SHA-256 po dacie UTC); agent po reinstalacji (brak `lastEnd` w `stan.json`) lub z `-All` pomija dni już w pełni zgodne na serwerze i wysyła wyłącznie brakujące lub zmienione dni.
+
+6.3. Dalsze kierunki (opcjonalne)
+- Opcjonalna kolumna/indeks `payload_hash` w `cw_turn`, jeśli baza urośnie na tyle, że porównanie kanonicznego JSON-a w obrębie okna `[min(s), max(s)]` okaże się zbyt kosztowne.

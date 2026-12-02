@@ -5,15 +5,18 @@
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { PoolConnection } from "mysql2/promise";
 import { getPool } from "./db.mjs";
+import { buildAgentBreakdown, computeMaxStreakSeconds } from "./agent-stats.mjs";
 import {
   addDay,
   clampTzOffset,
   displayName,
   emptyStats,
+  fetchAgentUsage,
   fetchDailyUsage,
   isValidEmail,
   localTodayKey,
   normalizeEmail,
+  type AgentCount,
   type DailyUsage,
   type UsageStats,
 } from "./friends";
@@ -42,6 +45,9 @@ export type GroupSummary = UsageStats & {
   memberCount: number;
   createdByName: string;
   createdAt: string;
+  topAgent: AgentCount | null;
+  agentBreakdown: AgentCount[];
+  streakSeconds: number;
 };
 
 export type GroupInvite = {
@@ -64,6 +70,8 @@ export type GroupMemberStats = UsageStats & {
   role: GroupRole;
   joinedAt: string;
   isMe: boolean;
+  topAgent: AgentCount | null;
+  streakSeconds: number;
 };
 
 export type GroupPendingMember = {
@@ -90,7 +98,12 @@ export type GroupDetail = {
   role: GroupRole;
   createdByName: string;
   createdAt: string;
-  totals: UsageStats;
+  totals: UsageStats & {
+    topAgent: AgentCount | null;
+    agentBreakdown: AgentCount[];
+    todayAgentBreakdown: AgentCount[];
+    streakSeconds: number;
+  };
   members: GroupMemberStats[];
   /** pending invitations, visible to the owner only */
   pending: GroupPendingMember[];
@@ -393,6 +406,57 @@ function sumStats(userIds: string[], byUser: Map<string, DailyUsage[]>, todayKey
   return st;
 }
 
+type TurnWindow = { startMs: number; activeS: number; segs?: [number, number][] | null };
+
+async function fetchTurnWindowsByUser(userIds: string[]): Promise<Map<string, TurnWindow[]>> {
+  const byUser = new Map<string, TurnWindow[]>();
+  if (!userIds.length) return byUser;
+  const [rows] = await getPool().query<RowDataPacket[]>(
+    `SELECT
+       user_id,
+       started_at,
+       COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.a')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.a') AS UNSIGNED) END, 0) AS active_s,
+       JSON_EXTRACT(data, '$.g') AS segs
+     FROM cw_turn
+     WHERE user_id IN (?)
+     ORDER BY started_at`,
+    [userIds],
+  );
+  for (const r of rows) {
+    const uid = String(r.user_id);
+    const startMs = r.started_at instanceof Date ? r.started_at.getTime() : Date.parse(String(r.started_at));
+    let segs: [number, number][] | null = null;
+    if (r.segs) {
+      const parsed = typeof r.segs === "string" ? JSON.parse(r.segs) : r.segs;
+      if (Array.isArray(parsed)) segs = parsed;
+    }
+    const item: TurnWindow = { startMs, activeS: Number(r.active_s ?? 0), segs };
+    const list = byUser.get(uid);
+    if (list) list.push(item);
+    else byUser.set(uid, [item]);
+  }
+  return byUser;
+}
+
+function mergeGroupAgentBreakdown(userIds: string[], byUser: Map<string, Map<string, number>>): AgentCount[] {
+  const merged = new Map<string, number>();
+  for (const uid of userIds) {
+    for (const [src, n] of byUser.get(uid) ?? []) {
+      merged.set(src, (merged.get(src) ?? 0) + n);
+    }
+  }
+  return buildAgentBreakdown(merged) as AgentCount[];
+}
+
+function groupStreakSeconds(userIds: string[], windowsByUser: Map<string, TurnWindow[]>): number {
+  const combined: TurnWindow[] = [];
+  for (const uid of userIds) {
+    const list = windowsByUser.get(uid);
+    if (list) combined.push(...list);
+  }
+  return computeMaxStreakSeconds(combined);
+}
+
 function groupBy(rows: DailyUsage[]): Map<string, DailyUsage[]> {
   const m = new Map<string, DailyUsage[]>();
   for (const r of rows) {
@@ -450,12 +514,18 @@ export async function getGroupsOverview(userId: string, tzOffsetMin?: number | n
   }
 
   const allUsers = [...new Set(mem.map(r => String(r.user_id)))];
-  const byUser = groupBy(await fetchDailyUsage(allUsers, tz));
+  const [dailyRows, agentUsage, windowsByUser] = await Promise.all([
+    fetchDailyUsage(allUsers, tz),
+    fetchAgentUsage(allUsers, tz),
+    fetchTurnWindowsByUser(allUsers),
+  ]);
+  const byUser = groupBy(dailyRows);
   const todayKey = localTodayKey(tz);
 
   const groups: GroupSummary[] = mine.map(r => {
     const gid = Number(r.id);
     const users = membersOf.get(gid) ?? [];
+    const agentBreakdown = mergeGroupAgentBreakdown(users, agentUsage.overallByUser);
     return {
       id: gid,
       name: String(r.name),
@@ -465,6 +535,9 @@ export async function getGroupsOverview(userId: string, tzOffsetMin?: number | n
       createdByName: displayName(r.creator_name, String(r.creator_email)),
       createdAt: iso(r.created_at),
       ...sumStats(users, byUser, todayKey),
+      topAgent: agentBreakdown[0] ?? null,
+      agentBreakdown,
+      streakSeconds: groupStreakSeconds(users, windowsByUser),
     };
   });
   groups.sort((a, b) => b.todayLitres - a.todayLitres || b.totalLitres - a.totalLitres || a.name.localeCompare(b.name));
@@ -501,11 +574,17 @@ export async function getGroupDetail(
     [groupId],
   );
   const userIds = mr.map(r => String(r.user_id));
-  const byUser = groupBy(await fetchDailyUsage(userIds, tz));
+  const [dailyRows, agentUsage, windowsByUser] = await Promise.all([
+    fetchDailyUsage(userIds, tz),
+    fetchAgentUsage(userIds, tz),
+    fetchTurnWindowsByUser(userIds),
+  ]);
+  const byUser = groupBy(dailyRows);
   const todayKey = localTodayKey(tz);
 
   const members: GroupMemberStats[] = mr.map(r => {
     const uid = String(r.user_id);
+    const memberAgents = buildAgentBreakdown(agentUsage.overallByUser.get(uid)) as AgentCount[];
     return {
       memberId: Number(r.id),
       userId: uid,
@@ -515,6 +594,8 @@ export async function getGroupDetail(
       joinedAt: iso(r.created_at),
       isMe: uid === userId,
       ...sumStats([uid], byUser, todayKey),
+      topAgent: memberAgents[0] ?? null,
+      streakSeconds: groupStreakSeconds([uid], windowsByUser),
     };
   });
   members.sort((a, b) => b.todayLitres - a.todayLitres || b.totalLitres - a.totalLitres || a.name.localeCompare(b.name));
@@ -558,6 +639,9 @@ export async function getGroupDetail(
     createdAt: iso(r.created_at),
   }));
 
+  const totalsAgents = mergeGroupAgentBreakdown(userIds, agentUsage.overallByUser);
+  const totalsTodayAgents = mergeGroupAgentBreakdown(userIds, agentUsage.todayByUser);
+
   return {
     id: Number(g.id),
     name: String(g.name),
@@ -565,7 +649,13 @@ export async function getGroupDetail(
     role,
     createdByName: displayName(g.creator_name, String(g.creator_email)),
     createdAt: iso(g.created_at),
-    totals: sumStats(userIds, byUser, todayKey),
+    totals: {
+      ...sumStats(userIds, byUser, todayKey),
+      topAgent: totalsAgents[0] ?? null,
+      agentBreakdown: totalsAgents,
+      todayAgentBreakdown: totalsTodayAgents,
+      streakSeconds: groupStreakSeconds(userIds, windowsByUser),
+    },
     members,
     pending,
     events,

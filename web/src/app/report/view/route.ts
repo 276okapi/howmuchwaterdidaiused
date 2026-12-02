@@ -40,7 +40,8 @@ body.fit .dash-row{display:contents}
 body.fit .dash-row>.card,body.fit #viewDash>.card:has(#projTbl){height:clamp(250px,33vh,440px);overflow:hidden}
 body.fit #viewDash>.card:has(#projTbl){order:1}
 body.fit #viewDash>.card:has(#projTbl) .table-wrap{flex:1;min-height:0;overflow:auto}
-body.fit #viewDash>.card:has(#bars){order:2;grid-column:1/-1;height:clamp(240px,34vh,520px)}
+body.fit #agentsCard{order:2;grid-column:1/-1}
+body.fit #viewDash>.card:has(#bars){order:3;grid-column:1/-1;height:clamp(240px,34vh,520px)}
 body.fit #bars{flex:1;min-height:120px;position:relative}
 body.fit #bars>svg{position:absolute;inset:0;width:100%;height:100%}
 body.fit #waterNote{display:none}
