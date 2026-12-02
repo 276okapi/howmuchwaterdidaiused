@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentInfo, buildAgentBreakdown, computeMaxStreakSeconds } from "../src/lib/agent-stats.mjs";
+import { agentInfo, buildAgentBreakdown, computeMaxStreakSeconds, computeTotalActiveSeconds } from "../src/lib/agent-stats.mjs";
 
 test("agentInfo resolves known and fallback agent metadata", () => {
   assert.equal(agentInfo("claude-code").label, "Claude Code");
@@ -31,4 +31,9 @@ test("computeMaxStreakSeconds bridges <=30m gaps, breaks on >30m, and ignores ov
     { startMs: t0 + 3.25 * h, segs: [[0, 1800], [36000, 36600]] },
   ];
   assert.equal(computeMaxStreakSeconds(rows), 9000);
+});
+
+test("computeTotalActiveSeconds sums positive active durations", () => {
+  assert.equal(computeTotalActiveSeconds([{ activeS: 120 }, { a: 480 }, { activeS: -5 }, {}]), 600);
+  assert.equal(computeTotalActiveSeconds([]), 0);
 });
