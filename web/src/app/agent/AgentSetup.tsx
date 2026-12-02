@@ -14,14 +14,6 @@ const UNIX_HOME: Record<"macos" | "linux", string> = {
   linux: "~/.local/share/howmuchwaterdidaiused/howmuchwaterdidaiused.py",
 };
 
-const SOURCES = [
-  { name: "Claude Code", ready: true },
-  { name: "OpenAI Codex CLI", ready: false },
-  { name: "Gemini CLI", ready: false },
-  { name: "Cursor", ready: false },
-  { name: "GitHub Copilot", ready: false },
-];
-
 const I = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 export type DesktopDownload = { file: string; os: "macos" | "linux"; label: string };
@@ -88,18 +80,6 @@ export default function AgentSetup({ lang, desktop }: { lang: Lang; desktop: Des
             ))}
           </div>
         </div>
-        <div>
-          <h2>{L("Źródło danych", "Data source")}</h2>
-          <ul className="sources">
-            {SOURCES.map(s => (
-              <li key={s.name} className={s.ready ? "" : "off"}>
-                <span className="check" aria-hidden>{s.ready ? "✓" : ""}</span>
-                {s.name}
-                {!s.ready && <small>{L("wkrótce", "soon")}</small>}
-              </li>
-            ))}
-          </ul>
-        </div>
       </section>
       <DataScope mode={tab} unix={unix} L={L} />
       </aside>
@@ -144,8 +124,8 @@ export default function AgentSetup({ lang, desktop }: { lang: Lang; desktop: Des
               <h3>{L("Wybierz opcje i kliknij Zainstaluj", "Pick the options and click Install")}</h3>
               <p>
                 {L(
-                  "Źródło danych, jak często wysyłać dane i co udostępniasz. Instalator ustawia wysyłanie w tle i od razu wysyła pierwsze dane. Ustawienia zmienisz później z menu Start: „howmuchwaterdidaiused”.",
-                  "The data source, how often to send data and what you share. The installer sets up sending in the background and sends the first data right away. Change the settings later from the Start menu: “howmuchwaterdidaiused”.",
+                  "Źródła danych, jak często wysyłać dane i co udostępniasz. Instalator ustawia wysyłanie w tle i od razu wysyła pierwsze dane. Ustawienia zmienisz później z menu Start: „howmuchwaterdidaiused”.",
+                  "Which data sources to track, how often to send data, and what you share. The installer sets up sending in the background and sends the first data right away. Change the settings later from the Start menu: “howmuchwaterdidaiused”.",
                 )}
               </p>
             </li>

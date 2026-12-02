@@ -4,7 +4,7 @@
 // x / tw (prompt text) and real project names arrive only if the user agreed in the installer.
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { MAX_TURNS_PER_REQUEST, sanitizeTurn, upsertTurns, type Turn } from "@/lib/turns";
+import { MAX_TURNS_PER_REQUEST, normalizeSource, sanitizeTurn, upsertTurns, type Turn } from "@/lib/turns";
 
 export const dynamic = "force-dynamic";
 
@@ -31,16 +31,18 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Treść żądania to nie JSON" }, { status: 400 });
   }
-  const list = (body as { turns?: unknown })?.turns;
+  const payload = body as { turns?: unknown; agent?: { source?: unknown } };
+  const list = payload?.turns;
   if (!Array.isArray(list)) return NextResponse.json({ error: "Brak tablicy turns" }, { status: 400 });
   if (list.length > MAX_TURNS_PER_REQUEST) {
     return NextResponse.json({ error: `Maksymalnie ${MAX_TURNS_PER_REQUEST} wierszy na żądanie` }, { status: 413 });
   }
 
+  const defaultSource = normalizeSource(payload?.agent?.source, "claude-code") ?? "claude-code";
   const ok: Turn[] = [];
   const rejected: { index: number; reason: string }[] = [];
   list.forEach((raw, index) => {
-    const t = sanitizeTurn(raw);
+    const t = sanitizeTurn(raw, defaultSource);
     if (typeof t === "string") rejected.push({ index, reason: t });
     else ok.push(t);
   });

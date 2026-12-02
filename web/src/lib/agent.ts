@@ -5,26 +5,41 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-export const AGENT_VERSION = "1.0.0";
+export const AGENT_VERSION = "1.1.0";
 export const SETUP_EXE = "howmuchwaterdidaiused-setup.exe";
 /** The agent for macOS and Linux: one Python file, with the key and the counting rules written in by the site. */
 export const UNIX_AGENT = "howmuchwaterdidaiused.py";
 /** Marker after which the site appends {server, apiKey} to the installer (read by Setup.cs). */
 export const CONFIG_MARKER = "#AIWT-CONFIG#";
 
-/** Agent files, in the order shown in the manual setup. */
+/** Core agent files, in the order shown in the manual setup. */
 export const WINDOWS_FILES = [
   { name: "sync.ps1", about: "liczy statystyki, anonimizuje i wysyła je na stronę" },
-  { name: "build-report.ps1", about: "liczenie statystyk z transkryptów Claude Code" },
+  { name: "build-report.ps1", about: "wspólny rdzeń liczący statystyki i koszty" },
   { name: "register-task.ps1", about: "ustawia wysyłanie w Harmonogramie zadań (opcjonalnie)" },
   { name: "reguly.json", about: "reguły wykrywania poprawek" },
   { name: "woda.json", about: "przelicznik wody" },
   { name: "ceny.json", about: "ceny modeli (webhook aktualizuje je sam)" },
 ] as const;
 
-export type AgentFileName = (typeof WINDOWS_FILES)[number]["name"] | typeof UNIX_AGENT;
+/** On-demand source adapters: downloaded by the orchestrator only for sources selected by the user. */
+export const SOURCE_ADAPTERS = [
+  { id: "claude-code", name: "Claude Code", windowsFile: "source-claude-code.ps1", ready: true },
+  { id: "codex", name: "OpenAI Codex CLI", windowsFile: "source-codex.ps1", ready: true },
+  { id: "antigravity", name: "Antigravity", windowsFile: "source-antigravity.ps1", ready: true },
+  { id: "cursor", name: "Cursor", windowsFile: "source-cursor.ps1", ready: true },
+] as const;
+
+export type AgentFileName =
+  | (typeof WINDOWS_FILES)[number]["name"]
+  | (typeof SOURCE_ADAPTERS)[number]["windowsFile"]
+  | typeof UNIX_AGENT;
+
 // the Python agent too: the desktop app (macOS / Linux) takes the newest one from the site
-export const isAgentFile = (n: string): n is AgentFileName => n === UNIX_AGENT || WINDOWS_FILES.some(f => f.name === n);
+export const isAgentFile = (n: string): n is AgentFileName =>
+  n === UNIX_AGENT ||
+  WINDOWS_FILES.some(f => f.name === n) ||
+  SOURCE_ADAPTERS.some(s => s.windowsFile === n);
 
 // in a repository checkout (local development) the sources are read directly, so edits show up
 // without restarting; on the hosting only the copies in agent-dist/ exist
@@ -36,6 +51,10 @@ const REPO_SOURCES: Record<string, string> = {
   "reguly.json": "report/reguly.json",
   "woda.json": "report/woda.json",
   "ceny.json": "report/ceny.json",
+  "source-claude-code.ps1": "agent/windows/sources/source-claude-code.ps1",
+  "source-codex.ps1": "agent/windows/sources/source-codex.ps1",
+  "source-antigravity.ps1": "agent/windows/sources/source-antigravity.ps1",
+  "source-cursor.ps1": "agent/windows/sources/source-cursor.ps1",
   [UNIX_AGENT]: `agent/unix/${UNIX_AGENT}`,
 };
 
