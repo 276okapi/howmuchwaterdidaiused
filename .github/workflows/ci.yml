@@ -55,7 +55,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      - run: node --test tests/turn-sync.test.mjs
+      - run: node --test tests/*.test.mjs
       # prebuild runs copy-shared.mjs, so this also checks that report/ and agent/ files are where it expects
       - run: npm run build
       - name: Shared files copied

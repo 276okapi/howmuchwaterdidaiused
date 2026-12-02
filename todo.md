@@ -1,4 +1,4 @@
-1. Zbadać dlaczego po przejściu w zakładkę /days/ wyświetla sie biały ekran na głównej zawartosci strony czasami, mimo zmieniania zakładek i refreshuje go dopiero wejscie w pulpit i refresh (refresh na /days nic nie daje)
+1. [x] Zbadać i naprawić biały ekran na `/days/` (`ReportFrame.tsx` zmieniał hash na `about:blank` przed załadowaniem `/report/view`, przerywając pobieranie iframe; dodana blokada do `onLoad` i normalizacja ścieżek z `/`)
 2. dodac statystyki dla usera w dniach, pulpicie rankingu jakich agentow jak czesto uzywa overall / danego dnia, Dodac z ikonkmai danego agenta by ladnie to wygladalo
 3. dodac do grup by bylo info o najczesciej uzywanym agencie overall i o ilosci godzin dzialania agenta pod rzad
 4. [x] Patch Windows Harmonogramu zadań: uruchamianie `sync.ps1` przez `wscript.exe` + `sync-hidden.vbs`, żeby nie migało okno PowerShell/CMD (`agent/windows/register-task.ps1`)
