@@ -2,6 +2,7 @@
 // so a missing translation is easy to spot. Safe to import in client components.
 export type Lang = "pl" | "en";
 export const LANG_COOKIE = "lang";
+export const LANG_KEY = "promptStatsLang";
 export type L = <T>(pl: T, en: T) => T;
 
 export const isLang = (v: unknown): v is Lang => v === "pl" || v === "en";

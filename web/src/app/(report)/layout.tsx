@@ -1,5 +1,6 @@
 // /dashboard, /days and /prompts share this layout, so the report frame stays loaded
 // while the menu switches between its views.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { getTurns } from "@/lib/turns";
@@ -7,8 +8,14 @@ import AppShell from "@/components/AppShell";
 import ReportFrame from "./ReportFrame";
 import EmptyGlass from "./EmptyGlass";
 import { getL } from "@/lib/lang";
+import { NO_INDEX } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { L } = await getL();
+  return { title: L("Raport", "Report"), robots: NO_INDEX };
+}
 
 export default async function ReportLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();

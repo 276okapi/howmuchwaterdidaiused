@@ -4,11 +4,23 @@ import PublicShell from "@/components/PublicShell";
 import { getSession } from "@/lib/auth";
 import { getL } from "@/lib/lang";
 import type { L as LFn } from "@/lib/i18n";
+import { APP_NAME } from "@/lib/brand.mjs";
+import { jsonLdScript, seoCopy, siteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
-  const { L } = await getL();
-  return { title: `${L("Co znajdziesz po zalogowaniu", "What you get after signing in")} · howmuchwaterdidaiused` };
+  const { lang } = await getL();
+  const copy = seoCopy(lang);
+  return {
+    title: copy.aboutTitle,
+    description: copy.aboutDesc,
+    alternates: { canonical: "/about" },
+    openGraph: {
+      title: `${copy.aboutTitle} · ${APP_NAME}`,
+      description: copy.aboutDesc,
+      url: "/about",
+    },
+  };
 }
 
 const I = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -69,10 +81,28 @@ const features = (L: LFn) => [
 
 export default async function AboutPage() {
   const session = await getSession().catch(() => null);
-  const { L } = await getL();
+  const { lang, L } = await getL();
+  const copy = seoCopy(lang);
+  const origin = siteUrl().origin;
   const FEATURES = features(L);
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: APP_NAME,
+    url: `${origin}/about`,
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Windows, macOS, Linux",
+    inLanguage: lang === "en" ? "en" : "pl",
+    description: copy.aboutDesc,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "PLN" },
+    author: [
+      { "@type": "Person", name: "Jakub Sikora", url: "https://sikorajakub.pl/" },
+      { "@type": "Person", name: "Piotr Sokolski", url: "https://asujamuto.pl/" },
+    ],
+  };
   return (
     <PublicShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />
       <section className="about-hero">
         <h1>{L("Ile wody zużyła Twoja praca z AI?", "How much water did your AI work use?")}</h1>
         <p>

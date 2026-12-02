@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { getProfile } from "@/lib/profile";
 import { getL } from "@/lib/lang";
+import { NO_INDEX } from "@/lib/seo";
 import AuthShell from "../AuthShell";
 import WelcomeForm from "./WelcomeForm";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { L } = await getL();
-  return { title: `${L("Kilka słów o Tobie", "A little about you")} · howmuchwaterdidaiused` };
+  return { title: L("Kilka słów o Tobie", "A little about you"), robots: NO_INDEX };
 }
 
 // only same-site paths after saving
