@@ -6,14 +6,16 @@
 CREATE TABLE IF NOT EXISTS cw_turn (
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id     VARCHAR(36)     NOT NULL,
+  source      VARCHAR(32)     NOT NULL DEFAULT 'claude-code',
   sid         VARCHAR(64)     NOT NULL,
   started_at  DATETIME(3)     NOT NULL,
   data        JSON            NOT NULL,
   created_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
-  UNIQUE KEY uq_cw_turn (user_id, sid, started_at),
+  UNIQUE KEY uq_cw_turn (user_id, source, sid, started_at),
   KEY ix_cw_turn_user_time (user_id, started_at),
+  KEY ix_cw_turn_user_source_time (user_id, source, started_at),
   CONSTRAINT fk_cw_turn_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
 ) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
 

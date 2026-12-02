@@ -15,6 +15,7 @@
 // z której pobrano instalator (lang w konfiguracji), a bez niego język systemu.
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net;
@@ -26,10 +27,11 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 [assembly: AssemblyTitle("howmuchwaterdidaiused - instalator webhooka")]
 [assembly: AssemblyProduct("howmuchwaterdidaiused")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace Howmuchwaterdidaiused
 {
@@ -43,7 +45,7 @@ namespace Howmuchwaterdidaiused
     static class Program
     {
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             // any unexpected error is shown and written to %TEMP%\howmuchwaterdidaiused-setup.log
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
@@ -51,7 +53,49 @@ namespace Howmuchwaterdidaiused
             AppDomain.CurrentDomain.UnhandledException += delegate (object s, UnhandledExceptionEventArgs e) { Fatal(e.ExceptionObject as Exception); };
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+
+            bool uninstall = false, quiet = false;
+            if (args != null)
+            {
+                foreach (string a in args)
+                {
+                    if (string.Equals(a, "--uninstall", StringComparison.OrdinalIgnoreCase)) uninstall = true;
+                    if (string.Equals(a, "--quiet", StringComparison.OrdinalIgnoreCase)) quiet = true;
+                }
+            }
+            if (uninstall)
+            {
+                RunUninstallCli(quiet);
+                return;
+            }
+
             Application.Run(new SetupForm());
+        }
+
+        static void RunUninstallCli(bool quiet)
+        {
+            Dictionary<string, object> installed = Agent.InstalledConfig();
+            string lang = Agent.Str(installed, "lang");
+            Tr.En = lang == null || lang == "en";
+            if (!quiet)
+            {
+                var answer = MessageBox.Show(
+                    Tr.T("Odinstalować webhook howmuchwaterdidaiused? Zadanie w Harmonogramie i folder webhooka zostaną usunięte.\n\n"
+                    + "Dane wysłane wcześniej zostają na Twoim koncie, a klucz możesz wymienić na stronie (Konto).",
+                    "Uninstall howmuchwaterdidaiused webhook? The Task Scheduler task and the webhook folder will be removed.\n\n"
+                    + "Data sent earlier stays in your account, and you can replace the key on the site (Account)."),
+                    "howmuchwaterdidaiused", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (answer != DialogResult.Yes) return;
+            }
+            string error = null;
+            try { Agent.Uninstall(); } catch (Exception ex) { error = ex.Message; Log("BŁĄD deinstalacji: " + ex); }
+            if (!quiet)
+            {
+                MessageBox.Show(
+                    error == null ? Tr.T("Webhook został odinstalowany.", "The webhook has been uninstalled.")
+                                  : Tr.T("Nie udało się odinstalować:", "Could not uninstall:") + "\n\n" + error,
+                    "howmuchwaterdidaiused", MessageBoxButtons.OK, error == null ? MessageBoxIcon.Information : MessageBoxIcon.Error);
+            }
         }
 
         public static string LogPath
@@ -73,12 +117,28 @@ namespace Howmuchwaterdidaiused
         }
     }
 
+    class SourceDef
+    {
+        public string Id;
+        public string Name;
+        public string FileName;
+        public Func<bool> Detect;
+    }
+
     static class Agent
     {
         public const string CONFIG_MARKER = "#AIWT-CONFIG#";
         public const string TASK_NAME = "howmuchwaterdidaiused";
-        // files of the agent, downloaded from <server>/api/agent/file/<name>
-        public static readonly string[] FILES = { "sync.ps1", "build-report.ps1", "register-task.ps1", "reguly.json", "woda.json", "ceny.json" };
+        public const string UNINSTALL_REG_KEY = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\howmuchwaterdidaiused";
+        // core files of the agent, downloaded from <server>/api/agent/file/<name>
+        public static readonly string[] CORE_FILES = { "sync.ps1", "build-report.ps1", "register-task.ps1", "reguly.json", "woda.json", "ceny.json" };
+        public static readonly SourceDef[] SOURCES = new SourceDef[]
+        {
+            new SourceDef { Id = "claude-code", Name = "Claude Code", FileName = "source-claude-code.ps1", Detect = delegate { return Directory.Exists(ClaudeDir); } },
+            new SourceDef { Id = "codex", Name = "OpenAI Codex CLI", FileName = "source-codex.ps1", Detect = delegate { return Directory.Exists(CodexDir); } },
+            new SourceDef { Id = "antigravity", Name = "Antigravity", FileName = "source-antigravity.ps1", Detect = delegate { return Directory.Exists(AntigravityDir); } },
+            new SourceDef { Id = "cursor", Name = "Cursor", FileName = "source-cursor.ps1", Detect = delegate { return File.Exists(CursorDb); } }
+        };
         public static readonly string[] INTERVALS = { "30m", "1h", "6h", "1d" };
         public static string IntervalLabel(int i)
         {
@@ -101,7 +161,43 @@ namespace Howmuchwaterdidaiused
         }
         public static string ClaudeDir
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "projects"); }
+            get
+            {
+                string custom = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
+                return !string.IsNullOrEmpty(custom)
+                    ? Path.Combine(custom, "projects")
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "projects");
+            }
+        }
+        public static string CodexDir
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex", "sessions"); }
+        }
+        public static string AntigravityDir
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini", "antigravity", "brain"); }
+        }
+        public static string CursorDb
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Cursor", "User", "globalStorage", "state.vscdb"); }
+        }
+
+        public static string[] DefaultSources(Dictionary<string, object> installed)
+        {
+            var list = new List<string>();
+            object raw;
+            if (installed != null && installed.TryGetValue("sources", out raw) && raw is IEnumerable)
+            {
+                foreach (object o in (IEnumerable)raw)
+                {
+                    string s = o == null ? null : Convert.ToString(o);
+                    if (!string.IsNullOrEmpty(s)) list.Add(s);
+                }
+            }
+            if (list.Count > 0) return list.ToArray();
+            foreach (SourceDef sd in SOURCES) if (sd.Detect()) list.Add(sd.Id);
+            if (list.Count == 0) list.Add("claude-code");
+            return list.ToArray();
         }
 
         static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
@@ -146,14 +242,26 @@ namespace Howmuchwaterdidaiused
             return d != null && d.TryGetValue(key, out v) && v is bool && (bool)v;
         }
 
-        /// <summary>Downloads the current agent files from the site into the install folder.</summary>
-        public static void DownloadFiles(string server)
+        /// <summary>Downloads the core agent files and ONLY the selected source adapters from the site.</summary>
+        public static void DownloadFiles(string server, string[] selectedSources)
         {
             Directory.CreateDirectory(InstallDir);
             ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
+            var toDownload = new List<string>(CORE_FILES);
+            var selectedSet = new HashSet<string>(selectedSources, StringComparer.OrdinalIgnoreCase);
+            foreach (SourceDef sd in SOURCES)
+            {
+                if (selectedSet.Contains(sd.Id)) toDownload.Add(sd.FileName);
+                else
+                {
+                    string oldAdapter = Path.Combine(InstallDir, sd.FileName);
+                    try { if (File.Exists(oldAdapter)) File.Delete(oldAdapter); } catch (Exception) { }
+                }
+            }
+
             using (var wc = new WebClient())
             {
-                foreach (string name in FILES)
+                foreach (string name in toDownload)
                 {
                     string target = Path.Combine(InstallDir, name);
                     // the price history is only seeded: the agent keeps it up to date itself
@@ -170,13 +278,13 @@ namespace Howmuchwaterdidaiused
             }
         }
 
-        public static void WriteConfig(string server, string apiKey, string interval, bool shareText, bool shareProjects)
+        public static void WriteConfig(string server, string apiKey, string[] sources, string interval, bool shareText, bool shareProjects)
         {
             // the chosen language is kept, so the installer opens in it next time (from the Start menu)
             var cfg = new Dictionary<string, object>();
             cfg["server"] = server;
             cfg["apiKey"] = apiKey;
-            cfg["sources"] = new[] { "claude-code" };
+            cfg["sources"] = sources;
             cfg["interval"] = interval;
             cfg["shareText"] = shareText;
             cfg["shareProjects"] = shareProjects;
@@ -214,8 +322,8 @@ namespace Howmuchwaterdidaiused
             return "";
         }
 
-        /// <summary>Keeps a copy of the installer in the install folder with a Start menu shortcut,
-        /// so settings can be changed later without downloading it again.</summary>
+        /// <summary>Keeps a copy of the installer in the install folder with a Start menu shortcut
+        /// and registers it in Windows Installed Apps so it can be uninstalled easily.</summary>
         public static void CreateShortcut()
         {
             string self = Assembly.GetExecutingAssembly().Location;
@@ -234,12 +342,36 @@ namespace Howmuchwaterdidaiused
                 lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
             }
             catch (Exception) { /* the shortcut is a convenience only */ }
+            RegisterUninstall(copy);
+        }
+
+        public static void RegisterUninstall(string exePath)
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(UNINSTALL_REG_KEY))
+                {
+                    if (key == null) return;
+                    key.SetValue("DisplayName", "howmuchwaterdidaiused");
+                    key.SetValue("DisplayVersion", "1.1.0");
+                    key.SetValue("Publisher", "howmuchwaterdidaiused");
+                    key.SetValue("InstallLocation", InstallDir);
+                    key.SetValue("DisplayIcon", exePath);
+                    key.SetValue("UninstallString", "\"" + exePath + "\" --uninstall");
+                    key.SetValue("QuietUninstallString", "\"" + exePath + "\" --uninstall --quiet");
+                    key.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                    key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+                    key.SetValue("EstimatedSize", 200, RegistryValueKind.DWord);
+                }
+            }
+            catch (Exception) { }
         }
 
         public static void Uninstall()
         {
             if (File.Exists(Path.Combine(InstallDir, "register-task.ps1"))) RunScript("register-task.ps1", "-Remove");
             try { if (File.Exists(ShortcutPath)) File.Delete(ShortcutPath); } catch (Exception) { }
+            try { Registry.CurrentUser.DeleteSubKeyTree(UNINSTALL_REG_KEY, false); } catch (Exception) { }
             // this .exe may be running from the folder: remove it after the process ends
             var psi = new ProcessStartInfo("cmd.exe", "/c timeout /t 2 >nul & rmdir /s /q \"" + InstallDir + "\"");
             psi.CreateNoWindow = true;
@@ -530,7 +662,7 @@ namespace Howmuchwaterdidaiused
 
         WaterPanel side;
         Panel right, content, donePanel, footer;
-        CheckBox chkClaude;
+        Dictionary<string, CheckBox> sourceChecks;
         ToggleSwitch tglText, tglProjects;
         ChoiceButton[] choices;
         TextBox txtServer, txtKey;
@@ -542,6 +674,7 @@ namespace Howmuchwaterdidaiused
         LinkLabel sideLink;
         LangButton btnPl, btnEn;
         // answers kept when the window is rebuilt in the other language
+        string[] keepSources;
         int keepInterval = -1;
         bool? keepText, keepProjects;
         string keepServer, keepKey;
@@ -559,7 +692,7 @@ namespace Howmuchwaterdidaiused
             server = Agent.Str(embedded, "server") ?? Agent.Str(installed, "server");
             apiKey = Agent.Str(embedded, "apiKey") ?? Agent.Str(installed, "apiKey");
             string lang = Agent.Str(installed, "lang") ?? Agent.Str(embedded, "lang");
-            Tr.En = lang != null ? lang == "en" : System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "pl";
+            Tr.En = lang == null || lang == "en";
 
             Text = "howmuchwaterdidaiused";
             Font = Ui.F(9.5f, false);
@@ -630,6 +763,7 @@ namespace Howmuchwaterdidaiused
         {
             if (Tr.En == en || busyNow || IsDisposed) return;
             // keep what was chosen so far
+            if (sourceChecks != null) keepSources = SelectedSources();
             if (choices != null) keepInterval = SelectedInterval();
             if (tglText != null) keepText = tglText.Checked;
             if (tglProjects != null) keepProjects = tglProjects.Checked;
@@ -712,22 +846,31 @@ namespace Howmuchwaterdidaiused
                 "The webhook runs in the background and every so often sends stats to your account. It shows nothing and saves no reports on this computer."), Ui.Ink2, 9.5f), 0, y);
             y = c.Bottom + 18;
 
-            // source
-            c = Add(Heading(Tr.T("Źródło danych", "Data source")), 0, y);
+            // sources
+            c = Add(Heading(Tr.T("Źródła danych", "Data sources")), 0, y);
             y = c.Bottom + 6;
-            chkClaude = new CheckBox { Text = "Claude Code", Checked = true, AutoSize = true, Font = Ui.F(9.5f, true) };
-            Add(chkClaude, 0, y);
-            string[] soon = { "OpenAI Codex CLI", "Gemini CLI", "Cursor", "GitHub Copilot" };
-            for (int i = 0; i < soon.Length; i++)
+            string[] initialSources = keepSources ?? Agent.DefaultSources(installed);
+            var activeSet = new HashSet<string>(initialSources, StringComparer.OrdinalIgnoreCase);
+            sourceChecks = new Dictionary<string, CheckBox>();
+            int detectedCount = 0;
+            for (int i = 0; i < Agent.SOURCES.Length; i++)
             {
-                int col = (i + 1) % 2, row = (i + 1) / 2;
-                Add(new CheckBox { Text = soon[i] + Tr.T("  (wkrótce)", "  (soon)"), Enabled = false, AutoSize = true }, col * 244, y + row * 24);
+                SourceDef sd = Agent.SOURCES[i];
+                bool found = sd.Detect();
+                if (found) detectedCount++;
+                string label = sd.Name + (found ? Tr.T("  (wykryto)", "  (detected)") : "");
+                var cb = new CheckBox { Text = label, Checked = activeSet.Contains(sd.Id), AutoSize = true, Font = Ui.F(9.5f, found) };
+                sourceChecks[sd.Id] = cb;
+                int col = i % 2, row = i / 2;
+                Add(cb, col * 244, y + row * 24);
             }
-            y += 3 * 24;
-            if (!Directory.Exists(Agent.ClaudeDir))
+            int copIdx = Agent.SOURCES.Length;
+            Add(new CheckBox { Text = "GitHub Copilot" + Tr.T("  (wkrótce)", "  (soon)"), Enabled = false, AutoSize = true }, (copIdx % 2) * 244, y + (copIdx / 2) * 24);
+            y += ((copIdx / 2) + 1) * 24;
+            if (detectedCount == 0)
             {
-                c = Add(Wrap(Tr.T("Nie widać jeszcze danych Claude Code na tym komputerze. Webhook zacznie je wysyłać, gdy się pojawią.",
-                    "No Claude Code data on this computer yet. The webhook starts sending it once it appears."), Ui.Warn, 8.75f), 0, y);
+                c = Add(Wrap(Tr.T("Nie widać jeszcze danych wybranych narzędzi na tym komputerze. Webhook zacznie je wysyłać, gdy się pojawią.",
+                    "No data for the selected tools on this computer yet. The webhook starts sending it once it appears."), Ui.Warn, 8.75f), 0, y);
                 y = c.Bottom;
             }
             y += 16;
@@ -835,6 +978,20 @@ namespace Howmuchwaterdidaiused
             lblStatus.Text = status;
         }
 
+        string[] SelectedSources()
+        {
+            var list = new List<string>();
+            if (sourceChecks != null)
+            {
+                foreach (SourceDef sd in Agent.SOURCES)
+                {
+                    CheckBox cb;
+                    if (sourceChecks.TryGetValue(sd.Id, out cb) && cb.Checked) list.Add(sd.Id);
+                }
+            }
+            return list.ToArray();
+        }
+
         int SelectedInterval()
         {
             for (int i = 0; i < choices.Length; i++) if (choices[i].Checked) return i;
@@ -843,7 +1000,8 @@ namespace Howmuchwaterdidaiused
 
         void Install()
         {
-            if (!chkClaude.Checked)
+            string[] selectedSources = SelectedSources();
+            if (selectedSources.Length == 0)
             {
                 MessageBox.Show(this, Tr.T("Wybierz co najmniej jedno źródło danych.", "Choose at least one data source."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -862,8 +1020,11 @@ namespace Howmuchwaterdidaiused
             string interval = Agent.INTERVALS[sel];
 
             bool shareText = tglText.Checked, shareProjects = tglProjects.Checked;
-            // changed sharing: send the whole history again, so the site gets the new form of it
+            string prevSig = string.Join(",", Agent.DefaultSources(installed));
+            string curSig = string.Join(",", selectedSources);
+            // changed sharing or sources: send the whole history again, so the site gets all selected sources
             bool resendAll = installed == null
+                || prevSig != curSig
                 || shareText != Agent.Flag(installed, "shareText")
                 || shareProjects != Agent.Flag(installed, "shareProjects");
 
@@ -875,9 +1036,9 @@ namespace Howmuchwaterdidaiused
                 string last = "";
                 try
                 {
-                    Program.Log("Instalacja: " + server + ", " + interval + ", treść=" + shareText + ", projekty=" + shareProjects);
-                    Agent.DownloadFiles(server);
-                    Agent.WriteConfig(server, apiKey, interval, shareText, shareProjects);
+                    Program.Log("Instalacja: " + server + ", źródła=[" + curSig + "], " + interval + ", treść=" + shareText + ", projekty=" + shareProjects);
+                    Agent.DownloadFiles(server, selectedSources);
+                    Agent.WriteConfig(server, apiKey, selectedSources, interval, shareText, shareProjects);
                     if (Agent.RunScript("register-task.ps1", "-Interval " + interval) != 0)
                         throw new InvalidOperationException(Tr.T("Nie udało się utworzyć zadania w Harmonogramie zadań.", "Could not create the task in Task Scheduler."));
                     Agent.CreateShortcut();

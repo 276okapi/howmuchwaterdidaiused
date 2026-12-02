@@ -29,14 +29,18 @@ $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
     -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$sync`" -Quiet" `
     -WorkingDirectory $PSScriptRoot
 if ($Interval -eq '1d') {
-    $trigger = New-ScheduledTaskTrigger -Daily -At '17:30'
+    $intervalTrigger = New-ScheduledTaskTrigger -Daily -At '17:30'
 } else {
     $minutes = @{ '30m' = 30; '1h' = 60; '6h' = 360 }[$Interval]
-    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes $minutes)
+    $intervalTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes $minutes)
 }
+# Ensure synchronization also runs shortly after every reboot / Windows logon
+$logonTrigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$logonTrigger.Delay = 'PT1M'
+$triggers = @($intervalTrigger, $logonTrigger)
 # StartWhenAvailable: if the computer was off or asleep, run as soon as possible afterwards
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 30) `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
+Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers -Settings $settings `
     -Description 'Wysyła statystyki pracy z asystentem AI na Twoje konto (howmuchwaterdidaiused).' -Force | Out-Null
 exit 0

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getSession } from "@/lib/auth";
-import { getLastIngest } from "@/lib/turns";
+import { getLastAgentPing, getLastIngest } from "@/lib/turns";
 import AppShell from "@/components/AppShell";
 import AgentSetup from "./AgentSetup";
 import { getL } from "@/lib/lang";
@@ -17,7 +17,10 @@ export const metadata: Metadata = {
 
 export default async function AgentPage() {
   const session = await getSession();
-  const last = session ? await getLastIngest(session.user.id) : null;
+  const [last, ping] = session
+    ? await Promise.all([getLastIngest(session.user.id), getLastAgentPing(session.user.id).catch(() => null)])
+    : [null, null];
+  const latest = last && ping ? (ping > last ? ping : last) : last ?? ping;
   const { lang, L } = await getL();
 
   return (
@@ -33,10 +36,15 @@ export default async function AgentPage() {
               )}
             </p>
           </div>
-          <div className={last ? "agent-status ok" : "agent-status"}>
+          <div className={latest ? "agent-status ok" : "agent-status"}>
             <span className="dot" aria-hidden />
-            {last ? (
-              <>{L("Ostatnie dane", "Last data")}: {new Date(last).toLocaleString(localeOf(lang), { dateStyle: "medium", timeStyle: "short" })}</>
+            {latest ? (
+              <>
+                {last && (!ping || last >= ping)
+                  ? L("Ostatnie dane", "Last data")
+                  : L("Ostatnia synchronizacja", "Last sync")}
+                : {new Date(latest).toLocaleString(localeOf(lang), { dateStyle: "medium", timeStyle: "short" })}
+              </>
             ) : (
               <>{L("Nie dotarły jeszcze żadne dane", "No data has arrived yet")}</>
             )}

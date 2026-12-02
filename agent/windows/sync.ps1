@@ -36,7 +36,7 @@ param(
 # --- end of parameters: the site builds the one-file agent from the code below ---
 
 $ErrorActionPreference = 'Stop'
-$AgentVersion = '1.0.0'
+$AgentVersion = '1.1.0'
 # one-file agent: settings and files are in the script, the working folder is fixed
 $oneFile = Test-Path variable:AgentConfig
 $here = if ($oneFile) { Join-Path $env:LOCALAPPDATA 'howmuchwaterdidaiused' } else { $PSScriptRoot }
@@ -91,9 +91,19 @@ try {
         throw "Brak adresu strony albo klucza API (config.json). Pobierz webhook ponownie ze strony."
     }
     $server = ([string]$cfg['server']).TrimEnd('/')
-    $sources = @($cfg['sources'])
-    if ($sources -notcontains 'claude-code') {
-        Log 'Żadne obsługiwane źródło danych nie jest włączone (config.json: sources). Nic do wysłania.' 'Yellow'
+    $supported = @('claude-code', 'codex', 'antigravity', 'cursor')
+    $activeList = [System.Collections.Generic.List[string]]::new()
+    if ($cfg['sources']) {
+        foreach ($s in $cfg['sources']) {
+            $sv = [string]$s
+            if ($sv -and ($supported -contains $sv) -and (-not $activeList.Contains($sv))) {
+                $activeList.Add($sv)
+            }
+        }
+    }
+    [string[]]$activeSources = $activeList.ToArray()
+    if ($activeSources.Count -eq 0) {
+        Log 'Zadne obslugiwane zrodlo danych nie jest wlaczone (config.json: sources). Nic do wyslania.' 'Yellow'
         exit 0
     }
     $shareText = $cfg['shareText'] -eq $true
@@ -101,6 +111,7 @@ try {
 
     # --- 1. compute (incremental; data only, no report) -----------------------------------
     $brArgs = @{ OutDir = $here; JsonOut = $dataPath }
+    if (-not $oneFile) { $brArgs['Sources'] = $activeSources }
     if ($Full) { $brArgs['Full'] = $true }
     $out = & (Join-Path $here 'build-report.ps1') @brArgs *>&1 | Out-String
     foreach ($line in ($out -split "`r?`n" | Where-Object { $_.Trim() })) { [IO.File]::AppendAllText($logPath, "    $line`r`n", $utf8) }
@@ -110,23 +121,48 @@ try {
     # --- 2. select and anonymize --------------------------------------------------------
     $state = Read-JsonFile $statePath
     if (-not $state) { $state = @{} }
-    $since = $null
-    # sharing settings changed since the last sync: send the whole history again in the new form
+    $sortedActive = [string[]]$activeSources.Clone()
+    [Array]::Sort($sortedActive)
+    $sourcesSig = $sortedActive -join ','
+    $sourcesChanged = $state.ContainsKey('sources') -and ([string]$state['sources'] -ne $sourcesSig)
     $sharingChanged = $state.ContainsKey('shareText') -and (($state['shareText'] -eq $true) -ne $shareText -or ($state['shareProjects'] -eq $true) -ne $shareProjects)
-    if (-not $All -and -not $sharingChanged -and $state['lastEnd']) {
-        # prompts can still grow after the last sync (a long agent run): resend the last 2 days
-        $since = [DateTimeOffset]::Parse([string]$state['lastEnd'], $inv).AddDays(-2)
+
+    # Track watermark independently per source so an active tool never hides recent history of another tool.
+    $prevEnds = @{}
+    if ($state['lastEndBySource'] -is [System.Collections.IDictionary]) {
+        foreach ($sk in $state['lastEndBySource'].Keys) {
+            try { $prevEnds[[string]$sk] = [DateTimeOffset]::Parse([string]$state['lastEndBySource'][$sk], $inv) } catch { }
+        }
+    } elseif ($state['lastEnd']) {
+        try {
+            $legacyEnd = [DateTimeOffset]::Parse([string]$state['lastEnd'], $inv)
+            foreach ($sk in $activeSources) { $prevEnds[$sk] = $legacyEnd }
+        } catch { }
     }
+
+    $sinceBySource = @{}
+    if (-not $All -and -not $sharingChanged -and -not $sourcesChanged) {
+        foreach ($sk in $activeSources) {
+            if ($prevEnds.ContainsKey($sk)) {
+                # prompts can still grow after the last sync (a long agent run): resend the last 2 days for this source
+                $sinceBySource[$sk] = $prevEnds[$sk].AddDays(-2)
+            }
+        }
+    }
+
     $map = Read-JsonFile $mapPath
     $projects = New-Object 'System.Collections.Generic.Dictionary[string,object]'
     if ($map) { foreach ($k in $map.Keys) { $projects[$k] = $map[$k] } }
 
     $send = New-Object 'System.Collections.Generic.List[object]'
-    $lastEnd = if ($state['lastEnd']) { [DateTimeOffset]::Parse([string]$state['lastEnd'], $inv) } else { [DateTimeOffset]::MinValue }
+    $newEnds = @{}
+    foreach ($sk in $prevEnds.Keys) { $newEnds[$sk] = $prevEnds[$sk] }
     foreach ($t in $turns) {
+        if (-not $t.ContainsKey('src') -or -not $t['src']) { $t['src'] = 'claude-code' }
+        $tSrc = [string]$t['src']
         $end = [DateTimeOffset]::Parse([string]$t['e'], $inv)
-        if ($end -gt $lastEnd) { $lastEnd = $end }
-        if ($since -and $end -lt $since) { continue }
+        if (-not $newEnds.ContainsKey($tSrc) -or $end -gt $newEnds[$tSrc]) { $newEnds[$tSrc] = $end }
+        if ($sinceBySource.ContainsKey($tSrc) -and $end -lt $sinceBySource[$tSrc]) { continue }
         if (-not $shareText) { [void]$t.Remove('x'); [void]$t.Remove('tw') }
         if (-not $shareProjects) {
             $p = [string]$t['p']
@@ -137,36 +173,77 @@ try {
     }
     if (-not $shareProjects) { Write-JsonFile $mapPath $projects }
 
-    # --- 3. send ---------------------------------------------------------------------------
+    # --- 3. send (chunked safely under reverse-proxy body limits, with retry + heartbeat) ---
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $accepted = 0; $rejected = 0
-    for ($i = 0; $i -lt $send.Count; $i += 1000) {
-        $chunk = $send.GetRange($i, [Math]::Min(1000, $send.Count - $i))
-        $body = $json.Serialize(@{ turns = $chunk; agent = @{ version = $AgentVersion; os = 'windows'; source = 'claude-code' } })
-        try {
-            $res = Invoke-RestMethod -Uri "$server/api/ingest" -Method Post -TimeoutSec 120 `
-                -Headers @{ 'x-api-key' = [string]$cfg['apiKey'] } `
-                -ContentType 'application/json; charset=utf-8' -Body $utf8.GetBytes($body)
-        } catch {
-            $code = 0
-            if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
-            if ($code -eq 401) { throw "Serwer nie przyjął klucza API (401). Na stronie wygenerowano nowy klucz: pobierz webhook ponownie (zakładka Webhook)." }
-            throw "Nie udało się wysłać danych na $server ($($_.Exception.Message))."
+    function Send-IngestBatch($batchTurns) {
+        $agentMeta = @{ version = [string]$AgentVersion; os = 'windows'; source = [string]$activeSources[0]; sources = [string[]]$activeSources }
+        $payload = if ($null -eq $batchTurns -or $batchTurns.Count -eq 0) {
+            '{"turns":[],"agent":' + $json.Serialize($agentMeta) + '}'
+        } else {
+            $json.Serialize(@{ turns = $batchTurns.ToArray(); agent = $agentMeta })
         }
-        $accepted += [int]$res.accepted
-        $rejected += [int]$res.rejectedCount
+        $bytes = $utf8.GetBytes($payload)
+        for ($attempt = 1; $attempt -le 2; $attempt++) {
+            try {
+                return Invoke-RestMethod -Uri "$server/api/ingest" -Method Post -TimeoutSec 120 `
+                    -Headers @{ 'x-api-key' = [string]$cfg['apiKey'] } `
+                    -ContentType 'application/json; charset=utf-8' -Body $bytes
+            } catch {
+                $code = 0
+                if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
+                if ($code -eq 401) { throw "Serwer nie przyjal klucza API (401). Na stronie wygenerowano nowy klucz: pobierz webhook ponownie (zakladka Webhook)." }
+                if ($code -eq 413 -and $batchTurns.Count -gt 50) {
+                    $mid = [int][Math]::Floor($batchTurns.Count / 2)
+                    $r1 = Send-IngestBatch ($batchTurns.GetRange(0, $mid))
+                    $r2 = Send-IngestBatch ($batchTurns.GetRange($mid, $batchTurns.Count - $mid))
+                    return @{
+                        accepted = [int]$r1.accepted + [int]$r2.accepted
+                        rejectedCount = [int]$r1.rejectedCount + [int]$r2.rejectedCount
+                        rejected = @($r1.rejected) + @($r2.rejected)
+                    }
+                }
+                if ($attempt -ge 2) { throw "Nie udalo sie wyslac danych na $server ($($_.Exception.Message))." }
+                Start-Sleep -Seconds 2
+            }
+        }
+    }
+
+    $accepted = 0; $rejected = 0; $rejSample = @()
+    if ($send.Count -eq 0) {
+        # Heartbeat when there are no new turns so the site sees the webhook is alive.
+        [void](Send-IngestBatch ([object[]]@()))
+    } else {
+        for ($i = 0; $i -lt $send.Count; $i += 250) {
+            $chunk = $send.GetRange($i, [Math]::Min(250, $send.Count - $i))
+            $res = Send-IngestBatch $chunk
+            $accepted += [int]$res.accepted
+            $rejected += [int]$res.rejectedCount
+            if ($res.rejected -and $rejSample.Count -lt 5) {
+                foreach ($rj in $res.rejected) {
+                    if ($rejSample.Count -lt 5) { $rejSample += "$($rj.index):$($rj.reason)" }
+                }
+            }
+        }
     }
 
     $state['lastSync'] = [DateTimeOffset]::Now.ToString('o')
-    if ($lastEnd -gt [DateTimeOffset]::MinValue) { $state['lastEnd'] = $lastEnd.ToString('o') }
+    $endMap = @{}
+    $maxEnd = [DateTimeOffset]::MinValue
+    foreach ($sk in $newEnds.Keys) {
+        $endMap[$sk] = $newEnds[$sk].ToString('o')
+        if ($newEnds[$sk] -gt $maxEnd) { $maxEnd = $newEnds[$sk] }
+    }
+    $state['lastEndBySource'] = $endMap
+    if ($maxEnd -gt [DateTimeOffset]::MinValue) { $state['lastEnd'] = $maxEnd.ToString('o') }
     $state['agentVersion'] = $AgentVersion
+    $state['sources'] = $sourcesSig
     $state['shareText'] = $shareText
     $state['shareProjects'] = $shareProjects
     Write-JsonFile $statePath $state
     Remove-Item -LiteralPath $dataPath -ErrorAction SilentlyContinue
 
-    $msg = "Wysłano $($send.Count) z $($turns.Count) promptów: przyjęte $accepted"
-    if ($rejected) { $msg += ", odrzucone $rejected" }
+    $msg = "Wyslano $($send.Count) z $($turns.Count) promptow: przyjete $accepted"
+    if ($rejected) { $msg += ", odrzucone $rejected (" + ($rejSample -join '; ') + ")" }
     Log $msg 'Green'
     if (-not $Quiet) { Write-Host "Raport: $server/dashboard" }
     exit 0
