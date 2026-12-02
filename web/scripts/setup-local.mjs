@@ -72,10 +72,10 @@ try {
     console.log(`Dane demo: ${n} promptów już w bazie`);
   } else if (existsSync(raport)) {
     const turns = readRaport(raport);
-    const rows = turns.map(t => [user.id, t.sid, new Date(t.s), JSON.stringify(t)]);
+    const rows = turns.map(t => [user.id, t.src || "claude-code", t.sid, new Date(t.s), JSON.stringify({ ...t, src: t.src || "claude-code" })]);
     for (let i = 0; i < rows.length; i += 500) {
       await pool.query(
-        `INSERT INTO cw_turn (user_id, sid, started_at, data) VALUES ?
+        `INSERT INTO cw_turn (user_id, source, sid, started_at, data) VALUES ?
          ON DUPLICATE KEY UPDATE data = VALUES(data), updated_at = CURRENT_TIMESTAMP(3)`,
         [rows.slice(i, i + 500)],
       );
