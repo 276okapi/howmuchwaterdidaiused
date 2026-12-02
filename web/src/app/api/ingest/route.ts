@@ -3,27 +3,14 @@
 // Body: { "turns": [ { s, e, sid, m, o, in, cr, cw, h2o, usd, ... } ], "agent": { version, os, source } }
 // x / tw (prompt text) and real project names arrive only if the user agreed in the installer.
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { authenticateAgentRequest } from "@/lib/agent-auth";
 import { MAX_TURNS_PER_REQUEST, normalizeSource, sanitizeTurn, upsertTurns, type Turn } from "@/lib/turns";
 
 export const dynamic = "force-dynamic";
 
-function readKey(req: Request) {
-  const h = req.headers.get("x-api-key");
-  if (h) return h.trim();
-  const a = req.headers.get("authorization");
-  return a?.toLowerCase().startsWith("bearer ") ? a.slice(7).trim() : null;
-}
-
 export async function POST(req: Request) {
-  const key = readKey(req);
-  if (!key) return NextResponse.json({ error: "Brak klucza API" }, { status: 401 });
-
-  const v = await auth.api.verifyApiKey({ body: { key } });
-  if (!v.valid || !v.key) {
-    return NextResponse.json({ error: v.error?.message ?? "Nieprawidłowy klucz API" }, { status: 401 });
-  }
-  const userId = v.key.referenceId;
+  const authRes = await authenticateAgentRequest(req);
+  if ("response" in authRes) return authRes.response;
 
   let body: unknown;
   try {
@@ -47,6 +34,13 @@ export async function POST(req: Request) {
     else ok.push(t);
   });
 
-  await upsertTurns(userId, ok);
-  return NextResponse.json({ accepted: ok.length, rejected: rejected.slice(0, 50), rejectedCount: rejected.length });
+  const stats = await upsertTurns(authRes.userId, ok);
+  return NextResponse.json({
+    accepted: ok.length,
+    inserted: stats.inserted,
+    updated: stats.updated,
+    skipped: stats.skipped,
+    rejected: rejected.slice(0, 50),
+    rejectedCount: rejected.length,
+  });
 }
