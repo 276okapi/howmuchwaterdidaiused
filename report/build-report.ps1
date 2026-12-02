@@ -36,6 +36,7 @@
 param(
     [string]$ProjectsDir = (Join-Path $env:USERPROFILE '.claude\projects'),
     [string]$OutDir = $PSScriptRoot,
+    [string[]]$Sources = @(),
     [int]$ExcerptLength = 200,
     # A gap longer than this between replies (waiting overnight for a permission, /loop wakeups...)
     # splits a turn into activity segments; the gap is not counted as working time.
@@ -306,8 +307,8 @@ function Update-Prices {
             $src = $json.DeserializeObject($resp.Content)
             $changed = 0
             foreach ($name in @($src.Keys)) {
-                # plain Anthropic ids only (no provider prefixes like bedrock/..., no regional or versioned aliases)
-                if ($name -notmatch '^claude-[a-z0-9-]+$' -or $name -match 'latest') { continue }
+                # plain model ids only (no provider prefixes like bedrock/..., no regional or latest aliases)
+                if (($name -notmatch '^(claude|gpt|codex|gemini)-[a-z0-9.-]+$' -and $name -notmatch '^o[134](-[a-z0-9.-]+)?$') -or $name -match 'latest') { continue }
                 $p = ConvertFrom-PriceEntry $src[$name]
                 if (-not $p) { continue }
                 $hist = [System.Collections.Generic.List[object]]::new()
@@ -369,6 +370,7 @@ function Get-PriceVector([string]$model, [long]$ticks) {
     $day = ([DateTime]::new($ticks, [DateTimeKind]::Utc)).ToLocalTime().ToString('yyyy-MM-dd')
     $list = $prices.Table[$model]
     if (-not $list) { $list = $prices.Table[($model -replace '-\d{8}$', '')] }   # dated id -> alias
+    if (-not $list) { $list = $prices.Table[($model -replace '-(low|medium|high)$', '')] }   # effort suffix -> base model
     $v = $null
     if ($list) {
         $p = $list[0]                                   # days before the first known price use the oldest one
@@ -388,109 +390,145 @@ function Get-PriceVector([string]$model, [long]$ticks) {
 
 # --- 1. Read transcripts (incremental) -----------------------------------------
 $cacheDir = Join-Path $OutDir 'cache'
-$cachePath = Join-Path $cacheDir 'events.json'
-$cacheFiles = $null
-# Entries of an old cache version (or of a -Full run): files that still exist are re-read from the
-# start; files already deleted by Claude Code are kept as they are, so their history is not lost.
-$legacyFiles = $null
-if (Test-Path $cachePath) {
-    try {
-        $cache = $json.DeserializeObject([IO.File]::ReadAllText($cachePath, [Text.Encoding]::UTF8))
-        if ($cache['files'] -is [System.Collections.IDictionary]) {
-            if (-not $Full -and $cache['v'] -eq $CacheVersion) { $cacheFiles = $cache['files'] }
-            else {
-                $legacyFiles = $cache['files']
-                if (-not $Full) { Write-Host 'Cache w starej wersji - pelne przeliczenie.' }
-            }
-        }
-    }
-    catch { Write-Host "Nie mozna odczytac cache ($($_.Exception.Message)) - pelne przeliczenie." }
-}
-if ($null -eq $cacheFiles) { $cacheFiles = [System.Collections.Generic.Dictionary[string,object]]::new() }
-
-# Subagent transcripts (\subagents\) are read too: only their replies (K='sub', for the cost of your prompt).
-$files = @(Get-ChildItem -Path $ProjectsDir -Recurse -Filter *.jsonl -File)
-
-$stat = @{ Unchanged = 0; Appended = 0; New = 0; Rebuilt = 0; Bytes = [long]0 }
-foreach ($f in $files) {
-    $key = $f.FullName
-    $len = [long]$f.Length
-    $entry = if ($cacheFiles.ContainsKey($key)) { $cacheFiles[$key] } else { $null }
-    if ($entry -and [long]$entry['len'] -eq $len) { $stat.Unchanged++; continue }
-
-    $events = [System.Collections.Generic.List[object]]::new()
-    $offset = [long]0
-    if ($entry -and [long]$entry['off'] -le $len) {
-        # file grew: keep what was parsed, read only the appended part
-        $offset = [long]$entry['off']
-        foreach ($x in $entry['ev']) { $events.Add($x) }
-        $stat.Appended++
-    }
-    elseif ($entry) { $stat.Rebuilt++ }   # file shrank (rewritten) - read again from the start
-    else { $stat.New++ }
-
-    $stat.Bytes += $len - $offset
-    $newOffset = Read-Transcript $key $offset $f.Directory.Name $events
-
-    $e2 = [System.Collections.Generic.Dictionary[string,object]]::new()
-    $e2['off'] = [long]$newOffset
-    $e2['len'] = [long]$len
-    $e2['ev'] = $events.ToArray()
-    $cacheFiles[$key] = $e2
-}
-if ($legacyFiles) {
-    $onDisk = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    foreach ($f in $files) { [void]$onDisk.Add($f.FullName) }
-    foreach ($key in @($legacyFiles.Keys)) {
-        if (-not $onDisk.Contains($key) -and -not $cacheFiles.ContainsKey($key)) { $cacheFiles[$key] = $legacyFiles[$key] }
-    }
-}
-
-# Save the cache before merging (merging adds derived fields that must not be persisted).
-if (-not (Test-Path $cacheDir)) { New-Item -ItemType Directory -Path $cacheDir | Out-Null }
-$cacheObj = [System.Collections.Generic.Dictionary[string,object]]::new()
-$cacheObj['v'] = [int]$CacheVersion
-$cacheObj['files'] = $cacheFiles
-$tmp = "$cachePath.tmp"
-[IO.File]::WriteAllText($tmp, $json.Serialize($cacheObj), $utf8)
-Move-Item -LiteralPath $tmp -Destination $cachePath -Force
-
-# Merge: dedupe (resumed sessions copy old entries into a new file) and group by session.
+$loadedFilesCount = 0
 $seenUuid = New-Object 'System.Collections.Generic.HashSet[string]'
 $seenMsg = New-Object 'System.Collections.Generic.HashSet[string]'
-$sessions = @{}   # sessionId -> List of events
-foreach ($key in ($cacheFiles.Keys | Sort-Object)) {
-    foreach ($ev in $cacheFiles[$key]['ev']) {
-        if (-not $seenUuid.Add([string]$ev['U'])) { continue }
-        if ($ev['K'] -eq 'assistant' -or $ev['K'] -eq 'sub') {
-            # usage is repeated on every line of one API message - count it on the first line only
-            $mid = [string]$ev['Mid']
-            $eff = [bool]($mid -and $seenMsg.Add($mid))
-            $ev['Eff'] = $eff
-            $ev['EffOut'] = if ($eff) { [int]$ev['Out'] } else { 0 }
-            # cost in USD (inline - this loop runs for every reply); events kept from an old cache
-            # version have no usage beyond output tokens -> cost unknown ($null)
-            if (-not $eff) { $ev['Cost'] = [double]0 }
-            elseif (-not $ev.ContainsKey('In')) { $ev['Cost'] = $null }
+$sessions = @{}   # "src|sid" -> List of events
+$stat = @{ Unchanged = 0; Appended = 0; New = 0; Rebuilt = 0; Bytes = [long]0 }
+$diskFilesCount = 0
+
+function Add-MergedEvent($ev) {
+    $srcName = if ($ev.ContainsKey('Src') -and $ev['Src']) { [string]$ev['Src'] } else { 'claude-code' }
+    $ev['Src'] = $srcName
+    if (-not $seenUuid.Add("$srcName|$([string]$ev['U'])")) { return }
+    if ($ev['K'] -eq 'assistant' -or $ev['K'] -eq 'sub') {
+        $mid = [string]$ev['Mid']
+        $eff = [bool]($mid -and $seenMsg.Add("$srcName|$mid"))
+        $ev['Eff'] = $eff
+        $ev['EffOut'] = if ($eff) { [int]$ev['Out'] } else { 0 }
+        if (-not $eff) { $ev['Cost'] = [double]0 }
+        elseif (-not $ev.ContainsKey('In')) { $ev['Cost'] = $null }
+        else {
+            $tIn = [long]$ev['In']; $tCr = [long]$ev['CR']; $tC5 = [long]$ev['CW5']; $tC1 = [long]$ev['CW1']; $tOut = [long]$ev['Out']
+            $tok = $tIn + $tCr + $tC5 + $tC1
+            if ($tok + $tOut -eq 0) { $ev['Cost'] = [double]0 }
             else {
-                $tIn = [long]$ev['In']; $tCr = [long]$ev['CR']; $tC5 = [long]$ev['CW5']; $tC1 = [long]$ev['CW1']; $tOut = [long]$ev['Out']
-                $tok = $tIn + $tCr + $tC5 + $tC1
-                if ($tok + $tOut -eq 0) { $ev['Cost'] = [double]0 }
+                $model = [string]$ev['Model']
+                $mKey = $model + '|' + [long][Math]::Floor([long]$ev['T'] / 864000000000)
+                $pv = if ($priceMemo.ContainsKey($mKey)) { $priceMemo[$mKey] } else { Get-PriceVector $model ([long]$ev['T']) }
+                if ($null -eq $pv) {
+                    if ($model -and -not $model.StartsWith('<')) { [void]$unknownModels.Add($model) }
+                    $ev['Cost'] = $null
+                }
                 else {
-                    $model = [string]$ev['Model']
-                    $mKey = $model + '|' + [long][Math]::Floor([long]$ev['T'] / 864000000000)
-                    $pv = if ($priceMemo.ContainsKey($mKey)) { $priceMemo[$mKey] } else { Get-PriceVector $model ([long]$ev['T']) }
-                    if ($null -eq $pv) { [void]$unknownModels.Add($model); $ev['Cost'] = $null }
-                    else {
-                        $po = if ($pv[5] -gt 0 -and $tok -gt $pv[5]) { 6 } else { 0 }
-                        $ev['Cost'] = [double](($tIn * $pv[$po] + $tOut * $pv[$po + 1] + $tCr * $pv[$po + 2] + $tC5 * $pv[$po + 3] + $tC1 * $pv[$po + 4]) / 1e6)
-                    }
+                    $po = if ($pv[5] -gt 0 -and $tok -gt $pv[5]) { 6 } else { 0 }
+                    $ev['Cost'] = [double](($tIn * $pv[$po] + $tOut * $pv[$po + 1] + $tCr * $pv[$po + 2] + $tC5 * $pv[$po + 3] + $tC1 * $pv[$po + 4]) / 1e6)
                 }
             }
         }
-        $sid = [string]$ev['Sid']
-        if (-not $sessions.ContainsKey($sid)) { $sessions[$sid] = New-Object System.Collections.Generic.List[object] }
-        $sessions[$sid].Add($ev)
+    }
+    $sidKey = "$srcName|$([string]$ev['Sid'])"
+    if (-not $sessions.ContainsKey($sidKey)) { $sessions[$sidKey] = New-Object System.Collections.Generic.List[object] }
+    $sessions[$sidKey].Add($ev)
+}
+
+$activeSources = @($Sources | ForEach-Object { [string]$_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($activeSources.Count -gt 0) {
+    foreach ($srcId in $activeSources) {
+        $adapterFile = $null
+        foreach ($cand in @(
+            (Join-Path $OutDir "source-$srcId.ps1"),
+            (Join-Path $PSScriptRoot "source-$srcId.ps1"),
+            (Join-Path $PSScriptRoot "sources\source-$srcId.ps1"),
+            (Join-Path $PSScriptRoot "..\agent\windows\sources\source-$srcId.ps1")
+        )) {
+            if (Test-Path $cand) { $adapterFile = $cand; break }
+        }
+        if (-not $adapterFile) {
+            Write-Warning "Brak adaptera source-$srcId.ps1 - pomijam zrodlo $srcId."
+            continue
+        }
+        $res = & $adapterFile -CacheDir $cacheDir -Full:$Full
+        if ($res -is [System.Collections.IDictionary]) {
+            $loadedFilesCount += [int]$res['Files']
+            $diskFilesCount += [int]$res['Files']
+            if ($res['Events']) {
+                foreach ($ev in $res['Events']) { Add-MergedEvent $ev }
+            }
+        }
+    }
+}
+else {
+    $cachePath = Join-Path $cacheDir 'events.json'
+    $cacheFiles = $null
+    # Entries of an old cache version (or of a -Full run): files that still exist are re-read from the
+    # start; files already deleted by Claude Code are kept as they are, so their history is not lost.
+    $legacyFiles = $null
+    if (Test-Path $cachePath) {
+        try {
+            $cache = $json.DeserializeObject([IO.File]::ReadAllText($cachePath, [Text.Encoding]::UTF8))
+            if ($cache['files'] -is [System.Collections.IDictionary]) {
+                if (-not $Full -and $cache['v'] -eq $CacheVersion) { $cacheFiles = $cache['files'] }
+                else {
+                    $legacyFiles = $cache['files']
+                    if (-not $Full) { Write-Host 'Cache w starej wersji - pelne przeliczenie.' }
+                }
+            }
+        }
+        catch { Write-Host "Nie mozna odczytac cache ($($_.Exception.Message)) - pelne przeliczenie." }
+    }
+    if ($null -eq $cacheFiles) { $cacheFiles = [System.Collections.Generic.Dictionary[string,object]]::new() }
+
+    # Subagent transcripts (\subagents\) are read too: only their replies (K='sub', for the cost of your prompt).
+    $files = if (Test-Path $ProjectsDir) { @(Get-ChildItem -Path $ProjectsDir -Recurse -Filter *.jsonl -File) } else { @() }
+    $diskFilesCount = $files.Count
+
+    foreach ($f in $files) {
+        $key = $f.FullName
+        $len = [long]$f.Length
+        $entry = if ($cacheFiles.ContainsKey($key)) { $cacheFiles[$key] } else { $null }
+        if ($entry -and [long]$entry['len'] -eq $len) { $stat.Unchanged++; continue }
+
+        $events = [System.Collections.Generic.List[object]]::new()
+        $offset = [long]0
+        if ($entry -and [long]$entry['off'] -le $len) {
+            # file grew: keep what was parsed, read only the appended part
+            $offset = [long]$entry['off']
+            foreach ($x in $entry['ev']) { $events.Add($x) }
+            $stat.Appended++
+        }
+        elseif ($entry) { $stat.Rebuilt++ }   # file shrank (rewritten) - read again from the start
+        else { $stat.New++ }
+
+        $stat.Bytes += $len - $offset
+        $newOffset = Read-Transcript $key $offset $f.Directory.Name $events
+
+        $e2 = [System.Collections.Generic.Dictionary[string,object]]::new()
+        $e2['off'] = [long]$newOffset
+        $e2['len'] = [long]$len
+        $e2['ev'] = $events.ToArray()
+        $cacheFiles[$key] = $e2
+    }
+    if ($legacyFiles) {
+        $onDisk = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($f in $files) { [void]$onDisk.Add($f.FullName) }
+        foreach ($key in @($legacyFiles.Keys)) {
+            if (-not $onDisk.Contains($key) -and -not $cacheFiles.ContainsKey($key)) { $cacheFiles[$key] = $legacyFiles[$key] }
+        }
+    }
+
+    # Save the cache before merging (merging adds derived fields that must not be persisted).
+    if (-not (Test-Path $cacheDir)) { New-Item -ItemType Directory -Path $cacheDir | Out-Null }
+    $cacheObj = [System.Collections.Generic.Dictionary[string,object]]::new()
+    $cacheObj['v'] = [int]$CacheVersion
+    $cacheObj['files'] = $cacheFiles
+    $tmp = "$cachePath.tmp"
+    [IO.File]::WriteAllText($tmp, $json.Serialize($cacheObj), $utf8)
+    Move-Item -LiteralPath $tmp -Destination $cachePath -Force
+
+    $loadedFilesCount = $cacheFiles.Count
+    foreach ($key in ($cacheFiles.Keys | Sort-Object)) {
+        foreach ($ev in $cacheFiles[$key]['ev']) { Add-MergedEvent $ev }
     }
 }
 
@@ -511,11 +549,16 @@ function Get-PromptWords([string]$text) {
 function Close-Turn($c) {
     $text = $c.Text
     $proj = if ($c.Cwd) { Split-Path -Leaf $c.Cwd.TrimEnd('\', '/') } else { $c.Dir }
+    if ($c.LastT -lt $c.StartT) { $c.LastT = $c.StartT; $c.EndTs = $c.Ts }
+    $normSid = ([string]$c.Sid) -replace '[^\w-]', '_'
+    if (-not $normSid) { $normSid = 'session' }
+    if ($normSid.Length -gt 64) { $normSid = $normSid.Substring(0, 64) }
     $o = New-Object 'System.Collections.Generic.Dictionary[string,object]'
+    $o['src'] = [string]$c.Src                   # data source id (claude-code, codex, antigravity, cursor)
     $o['s']   = [string]$c.Ts                    # start (UTC ISO)
     $o['e']   = [string]$c.EndTs                 # end (UTC ISO)
     $o['p']   = [string]$proj                    # project
-    $o['sid'] = [string]$c.Sid
+    $o['sid'] = $normSid
     $o['c']   = [int]$text.Length                # prompt length (chars)
     $o['w']   = [int]$rxWord.Matches($text).Count
     $o['img'] = [int]$c.Img
@@ -631,7 +674,8 @@ function Get-Water($e) {
 }
 
 function Step-Turn($c, $e) {
-    # extend the current activity segment, or start a new one after an idle gap
+    # ignore out-of-order timestamps earlier than prompt start; extend activity segment otherwise
+    if ($e.T -lt $c.LastT) { return }
     if ($e.T - $c.LastT -gt $gapTicks) {
         $c.Segs.Add(@($c.SegStart, $c.LastT))
         $c.SegStart = $e.T
@@ -641,13 +685,13 @@ function Step-Turn($c, $e) {
 }
 
 $SortByKeys = [Array].GetMethod('Sort', [Type[]]@([Array], [Array]))
-foreach ($sid in $sessions.Keys) {
+foreach ($sidKey in $sessions.Keys) {
     $cur = $null
     $sessTurns = [System.Collections.Generic.List[object]]::new()
     $close = { $sessTurns.Add(@{ O = (Close-Turn $cur); Text = $cur.Text; StartT = $cur.StartT; EndT = $cur.LastT; ApiErr = $cur.ApiErr; IntTool = $cur.IntTool }) }
     # native sort by time (Sort-Object with a scriptblock is slow); + index keeps equal timestamps in file
     # order - timestamps have millisecond precision, i.e. multiples of 10000 ticks
-    $evs = $sessions[$sid].ToArray()
+    $evs = $sessions[$sidKey].ToArray()
     $keys = [long[]]::new($evs.Length)
     for ($i = 0; $i -lt $evs.Length; $i++) { $keys[$i] = [long]$evs[$i]['T'] + [Math]::Min($i, 9999) }
     # [Array]::Sort($keys, $evs) would bind to the generic overload and sort a converted COPY of $evs
@@ -656,7 +700,7 @@ foreach ($sid in $sessions.Keys) {
         switch ($e.K) {
             'prompt' {
                 if ($cur) { . $close }
-                $cur = @{ Sid = $sid; Ts = $e.Ts; EndTs = $e.Ts; Text = $e.Text; Img = $e.Img; Cwd = $e.Cwd; Dir = $e.Dir
+                $cur = @{ Src = [string]$e.Src; Sid = [string]$e.Sid; Ts = $e.Ts; EndTs = $e.Ts; Text = $e.Text; Img = $e.Img; Cwd = $e.Cwd; Dir = $e.Dir
                           Out = 0; Tools = 0; Replies = 0; Int = $false; Models = @{}
                           In = 0; CR = 0; CW = 0; Usd = [double]0; SubUsd = [double]0; Unk = $false; H2O = [double]0; ApiErr = $false; IntTool = $false
                           StartT = $e.T; SegStart = $e.T; LastT = $e.T; Segs = (New-Object System.Collections.Generic.List[object]) }
@@ -698,7 +742,7 @@ if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir | Out
 
 $meta = New-Object 'System.Collections.Generic.Dictionary[string,object]'
 $meta['generated'] = [string][DateTimeOffset]::Now.ToString('o')
-$meta['files']     = [int]$cacheFiles.Count
+$meta['files']     = [int]$loadedFilesCount
 $meta['sessions']  = [int]$sessions.Count
 $meta['prompts']   = [int]$sorted.Count
 $meta['idleGap']   = [int]$IdleGapMinutes
@@ -765,7 +809,7 @@ catch {
 }
 
 $sw.Stop()
-$gone = $cacheFiles.Count - $files.Count
+$gone = $loadedFilesCount - $diskFilesCount
 Write-Host ("Pliki: {0} bez zmian, {1} dopisane, {2} nowe, {3} od nowa ({4:N1} MB przeczytane){5}" -f `
     $stat.Unchanged, $stat.Appended, $stat.New, $stat.Rebuilt, ($stat.Bytes / 1MB),
     $(if ($gone -gt 0) { "; $gone usunietych z dysku - zachowane w cache" } else { '' }))

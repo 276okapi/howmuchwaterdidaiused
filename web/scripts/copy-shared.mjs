@@ -27,7 +27,7 @@ else if (!existsSync(path.join(tplDir, "report-template.html"))) {
   process.exit(1);
 }
 
-// agent (Windows): the installer and the files it downloads from the site
+// agent (Windows): the installer, core files and on-demand source adapters
 const agentSrc = path.join(repo, "agent", "windows");
 const agentDst = path.join(web, "agent-dist", "windows");
 if (existsSync(agentSrc)) {
@@ -35,7 +35,13 @@ if (existsSync(agentSrc)) {
   const fromRepo = ["build-report.ps1", "reguly.json", "woda.json", "ceny.json"];
   for (const f of fromAgent) if (!copy(path.join(agentSrc, f), agentDst)) console.warn(`Brak ../agent/windows/${f}`);
   for (const f of fromRepo) if (!copy(path.join(repo, "report", f), agentDst)) console.warn(`Brak ../report/${f} dla agenta`);
-  console.log("agent/windows + skrypty liczące -> web/agent-dist/windows/");
+  const sourcesSrc = path.join(agentSrc, "sources");
+  if (existsSync(sourcesSrc)) {
+    for (const f of readdirSync(sourcesSrc).filter(n => n.endsWith(".ps1"))) {
+      copy(path.join(sourcesSrc, f), agentDst);
+    }
+  }
+  console.log("agent/windows + skrypty liczące + adaptery -> web/agent-dist/windows/");
 } else if (!existsSync(agentDst)) {
   console.warn("Brak ../agent/windows: pobieranie agenta nie będzie działać");
 }
