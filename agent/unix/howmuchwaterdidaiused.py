@@ -337,7 +337,7 @@ def format_price_store(store):
         parts += [json.dumps(str(k)) + ": " + json.dumps(v) for k, v in d.items() if k != "od"]
         return "{ " + ", ".join(parts) + " }"
     out = ["{"]
-    for k in ("_opis", "zrodlo", "sprawdzono"):
+    for k in ("_opis", "zrodlo", "sprawdzono", "zakres"):
         if k in store:
             out.append("  %s: %s," % (json.dumps(k), json.dumps(str(store[k]), ensure_ascii=False)))
     ov = list(store.get("override", {}).keys())
@@ -376,7 +376,7 @@ def update_prices(path, no_update, log):
     status = "zapisane"
     if no_update:
         status = "zapisane (-NoPriceUpdate)"
-    elif str(store.get("sprawdzono", "")) == today:
+    elif str(store.get("sprawdzono", "")) == today and str(store.get("zakres", "")) == "multi-v1":
         status = "pobrane dzisiaj"
     else:
         try:
@@ -384,7 +384,7 @@ def update_prices(path, no_update, log):
                 src = json.loads(r.read().decode("utf-8"))
             changed = 0
             for name, entry in src.items():
-                if not re.match(r"^claude-[a-z0-9-]+$", name) or "latest" in name:
+                if (not re.match(r"^(?:(?:claude|gpt|codex|gemini)-[a-z0-9.-]+|o[134](?:-[a-z0-9.-]+)?)$", name)) or "latest" in name:
                     continue
                 p = price_entry(entry)
                 if not p:
@@ -398,6 +398,7 @@ def update_prices(path, no_update, log):
                 changed += 1
             store["zrodlo"] = PRICE_URL
             store["sprawdzono"] = today
+            store["zakres"] = "multi-v1"
             status = "pobrane dzisiaj (nowe/zmienione ceny: %d)" % changed
             write_json(path, None, format_price_store(store))
         except Exception as e:  # noqa: BLE001 - any network / parse problem: keep the saved prices

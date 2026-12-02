@@ -254,7 +254,7 @@ function Format-PriceStore($store) {
     }
     $sb = [Text.StringBuilder]::new()
     [void]$sb.AppendLine('{')
-    foreach ($k in '_opis', 'zrodlo', 'sprawdzono') {
+    foreach ($k in '_opis', 'zrodlo', 'sprawdzono', 'zakres') {
         if ($store.ContainsKey($k)) { [void]$sb.AppendLine('  ' + $json.Serialize($k) + ': ' + $json.Serialize([string]$store[$k]) + ',') }
     }
     $ov = @($store['override'].Keys)
@@ -299,7 +299,7 @@ function Update-Prices {
     $today = [DateTime]::Now.ToString('yyyy-MM-dd')
     $status = 'zapisane'
     if ($NoPriceUpdate) { $status = 'zapisane (-NoPriceUpdate)' }
-    elseif ([string]$store['sprawdzono'] -eq $today) { $status = 'pobrane dzisiaj' }
+    elseif ([string]$store['sprawdzono'] -eq $today -and [string]$store['zakres'] -eq 'multi-v1') { $status = 'pobrane dzisiaj' }
     else {
         try {
             [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -321,6 +321,7 @@ function Update-Prices {
             }
             $store['zrodlo'] = $PriceUrl
             $store['sprawdzono'] = $today
+            $store['zakres'] = 'multi-v1'
             $status = "pobrane dzisiaj (nowe/zmienione ceny: $changed)"
             $tmpP = "$pricesPath.tmp"
             [IO.File]::WriteAllText($tmpP, (Format-PriceStore $store), $utf8)
@@ -364,13 +365,32 @@ $unknownModels = [System.Collections.Generic.HashSet[string]]::new()
 
 # Price of a model on a given day as double[]: in, out, cr, cw5, cw1, then threshold (0 = none) and the
 # same five prices above the threshold; $null when the model is unknown. Memoized per model and UTC day.
+function Resolve-PriceAlias([string]$model) {
+    if ($prices.Table.ContainsKey($model)) { return $model }
+    $d = $model -replace '-\d{8}$', ''
+    if ($prices.Table.ContainsKey($d)) { return $d }
+    $e = $model -replace '-(low|medium|high)$', ''
+    if ($prices.Table.ContainsKey($e)) { return $e }
+    if ($model -eq 'codex-auto-review' -or $model -match '^gpt-5\.\d+-codex$') { return 'gpt-5-codex' }
+    if ($model -match '^gemini-3\.8-flash') { return 'gemini-3.7-flash' }
+    if ($model -match '^gemini-4-hydrogen') { return 'gemini-3.1-pro-preview' }
+    if ($model -eq 'cursor') { return 'claude-sonnet-4-5' }
+    $null
+}
+
 function Get-PriceVector([string]$model, [long]$ticks) {
     $key = $model + '|' + [long][Math]::Floor($ticks / 864000000000)
     if ($priceMemo.ContainsKey($key)) { return $priceMemo[$key] }
+    # Local models (Ollama / LM Studio tags with ':' or open-weight prefixes) have zero API cost
+    if ($model -match ':' -or $model -match '^(qwen|llama|ollama|mistral|phi-)') {
+        $zv = [double[]]::new(11)
+        $priceMemo[$key] = $zv
+        return $zv
+    }
     $day = ([DateTime]::new($ticks, [DateTimeKind]::Utc)).ToLocalTime().ToString('yyyy-MM-dd')
-    $list = $prices.Table[$model]
-    if (-not $list) { $list = $prices.Table[($model -replace '-\d{8}$', '')] }   # dated id -> alias
-    if (-not $list) { $list = $prices.Table[($model -replace '-(low|medium|high)$', '')] }   # effort suffix -> base model
+    $resolved = Resolve-PriceAlias $model
+    $list = $null
+    if ($resolved) { $list = $prices.Table[$resolved] }
     $v = $null
     if ($list) {
         $p = $list[0]                                   # days before the first known price use the oldest one
