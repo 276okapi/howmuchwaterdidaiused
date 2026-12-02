@@ -1,7 +1,6 @@
 // Friends & invitations: exact-email search, pending invites, and compact water/prompt summaries.
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db.mjs";
-import { turnLitresSql } from "./water-sql";
 import { WATER } from "./water";
 
 export type RelationStatus = "none" | "pending_outgoing" | "pending_incoming" | "accepted";
@@ -66,9 +65,71 @@ function canonicalPair(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
 }
 
-function displayName(name: string | null | undefined, email: string): string {
+export function displayName(name: string | null | undefined, email: string): string {
   const n = (name || "").trim();
   return n || email.split("@")[0] || email;
+}
+
+export type UsageStats = {
+  todayLitres: number;
+  todayPrompts: number;
+  bestDayLitres: number;
+  totalLitres: number;
+  totalPrompts: number;
+};
+export type DailyUsage = { userId: string; dayKey: string; prompts: number; litres: number };
+
+export function emptyStats(): UsageStats {
+  return { todayLitres: 0, todayPrompts: 0, bestDayLitres: 0, totalLitres: 0, totalPrompts: 0 };
+}
+
+/** YYYY-MM-DD of "today" for a client whose getTimezoneOffset() is tzOffsetMin. */
+export function localTodayKey(tzOffsetMin: number): string {
+  return new Date(Date.now() - tzOffsetMin * 60_000).toISOString().slice(0, 10);
+}
+
+/** Folds one day of usage into running stats. */
+export function addDay(st: UsageStats, d: { dayKey: string; prompts: number; litres: number }, todayKey: string) {
+  st.totalLitres += d.litres;
+  st.totalPrompts += d.prompts;
+  if (d.litres > st.bestDayLitres) st.bestDayLitres = d.litres;
+  if (d.dayKey === todayKey) {
+    st.todayLitres += d.litres;
+    st.todayPrompts += d.prompts;
+  }
+}
+
+/** Per user and local day: prompt count and litres of water. */
+export async function fetchDailyUsage(userIds: string[], tz: number): Promise<DailyUsage[]> {
+  if (!userIds.length) return [];
+  const [turnRows] = await getPool().query<RowDataPacket[]>(
+    `SELECT
+       user_id,
+       DATE_FORMAT(DATE_SUB(started_at, INTERVAL ? MINUTE), '%Y-%m-%d') AS day_key,
+       COUNT(*) AS prompts,
+       SUM(
+         CASE
+           WHEN JSON_TYPE(JSON_EXTRACT(data, '$.h2o')) IN ('INTEGER', 'DOUBLE', 'DECIMAL')
+             THEN CAST(JSON_EXTRACT(data, '$.h2o') AS DECIMAL(20, 6))
+           ELSE (
+             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.in')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.in') AS DECIMAL(20, 6)) END, 0) * ? +
+             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.cw')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.cw') AS DECIMAL(20, 6)) END, 0) * ? +
+             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.cr')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.cr') AS DECIMAL(20, 6)) END, 0) * ? +
+             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.o'))  IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.o')  AS DECIMAL(20, 6)) END, 0) * ?
+           ) / 1000000
+         END
+       ) AS litres
+     FROM cw_turn
+     WHERE user_id IN (?)
+     GROUP BY user_id, day_key`,
+    [tz, WATER.in, WATER.cw, WATER.cr, WATER.out, userIds],
+  );
+  return turnRows.map(r => ({
+    userId: String(r.user_id),
+    dayKey: String(r.day_key),
+    prompts: Number(r.prompts ?? 0),
+    litres: Math.max(0, Number(r.litres ?? 0)),
+  }));
 }
 
 /** Exact 1-to-1 lookup by the e-mail the user signed up with (never partial/LIKE search). */
@@ -261,56 +322,15 @@ export async function getFriendsOverview(userId: string, tzOffsetMin?: number | 
   }
 
   const peerIds = acceptedPeers.map(p => p.userId);
-  const localNow = new Date(Date.now() - tz * 60_000);
-  const todayKey = localNow.toISOString().slice(0, 10);
-  const litresExpr = turnLitresSql();
-
-  const [turnRows] = await pool.query<RowDataPacket[]>(
-    `SELECT
-       user_id,
-       DATE_FORMAT(DATE_SUB(started_at, INTERVAL ? MINUTE), '%Y-%m-%d') AS day_key,
-       COUNT(*) AS prompts,
-       SUM(
-         CASE
-           WHEN JSON_TYPE(JSON_EXTRACT(data, '$.h2o')) IN ('INTEGER', 'DOUBLE', 'DECIMAL')
-             THEN CAST(JSON_EXTRACT(data, '$.h2o') AS DECIMAL(20, 6))
-           ELSE (
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.in')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.in') AS DECIMAL(20, 6)) END, 0) * ? +
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.cw')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.cw') AS DECIMAL(20, 6)) END, 0) * ? +
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.cr')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.cr') AS DECIMAL(20, 6)) END, 0) * ? +
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.o'))  IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.o')  AS DECIMAL(20, 6)) END, 0) * ?
-           ) / 1000000
-         END
-       ) AS litres
-     FROM cw_turn
-     WHERE user_id IN (?)
-     GROUP BY user_id, day_key`,
-    [tz, WATER.in, WATER.cw, WATER.cr, WATER.out, peerIds],
-  );
-
-  const statsMap = new Map<
-    string,
-    { todayLitres: number; todayPrompts: number; bestDayLitres: number; totalLitres: number; totalPrompts: number }
-  >();
-
-  for (const r of turnRows) {
-    const uid = String(r.user_id);
-    const dayKey = String(r.day_key);
-    const prompts = Number(r.prompts ?? 0);
-    const litres = Math.max(0, Number(r.litres ?? 0));
-
-    let st = statsMap.get(uid);
+  const todayKey = localTodayKey(tz);
+  const statsMap = new Map<string, UsageStats>();
+  for (const r of await fetchDailyUsage(peerIds, tz)) {
+    let st = statsMap.get(r.userId);
     if (!st) {
-      st = { todayLitres: 0, todayPrompts: 0, bestDayLitres: 0, totalLitres: 0, totalPrompts: 0 };
-      statsMap.set(uid, st);
+      st = emptyStats();
+      statsMap.set(r.userId, st);
     }
-    st.totalLitres += litres;
-    st.totalPrompts += prompts;
-    if (litres > st.bestDayLitres) st.bestDayLitres = litres;
-    if (dayKey === todayKey) {
-      st.todayLitres += litres;
-      st.todayPrompts += prompts;
-    }
+    addDay(st, r, todayKey);
   }
 
   const friends: FriendSummary[] = acceptedPeers

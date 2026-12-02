@@ -633,6 +633,65 @@ dl.facts dd { margin: 0; }
   content: ""; flex: 1; border-top: 1px solid var(--border);
 }
 
+/* ---------- groups ---------- */
+.groups-info { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px;
+  background: color-mix(in srgb, var(--water) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--water) 25%, var(--border)); }
+.groups-info-icon { color: var(--water); flex-shrink: 0; margin-top: 1px; display: grid; }
+.groups-info p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink2); line-height: 1.5; max-width: 78ch; }
+.groups-create { display: grid; gap: 8px; max-width: 560px; }
+.groups-create h2 { margin: 0 0 4px; }
+.groups-create label { font-size: 13px; font-weight: 600; }
+.groups-create input, .groups-create textarea { width: 100%; font: inherit; resize: vertical; }
+.groups-create-actions { display: flex; gap: 8px; margin-top: 4px; }
+.group-card-title { min-width: 0; display: grid; }
+.group-card-sub { font-size: 12px; color: var(--muted); }
+.group-card-link { color: inherit; text-decoration: none; }
+.group-card-link::after { content: ""; position: absolute; inset: 0; z-index: 2; }
+.group-card-link:focus-visible { outline: none; }
+.group-card:has(.group-card-link:focus-visible) { outline: 2px solid var(--water); outline-offset: 2px; }
+.group-card { cursor: pointer; }
+.group-card .friend-card-top { position: static; z-index: auto; }
+
+.group-back { margin: 0 0 4px; font-size: 13px; }
+.group-back a { color: var(--muted); text-decoration: none; }
+.group-back a:hover { color: var(--ink); }
+.group-head-actions { display: flex; align-items: center; }
+.group-search-hint { margin: -6px 0 10px; font-size: 12.5px; }
+.group-hero { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr); gap: 18px; align-items: stretch; padding: 18px; }
+.group-hero-stats { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.group-hero .friend-overall { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.group-today .friend-stat-val { font-size: 32px; }
+.group-hero .friend-stat-subval { font-size: 18px; }
+.group-hero-vessel { align-self: stretch; justify-content: flex-end; }
+.group-hero-vessel:hover { transform: none; box-shadow: none; }
+@media (max-width: 720px) { .group-hero { grid-template-columns: 1fr; } }
+
+.group-members { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.group-member {
+  display: grid; grid-template-columns: minmax(150px, 1.2fr) minmax(0, 2fr) auto; gap: 12px; align-items: center;
+  padding: 10px 12px; border-radius: 9px; background: var(--page); border: 1px solid var(--border);
+}
+.group-total { background: color-mix(in srgb, var(--water) 9%, var(--page)); border-color: color-mix(in srgb, var(--water) 30%, var(--border)); }
+.group-member-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.group-member-stats { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.group-member-stats dt { font-size: 11px; color: var(--muted); }
+.group-member-stats dd { margin: 0; font-family: var(--display); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.group-member-stats dd.water { color: var(--water); }
+.group-member-actions { display: flex; justify-content: flex-end; min-width: 28px; }
+.group-tag { font-weight: 500; font-size: 11.5px; color: var(--muted); margin-left: 4px; }
+.group-tag.owner { color: var(--accent-ink); background: color-mix(in srgb, var(--accent-ink) 13%, transparent); padding: 1px 7px; border-radius: 999px; }
+@media (max-width: 720px) {
+  .group-member { grid-template-columns: 1fr auto; }
+  .group-member-stats { grid-column: 1 / -1; grid-row: 2; }
+}
+.group-side { display: flex; flex-direction: column; gap: 16px; }
+.group-side .card { margin: 0; }
+.group-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 360px; overflow: auto; }
+.group-history li { display: grid; gap: 1px; font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.group-history li:last-child { border-bottom: 0; padding-bottom: 0; }
+.group-history time { font-size: 11.5px; color: var(--muted); }
+
 @media (prefers-reduced-motion: reduce) {
   .friend-card, .friend-wave-fill, .friend-icon-btn, .friends-search-reveal, .friend-vessel-bg, .macro-bar span, .macro-shelf-item { transition: none; }
   .friend-card:hover, .friend-card:hover .friend-vessel-bg { transform: none; }
