@@ -82,6 +82,13 @@ export default function AgentSetup({ lang, desktop }: { lang: Lang; desktop: Des
         </div>
       </section>
       <DataScope mode={tab} unix={unix} L={L} />
+      <div className="notice" style={{ margin: 0, fontSize: 13 }}>
+        <b>{L("Ważne:", "Note:")}</b>{" "}
+        {L(
+          "Ze względu na architekturę działania narzędzi webhook czyta wyłącznie lokalne logi sesji zapisywane na dysku (np. Claude Code, Codex CLI, Antigravity, Cursor). Zwykłe czaty chmurowe w przeglądarce i aplikacjach (np. claude.ai, zwykły czat Claude Desktop, chatgpt.com) nie zapisują lokalnych transkryptów tokenów na komputerze i nie są zliczane.",
+          "Due to how these tools are architected, the webhook only reads local session logs saved on disk (e.g. Claude Code, Codex CLI, Antigravity, Cursor). Regular cloud chats in the browser or desktop apps (e.g. claude.ai, standard Claude Desktop chat, chatgpt.com) do not save local token transcripts on your computer and are not counted.",
+        )}
+      </div>
       </aside>
 
       <div className="agent-main">
