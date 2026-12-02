@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pick, type Lang } from "@/lib/i18n";
 import type { GroupsOverview } from "@/lib/groups";
+import { AgentBadge } from "@/components/AgentBadge";
 import VesselMini, { type WaterLevelInput } from "../friends/VesselMini";
-import { fmtCount, fmtLitres, initialsOf } from "./format";
+import { fmtCount, fmtDurationLong, fmtHours, fmtLitres, initialsOf } from "./format";
 
 const NAME_MAX = 80;
 const DESC_MAX = 240;
@@ -254,6 +255,20 @@ export default function GroupsClient({
                     <div className="friend-stat-box">
                       <span className="friend-stat-label">{L("W sumie", "Total")}</span>
                       <strong className="friend-stat-subval">{fmtLitres(g.totalLitres, lang)}</strong>
+                    </div>
+                    <div className="friend-stat-box">
+                      <span className="friend-stat-label">{L("Najczęstszy agent", "Top agent")}</span>
+                      <div className="friend-stat-badge">
+                        {g.topAgent ? (
+                          <AgentBadge src={g.topAgent.src} pct={g.topAgent.pct} short />
+                        ) : (
+                          <strong className="friend-stat-subval">–</strong>
+                        )}
+                      </div>
+                    </div>
+                    <div className="friend-stat-box" title={fmtDurationLong(g.streakSeconds, lang)}>
+                      <span className="friend-stat-label">{L("Pod rząd (maks.)", "Streak (max)")}</span>
+                      <strong className="friend-stat-subval">{fmtHours(g.streakSeconds, lang)}</strong>
                     </div>
                   </div>
 
