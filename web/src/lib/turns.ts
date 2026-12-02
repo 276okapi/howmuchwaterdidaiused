@@ -4,6 +4,7 @@
 // only in that user's own report.
 import type { RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db.mjs";
+import { canonicalJson, computeDayDigests, deduplicateTurns } from "./turn-sync.mjs";
 
 const NUM = ["c", "w", "img", "o", "t", "r", "a", "in", "cr", "cw", "h2o", "usd", "usds", "k"] as const;
 const BOOL = ["i", "nx", "q", "pst"] as const;
@@ -55,22 +56,60 @@ export function sanitizeTurn(raw: unknown, defaultSource = "claude-code"): Turn 
   return out;
 }
 
-/** Inserts or replaces turns of one user; (user, source, session, start) identifies a turn, so re-sending is idempotent. */
+/** Inserts or updates turns for one user, skipping rows whose canonical payload is already stored. */
 export async function upsertTurns(userId: string, turns: Turn[]) {
-  if (!turns.length) return 0;
+  if (!turns.length) return { total: 0, inserted: 0, updated: 0, skipped: 0 };
+  const { turns: unique } = deduplicateTurns(turns) as { turns: Turn[] };
   const pool = getPool();
-  let affected = 0;
-  for (let i = 0; i < turns.length; i += 500) {
-    const chunk = turns.slice(i, i + 500);
+
+  let minMs = Infinity;
+  let maxMs = -Infinity;
+  for (const t of unique) {
+    const ms = Date.parse(t.s);
+    if (ms < minMs) minMs = ms;
+    if (ms > maxMs) maxMs = ms;
+  }
+
+  const [existingRows] = await pool.query<RowDataPacket[]>(
+    "SELECT source, sid, started_at, data FROM cw_turn WHERE user_id = ? AND started_at >= ? AND started_at <= ?",
+    [userId, new Date(minMs), new Date(maxMs)],
+  );
+  const existing = new Map<string, string>();
+  for (const r of existingRows) {
+    const ms = r.started_at instanceof Date ? r.started_at.getTime() : Date.parse(String(r.started_at));
+    const parsed = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+    const src = parsed.src || r.source || "claude-code";
+    existing.set(`${src}|${r.sid}|${ms}`, canonicalJson({ ...parsed, src }));
+  }
+
+  const toWrite: Turn[] = [];
+  let inserted = 0;
+  let updated = 0;
+  let skipped = 0;
+  for (const t of unique) {
+    const key = `${t.src}|${t.sid}|${Date.parse(t.s)}`;
+    const prev = existing.get(key);
+    if (prev === undefined) {
+      inserted++;
+      toWrite.push(t);
+    } else if (prev !== canonicalJson(t)) {
+      updated++;
+      toWrite.push(t);
+    } else {
+      skipped++;
+    }
+  }
+
+  for (let i = 0; i < toWrite.length; i += 500) {
+    const chunk = toWrite.slice(i, i + 500);
     const rows = chunk.map(t => [userId, t.src, t.sid, new Date(t.s), JSON.stringify(t)]);
-    const [res] = await pool.query(
+    await pool.query(
       `INSERT INTO cw_turn (user_id, source, sid, started_at, data) VALUES ?
        ON DUPLICATE KEY UPDATE data = VALUES(data), updated_at = CURRENT_TIMESTAMP(3)`,
       [rows],
     );
-    affected += (res as { affectedRows: number }).affectedRows;
   }
-  return affected;
+  return { total: unique.length, inserted, updated, skipped };
 }
 
 export async function getTurns(userId: string): Promise<Turn[]> {
@@ -101,4 +140,17 @@ export async function getLastAgentPing(userId: string): Promise<Date | null> {
     [userId],
   );
   return rows[0]?.last ?? null;
+}
+
+/** Per-day digest map used by agents after reinstall to skip already-stored days. */
+export async function getIngestState(userId: string) {
+  const turns = await getTurns(userId);
+  const lastStartedAt = turns.length ? turns[turns.length - 1].s : null;
+  const hasSharedText = turns.some(t => typeof t.x === "string" || typeof t.tw === "string");
+  return {
+    totalTurns: turns.length,
+    lastStartedAt,
+    hasSharedText,
+    days: computeDayDigests(turns) as Record<string, string>,
+  };
 }

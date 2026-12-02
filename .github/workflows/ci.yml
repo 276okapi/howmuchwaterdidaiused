@@ -55,6 +55,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: node --test tests/turn-sync.test.mjs
       # prebuild runs copy-shared.mjs, so this also checks that report/ and agent/ files are where it expects
       - run: npm run build
       - name: Shared files copied
@@ -102,6 +103,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python agent/unix/tests/test_agent.py
       - run: python agent/unix/tests/test_schedule.py
+      - run: python agent/unix/tests/test_sync.py
 
   desktop-tests:
     name: Desktop app (tests)

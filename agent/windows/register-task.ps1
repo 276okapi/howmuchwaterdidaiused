@@ -17,16 +17,32 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
+$vbs = Join-Path $PSScriptRoot 'sync-hidden.vbs'
+
 if ($Remove) {
     if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
         Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
     }
+    if (Test-Path $vbs) {
+        Remove-Item -Path $vbs -Force -ErrorAction SilentlyContinue
+    }
     exit 0
 }
 
-$sync = Join-Path $PSScriptRoot 'sync.ps1'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' `
-    -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$sync`" -Quiet" `
+# Launch powershell.exe via wscript.exe (GUI subsystem) so Task Scheduler never flashes a console window.
+$vbsLines = @(
+    'Dim fso, dir, ps, cmd'
+    'Set fso = CreateObject("Scripting.FileSystemObject")'
+    'dir = fso.GetParentFolderName(WScript.ScriptFullName)'
+    'ps = fso.BuildPath(dir, "sync.ps1")'
+    'cmd = "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File """ & ps & """ -Quiet"'
+    'CreateObject("WScript.Shell").Run cmd, 0, True'
+)
+[System.IO.File]::WriteAllLines($vbs, $vbsLines, [System.Text.Encoding]::ASCII)
+
+$wscript = Join-Path $env:SystemRoot 'System32\wscript.exe'
+$action = New-ScheduledTaskAction -Execute $wscript `
+    -Argument "//B //NoLogo `"$vbs`"" `
     -WorkingDirectory $PSScriptRoot
 if ($Interval -eq '1d') {
     $intervalTrigger = New-ScheduledTaskTrigger -Daily -At '17:30'

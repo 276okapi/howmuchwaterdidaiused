@@ -6,27 +6,29 @@
   Uruchamiany cyklicznie przez Harmonogram zadań (zadanie "howmuchwaterdidaiused", tworzy je
   instalator howmuchwaterdidaiused-setup.exe albo register-task.ps1).
 
-  Strona składa z tego pliku także agenta w jednym pliku (zakładka Agent, "Ręcznie"): wpisuje
+  Strona składa z tego pliku także agenta w jednym pliku (zakładka Webhook, "Ręcznie"): wpisuje
   wtedy ustawienia w $AgentConfig, a pliki liczące w $AgentFiles, zamiast config.json obok.
 
 .DESCRIPTION
-  1. build-report.ps1 czyta transkrypty Claude Code (%USERPROFILE%\.claude\projects) przyrostowo
-     i zapisuje dane tymczasowo w dane.json (usuwany po wysłaniu).
-  2. Zgodnie z config.json usuwa treść promptów (shareText = false) i zamienia nazwy projektów
-     na "projekt 1", "projekt 2"... (shareProjects = false). Dzieje się to TUTAJ, przed wysłaniem.
-  3. Wysyła prompty zakończone od ostatniej synchronizacji (z zapasem 2 dni) na <server>/api/ingest
-     z Twoim kluczem API. Serwer nie dubluje danych wysłanych ponownie.
+  1. Szybki pre-check sprawdza, czy zmieniły się lokalne pliki włączonych źródeł (Claude Code,
+     Codex, Antigravity, Cursor); bez zmian nie uruchamia parserów ani nie wysyła żądania HTTP.
+  2. build-report.ps1 czyta transkrypty przyrostowo i zapisuje dane tymczasowo w dane.json
+     (usuwany po wysłaniu).
+  3. Zgodnie z config.json usuwa treść promptów (shareText = false) i anonimizuje nazwy
+     projektów deterministycznie ("projekt-<hash>") przed wysłaniem.
+  4. Po reinstalacji lub z -All uzgadnia z /api/ingest/state, które dni są już na serwerze,
+     a przed POST sprawdza hash ładunku, żeby nie wysyłać powtórzeń ani pustych zapytań.
 
   Pliki w tym folderze: config.json (ustawienia i klucz), stan.json (ostatnia synchronizacja),
-  projekty.json (stałe numery projektów przy anonimizacji), sync.log (dziennik),
+  projekty.json (zapisane mapowania projektów), sync.log (dziennik),
   cache\ (pamięć podręczna liczenia, żeby kolejne uruchomienia czytały tylko nowe dane).
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File .\sync.ps1          # wyślij nowe dane
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\sync.ps1 -All     # wyślij całą historię
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\sync.ps1 -All     # wyślij brakujące dane z historii
 #>
 param(
-    # Send the whole history, not only prompts since the last sync.
+    # Sync missing/changed days across the whole history, not only prompts since the last sync.
     [switch]$All,
     # Re-read all transcripts from the beginning (passed to build-report.ps1).
     [switch]$Full,
@@ -70,6 +72,120 @@ function Read-JsonFile([string]$path) {
 function Write-JsonFile([string]$path, $obj) {
     [IO.File]::WriteAllText($path, $json.Serialize($obj), $utf8)
 }
+function Get-Sha256Hex([string]$text) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = $sha.ComputeHash($utf8.GetBytes($text))
+        ([BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
+    } finally {
+        $sha.Dispose()
+    }
+}
+function Add-DirSignature($list, [string]$srcName, [string]$dir, [string[]]$exts) {
+    if (-not (Test-Path -LiteralPath $dir)) { $list.Add("$srcName`:0:0:0"); return }
+    $files = @(Get-ChildItem -LiteralPath $dir -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
+        $n = $_.Name
+        foreach ($ext in $exts) { if ($n.EndsWith($ext)) { return $true } }
+        return $false
+    })
+    [long]$totalBytes = 0; [long]$maxTicks = 0
+    foreach ($f in $files) {
+        $totalBytes += $f.Length
+        if ($f.LastWriteTimeUtc.Ticks -gt $maxTicks) { $maxTicks = $f.LastWriteTimeUtc.Ticks }
+    }
+    $list.Add("$srcName`:$($files.Count):$totalBytes`:$maxTicks")
+}
+function Get-SourceSignature([string[]]$sources) {
+    $parts = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($src in $sources) {
+        if ($src -eq 'claude-code') {
+            Add-DirSignature $parts 'claude-code' (Join-Path $env:USERPROFILE '.claude\projects') @('.jsonl')
+        } elseif ($src -eq 'codex') {
+            Add-DirSignature $parts 'codex' (Join-Path $env:USERPROFILE '.codex\sessions') @('.jsonl', '.jsonl.zst')
+        } elseif ($src -eq 'antigravity') {
+            Add-DirSignature $parts 'antigravity' (Join-Path $env:USERPROFILE '.gemini\antigravity\brain') @('transcript.jsonl')
+        } elseif ($src -eq 'cursor') {
+            $dbBase = Join-Path $env:APPDATA 'Cursor\User\globalStorage'
+            $cFiles = @()
+            foreach ($suffix in @('state.vscdb', 'state.vscdb-wal', 'state.vscdb-shm')) {
+                $p = Join-Path $dbBase $suffix
+                if (Test-Path -LiteralPath $p) { $cFiles += (Get-Item -LiteralPath $p) }
+            }
+            [long]$b = 0; [long]$mt = 0
+            foreach ($f in $cFiles) {
+                $b += $f.Length
+                if ($f.LastWriteTimeUtc.Ticks -gt $mt) { $mt = $f.LastWriteTimeUtc.Ticks }
+            }
+            $parts.Add("cursor:$($cFiles.Count):$b`:$mt")
+        }
+    }
+    $parts.Sort([StringComparer]::Ordinal)
+    ($parts -join ';')
+}
+function Get-AnonProjectName([string]$name, $map) {
+    if ($map.ContainsKey($name)) { return [string]$map[$name] }
+    $hex = (Get-Sha256Hex $name).Substring(0, 8)
+    $anon = "projekt-$hex"
+    $map[$name] = $anon
+    return $anon
+}
+function Get-TurnEpochMs([string]$iso) {
+    $dto = [DateTimeOffset]::Parse($iso, $inv)
+    [long][Math]::Floor(($dto.UtcTicks - 621355968000000000L) / 10000)
+}
+function Get-DayDigests($turnList) {
+    $byDay = @{}
+    foreach ($t in $turnList) {
+        $src = if ($t['src']) { [string]$t['src'] } else { 'claude-code' }
+        $dto = [DateTimeOffset]::Parse([string]$t['s'], $inv).ToUniversalTime()
+        $day = $dto.ToString('yyyy-MM-dd', $inv)
+        $sMs = Get-TurnEpochMs ([string]$t['s'])
+        $eMs = Get-TurnEpochMs ([string]$t['e'])
+        $oVal = if ($null -ne $t['o']) { [long]$t['o'] } else { 0L }
+        $inVal = if ($null -ne $t['in']) { [long]$t['in'] } else { 0L }
+        $crVal = if ($null -ne $t['cr']) { [long]$t['cr'] } else { 0L }
+        $cwVal = if ($null -ne $t['cw']) { [long]$t['cw'] } else { 0L }
+        $aVal = if ($null -ne $t['a']) { [long]$t['a'] } else { 0L }
+        $kVal = if ($null -ne $t['k']) { [long]$t['k'] } else { 0L }
+        $pRaw = if ($null -ne $t['p']) { [string]$t['p'] } else { '' }
+        $pVal = if ($pRaw.Length -gt 120) { $pRaw.Substring(0, 120) } else { $pRaw }
+        $xVal = if ($t['x'] -is [string]) { [string]$t['x'] } else { '' }
+        $twVal = if ($t['tw'] -is [string]) { [string]$t['tw'] } else { '' }
+        $xLen = [Math]::Min($xVal.Length, 1000)
+        $twLen = [Math]::Min($twVal.Length, 4000)
+        $line = "$src|$($t['sid'])|$sMs|$eMs|$oVal|$inVal|$crVal|$cwVal|$aVal|$kVal|$pVal|$xLen|$twLen"
+        if (-not $byDay.ContainsKey($day)) {
+            $byDay[$day] = New-Object 'System.Collections.Generic.List[string]'
+        }
+        $byDay[$day].Add($line)
+    }
+    $out = @{}
+    foreach ($day in $byDay.Keys) {
+        $list = $byDay[$day]
+        $list.Sort([StringComparer]::Ordinal)
+        $out[$day] = (Get-Sha256Hex ($list -join "`n")).Substring(0, 16)
+    }
+    return $out
+}
+function Save-SyncState($state, $newEnds, [string]$sourcesSig, [string]$sourceSig, [string]$payloadHash) {
+    $state['lastSync'] = [DateTimeOffset]::Now.ToString('o')
+    $endMap = @{}
+    $maxEnd = [DateTimeOffset]::MinValue
+    foreach ($sk in $newEnds.Keys) {
+        $endMap[$sk] = $newEnds[$sk].ToString('o')
+        if ($newEnds[$sk] -gt $maxEnd) { $maxEnd = $newEnds[$sk] }
+    }
+    $state['lastEndBySource'] = $endMap
+    if ($maxEnd -gt [DateTimeOffset]::MinValue) { $state['lastEnd'] = $maxEnd.ToString('o') }
+    $state['agentVersion'] = $AgentVersion
+    $state['sources'] = $sourcesSig
+    $state['sourceSig'] = $sourceSig
+    $state['shareText'] = $shareText
+    $state['shareProjects'] = $shareProjects
+    $state['lastPayloadHash'] = $payloadHash
+    Write-JsonFile $statePath $state
+    Remove-Item -LiteralPath $dataPath -ErrorAction SilentlyContinue
+}
 
 try {
     # --- settings -----------------------------------------------------------------
@@ -103,13 +219,28 @@ try {
     }
     [string[]]$activeSources = $activeList.ToArray()
     if ($activeSources.Count -eq 0) {
-        Log 'Zadne obslugiwane zrodlo danych nie jest wlaczone (config.json: sources). Nic do wyslania.' 'Yellow'
+        Log 'Żadne obsługiwane źródło danych nie jest włączone (config.json: sources). Nic do wysłania.' 'Yellow'
         exit 0
     }
     $shareText = $cfg['shareText'] -eq $true
     $shareProjects = $cfg['shareProjects'] -eq $true
 
-    # --- 1. compute (incremental; data only, no report) -----------------------------------
+    $state = Read-JsonFile $statePath
+    if (-not $state) { $state = @{} }
+    $sortedActive = [string[]]$activeSources.Clone()
+    [Array]::Sort($sortedActive)
+    $sourcesSig = $sortedActive -join ','
+    $sourcesChanged = $state.ContainsKey('sources') -and ([string]$state['sources'] -ne $sourcesSig)
+    $sharingChanged = $state.ContainsKey('shareText') -and (($state['shareText'] -eq $true) -ne $shareText -or ($state['shareProjects'] -eq $true) -ne $shareProjects)
+    $sourceSig = Get-SourceSignature $activeSources
+
+    # --- 0. fast local pre-check --------------------------------------------------
+    if (-not $All -and -not $Full -and -not $sharingChanged -and -not $sourcesChanged -and $state.ContainsKey('lastSync') -and ($state['agentVersion'] -eq $AgentVersion) -and ($state['sourceSig'] -eq $sourceSig)) {
+        Log 'Brak zmian lokalnych — pomijam wysyłkę.' 'DarkGray'
+        exit 0
+    }
+
+    # --- 1. compute (incremental; data only, no report) ---------------------------
     $brArgs = @{ OutDir = $here; JsonOut = $dataPath }
     if (-not $oneFile) { $brArgs['Sources'] = $activeSources }
     if ($Full) { $brArgs['Full'] = $true }
@@ -118,15 +249,7 @@ try {
     $data = Read-JsonFile $dataPath
     $turns = if ($data -and $data['turns']) { @($data['turns']) } else { @() }
 
-    # --- 2. select and anonymize --------------------------------------------------------
-    $state = Read-JsonFile $statePath
-    if (-not $state) { $state = @{} }
-    $sortedActive = [string[]]$activeSources.Clone()
-    [Array]::Sort($sortedActive)
-    $sourcesSig = $sortedActive -join ','
-    $sourcesChanged = $state.ContainsKey('sources') -and ([string]$state['sources'] -ne $sourcesSig)
-    $sharingChanged = $state.ContainsKey('shareText') -and (($state['shareText'] -eq $true) -ne $shareText -or ($state['shareProjects'] -eq $true) -ne $shareProjects)
-
+    # --- 2. select and anonymize --------------------------------------------------
     # Track watermark independently per source so an active tool never hides recent history of another tool.
     $prevEnds = @{}
     if ($state['lastEndBySource'] -is [System.Collections.IDictionary]) {
@@ -139,6 +262,7 @@ try {
             foreach ($sk in $activeSources) { $prevEnds[$sk] = $legacyEnd }
         } catch { }
     }
+    $hasAnyPrevEnd = $prevEnds.Count -gt 0
 
     $sinceBySource = @{}
     if (-not $All -and -not $sharingChanged -and -not $sourcesChanged) {
@@ -165,23 +289,66 @@ try {
         if ($sinceBySource.ContainsKey($tSrc) -and $end -lt $sinceBySource[$tSrc]) { continue }
         if (-not $shareText) { [void]$t.Remove('x'); [void]$t.Remove('tw') }
         if (-not $shareProjects) {
-            $p = [string]$t['p']
-            if (-not $projects.ContainsKey($p)) { $projects[$p] = 'projekt ' + ($projects.Count + 1) }
-            $t['p'] = $projects[$p]
+            $t['p'] = Get-AnonProjectName ([string]$t['p']) $projects
         }
         $send.Add($t)
     }
     if (-not $shareProjects) { Write-JsonFile $mapPath $projects }
 
-    # --- 3. send (chunked safely under reverse-proxy body limits, with retry + heartbeat) ---
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+    # --- 2b. reconcile with server on reinstall / missing state / -All ------------
+    $serverSkippedDays = 0
+    if ($send.Count -gt 0 -and (-not $hasAnyPrevEnd -or $All)) {
+        $serverDays = $null
+        try {
+            $stateRes = Invoke-RestMethod -Uri "$server/api/ingest/state" -Method Get -TimeoutSec 20 `
+                -Headers @{ 'x-api-key' = [string]$cfg['apiKey'] }
+            if ($stateRes -and $stateRes.days) {
+                $serverDays = @{}
+                foreach ($prop in $stateRes.days.PSObject.Properties) {
+                    $serverDays[$prop.Name] = [string]$prop.Value
+                }
+            }
+        } catch {
+            $code = 0
+            if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
+            if ($code -eq 401) { throw "Serwer nie przyjął klucza API (401). Na stronie wygenerowano nowy klucz: pobierz webhook ponownie (zakładka Webhook)." }
+            # older server or transient error: fall back cleanly to normal upload
+        }
+        if ($serverDays -and $serverDays.Count -gt 0) {
+            $localDays = Get-DayDigests $send
+            $filtered = New-Object 'System.Collections.Generic.List[object]'
+            $matchedDays = @{}
+            foreach ($t in $send) {
+                $day = [DateTimeOffset]::Parse([string]$t['s'], $inv).ToUniversalTime().ToString('yyyy-MM-dd', $inv)
+                if ($serverDays.ContainsKey($day) -and $localDays[$day] -eq $serverDays[$day]) {
+                    $matchedDays[$day] = $true
+                    continue
+                }
+                $filtered.Add($t)
+            }
+            $serverSkippedDays = $matchedDays.Count
+            $send = $filtered
+        }
+    }
+
+    # --- 2c. local payload hash check ---------------------------------------------
+    $payloadHash = Get-Sha256Hex ("$shareText|$shareProjects|$sourcesSig|" + $json.Serialize($send.ToArray()))
+    if ($send.Count -eq 0 -or (-not $All -and -not $sharingChanged -and -not $sourcesChanged -and $state['lastPayloadHash'] -eq $payloadHash)) {
+        Save-SyncState $state $newEnds $sourcesSig $sourceSig $payloadHash
+        if ($serverSkippedDays -gt 0) {
+            Log "Dane już są na serwerze (pominięto $serverSkippedDays niezmienionych dni) — pomijam wysyłkę." 'DarkGray'
+        } else {
+            Log 'Brak nowych lub zmienionych promptów — pomijam zapytanie HTTP.' 'DarkGray'
+        }
+        exit 0
+    }
+
+    # --- 3. send (chunked safely under reverse-proxy body limits, with retry) -----
     function Send-IngestBatch($batchTurns) {
         $agentMeta = @{ version = [string]$AgentVersion; os = 'windows'; source = [string]$activeSources[0]; sources = [string[]]$activeSources }
-        $payload = if ($null -eq $batchTurns -or $batchTurns.Count -eq 0) {
-            '{"turns":[],"agent":' + $json.Serialize($agentMeta) + '}'
-        } else {
-            $json.Serialize(@{ turns = $batchTurns.ToArray(); agent = $agentMeta })
-        }
+        $payload = $json.Serialize(@{ turns = $batchTurns.ToArray(); agent = $agentMeta })
         $bytes = $utf8.GetBytes($payload)
         for ($attempt = 1; $attempt -le 2; $attempt++) {
             try {
@@ -191,58 +358,42 @@ try {
             } catch {
                 $code = 0
                 if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
-                if ($code -eq 401) { throw "Serwer nie przyjal klucza API (401). Na stronie wygenerowano nowy klucz: pobierz webhook ponownie (zakladka Webhook)." }
+                if ($code -eq 401) { throw "Serwer nie przyjął klucza API (401). Na stronie wygenerowano nowy klucz: pobierz webhook ponownie (zakładka Webhook)." }
                 if ($code -eq 413 -and $batchTurns.Count -gt 50) {
                     $mid = [int][Math]::Floor($batchTurns.Count / 2)
                     $r1 = Send-IngestBatch ($batchTurns.GetRange(0, $mid))
                     $r2 = Send-IngestBatch ($batchTurns.GetRange($mid, $batchTurns.Count - $mid))
                     return @{
                         accepted = [int]$r1.accepted + [int]$r2.accepted
+                        skipped = [int]$r1.skipped + [int]$r2.skipped
                         rejectedCount = [int]$r1.rejectedCount + [int]$r2.rejectedCount
                         rejected = @($r1.rejected) + @($r2.rejected)
                     }
                 }
-                if ($attempt -ge 2) { throw "Nie udalo sie wyslac danych na $server ($($_.Exception.Message))." }
+                if ($attempt -ge 2) { throw "Nie udało się wysłać danych na $server ($($_.Exception.Message))." }
                 Start-Sleep -Seconds 2
             }
         }
     }
 
-    $accepted = 0; $rejected = 0; $rejSample = @()
-    if ($send.Count -eq 0) {
-        # Heartbeat when there are no new turns so the site sees the webhook is alive.
-        [void](Send-IngestBatch ([object[]]@()))
-    } else {
-        for ($i = 0; $i -lt $send.Count; $i += 250) {
-            $chunk = $send.GetRange($i, [Math]::Min(250, $send.Count - $i))
-            $res = Send-IngestBatch $chunk
-            $accepted += [int]$res.accepted
-            $rejected += [int]$res.rejectedCount
-            if ($res.rejected -and $rejSample.Count -lt 5) {
-                foreach ($rj in $res.rejected) {
-                    if ($rejSample.Count -lt 5) { $rejSample += "$($rj.index):$($rj.reason)" }
-                }
+    $accepted = 0; $rejected = 0; $skipped = 0; $rejSample = @()
+    for ($i = 0; $i -lt $send.Count; $i += 250) {
+        $chunk = $send.GetRange($i, [Math]::Min(250, $send.Count - $i))
+        $res = Send-IngestBatch $chunk
+        $accepted += [int]$res.accepted
+        if ($null -ne $res.skipped) { $skipped += [int]$res.skipped }
+        $rejected += [int]$res.rejectedCount
+        if ($res.rejected -and $rejSample.Count -lt 5) {
+            foreach ($rj in $res.rejected) {
+                if ($rejSample.Count -lt 5) { $rejSample += "$($rj.index):$($rj.reason)" }
             }
         }
     }
 
-    $state['lastSync'] = [DateTimeOffset]::Now.ToString('o')
-    $endMap = @{}
-    $maxEnd = [DateTimeOffset]::MinValue
-    foreach ($sk in $newEnds.Keys) {
-        $endMap[$sk] = $newEnds[$sk].ToString('o')
-        if ($newEnds[$sk] -gt $maxEnd) { $maxEnd = $newEnds[$sk] }
-    }
-    $state['lastEndBySource'] = $endMap
-    if ($maxEnd -gt [DateTimeOffset]::MinValue) { $state['lastEnd'] = $maxEnd.ToString('o') }
-    $state['agentVersion'] = $AgentVersion
-    $state['sources'] = $sourcesSig
-    $state['shareText'] = $shareText
-    $state['shareProjects'] = $shareProjects
-    Write-JsonFile $statePath $state
-    Remove-Item -LiteralPath $dataPath -ErrorAction SilentlyContinue
+    Save-SyncState $state $newEnds $sourcesSig $sourceSig $payloadHash
 
-    $msg = "Wyslano $($send.Count) z $($turns.Count) promptow: przyjete $accepted"
+    $msg = "Wysłano $($send.Count) z $($turns.Count) promptów: przyjęte $accepted"
+    if ($skipped) { $msg += " (bez zmian $skipped)" }
     if ($rejected) { $msg += ", odrzucone $rejected (" + ($rejSample -join '; ') + ")" }
     Log $msg 'Green'
     if (-not $Quiet) { Write-Host "Raport: $server/dashboard" }
