@@ -5,7 +5,7 @@
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { PoolConnection } from "mysql2/promise";
 import { getPool } from "./db.mjs";
-import { buildAgentBreakdown, computeMaxStreakSeconds } from "./agent-stats.mjs";
+import { buildAgentBreakdown, computeMaxStreakSeconds, computeTotalActiveSeconds } from "./agent-stats.mjs";
 import {
   addDay,
   clampTzOffset,
@@ -48,6 +48,7 @@ export type GroupSummary = UsageStats & {
   topAgent: AgentCount | null;
   agentBreakdown: AgentCount[];
   streakSeconds: number;
+  totalActiveSeconds: number;
 };
 
 export type GroupInvite = {
@@ -72,6 +73,7 @@ export type GroupMemberStats = UsageStats & {
   isMe: boolean;
   topAgent: AgentCount | null;
   streakSeconds: number;
+  totalActiveSeconds: number;
 };
 
 export type GroupPendingMember = {
@@ -103,6 +105,7 @@ export type GroupDetail = {
     agentBreakdown: AgentCount[];
     todayAgentBreakdown: AgentCount[];
     streakSeconds: number;
+    totalActiveSeconds: number;
   };
   members: GroupMemberStats[];
   /** pending invitations, visible to the owner only */
@@ -448,13 +451,16 @@ function mergeGroupAgentBreakdown(userIds: string[], byUser: Map<string, Map<str
   return buildAgentBreakdown(merged) as AgentCount[];
 }
 
-function groupStreakSeconds(userIds: string[], windowsByUser: Map<string, TurnWindow[]>): number {
+function groupTimeStats(userIds: string[], windowsByUser: Map<string, TurnWindow[]>) {
   const combined: TurnWindow[] = [];
   for (const uid of userIds) {
     const list = windowsByUser.get(uid);
     if (list) combined.push(...list);
   }
-  return computeMaxStreakSeconds(combined);
+  return {
+    streakSeconds: computeMaxStreakSeconds(combined),
+    totalActiveSeconds: computeTotalActiveSeconds(combined),
+  };
 }
 
 function groupBy(rows: DailyUsage[]): Map<string, DailyUsage[]> {
@@ -537,7 +543,7 @@ export async function getGroupsOverview(userId: string, tzOffsetMin?: number | n
       ...sumStats(users, byUser, todayKey),
       topAgent: agentBreakdown[0] ?? null,
       agentBreakdown,
-      streakSeconds: groupStreakSeconds(users, windowsByUser),
+      ...groupTimeStats(users, windowsByUser),
     };
   });
   groups.sort((a, b) => b.todayLitres - a.todayLitres || b.totalLitres - a.totalLitres || a.name.localeCompare(b.name));
@@ -595,7 +601,7 @@ export async function getGroupDetail(
       isMe: uid === userId,
       ...sumStats([uid], byUser, todayKey),
       topAgent: memberAgents[0] ?? null,
-      streakSeconds: groupStreakSeconds([uid], windowsByUser),
+      ...groupTimeStats([uid], windowsByUser),
     };
   });
   members.sort((a, b) => b.todayLitres - a.todayLitres || b.totalLitres - a.totalLitres || a.name.localeCompare(b.name));
@@ -654,7 +660,7 @@ export async function getGroupDetail(
       topAgent: totalsAgents[0] ?? null,
       agentBreakdown: totalsAgents,
       todayAgentBreakdown: totalsTodayAgents,
-      streakSeconds: groupStreakSeconds(userIds, windowsByUser),
+      ...groupTimeStats(userIds, windowsByUser),
     },
     members,
     pending,

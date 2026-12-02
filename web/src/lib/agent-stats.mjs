@@ -88,3 +88,14 @@ export function computeMaxStreakSeconds(rows, maxGapMs = DEFAULT_STREAK_GAP_MS) 
   bestMs = Math.max(bestMs, curEnd - curStart);
   return Math.max(0, Math.round(bestMs / 1000));
 }
+
+/** Sums active AI work time (in seconds) across all turns. */
+export function computeTotalActiveSeconds(rows) {
+  if (!Array.isArray(rows) || !rows.length) return 0;
+  let total = 0;
+  for (const r of rows) {
+    const activeS = Number(r.activeS ?? r.a ?? 0);
+    if (Number.isFinite(activeS) && activeS > 0) total += activeS;
+  }
+  return Math.round(total);
+}
