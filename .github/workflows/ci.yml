@@ -104,6 +104,7 @@ jobs:
       - run: python agent/unix/tests/test_agent.py
       - run: python agent/unix/tests/test_schedule.py
       - run: python agent/unix/tests/test_sync.py
+      - run: python agent/unix/tests/test_sources.py
 
   desktop-tests:
     name: Desktop app (tests)

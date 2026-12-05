@@ -24,6 +24,8 @@ const INTERVALS = [
   ["6h", () => T("co 6 godzin", "every 6 h"), () => T("co 6 godzin", "every 6 hours")],
   ["1d", () => T("raz dziennie", "once a day"), () => T("raz dziennie", "once a day")],
 ];
+// the same ids as the Python agent (lib/agent.js SOURCES)
+const SOURCES = [["claude-code", "Claude Code"], ["codex", "OpenAI Codex CLI"], ["antigravity", "Antigravity"], ["cursor", "Cursor"]];
 const intervalText = v => (INTERVALS.find(i => i[0] === v) || INTERVALS[1])[2]();
 
 // ---------- what the window shows ----------
@@ -31,7 +33,7 @@ let st = null; // state from the app
 let view = "connect"; // connect | code | options | working | done
 let pair = null; // { code, url, expiresAt }
 let pollTimer = null;
-let options = null; // { interval, shareText, shareProjects } being edited
+let options = null; // { sources, interval, shareText, shareProjects } being edited
 let py = null; // python check result
 let work = { title: "", lines: [], result: null, kind: "" };
 let error = null;
@@ -197,17 +199,29 @@ function viewOptions(v, f) {
       "Webhook działa w tle i co jakiś czas wysyła statystyki na Twoje konto. Na komputerze nic nie wyświetla i nie zapisuje raportów.",
       "The webhook runs in the background and every so often sends stats to your account. It shows nothing and saves no reports on this computer.",
     )),
-    h("h3", {}, T("Źródło danych", "Data source")),
+    h("h3", {}, T("Źródła danych", "Data sources")),
     h("div", { class: "sources" },
-      h("label", {}, h("input", { type: "checkbox", checked: true, disabled: true }), "Claude Code"),
-      ...["OpenAI Codex CLI", "Gemini CLI", "Cursor", "GitHub Copilot"].map(n =>
+      ...SOURCES.map(([id, name]) => h("label", {},
+        h("input", {
+          type: "checkbox", checked: options.sources.includes(id),
+          onchange: e => {
+            options.sources = e.target.checked ? [...options.sources, id] : options.sources.filter(s => s !== id);
+            render();
+          },
+        }),
+        name,
+        st.detected?.[id] ? null : h("small", {}, T("nie znaleziono", "not found")))),
+      ...["Gemini CLI", "GitHub Copilot"].map(n =>
         h("label", { class: "soon" }, h("input", { type: "checkbox", disabled: true }), `${n}  ${T("(wkrótce)", "(soon)")}`)),
     ),
   );
-  if (!st.hasClaudeData) {
+  const missing = SOURCES.filter(([id]) => options.sources.includes(id) && !st.detected?.[id]).map(([, n]) => n);
+  if (!options.sources.length) {
+    v.append(h("p", { class: "warn", role: "alert" }, T("Wybierz co najmniej jedno źródło.", "Choose at least one source.")));
+  } else if (missing.length) {
     v.append(h("p", { class: "warn" }, T(
-      "Nie widać jeszcze danych Claude Code na tym komputerze. Webhook zacznie je wysyłać, gdy się pojawią.",
-      "No Claude Code data on this computer yet. The webhook starts sending it once it appears.",
+      `Nie widać jeszcze danych na tym komputerze: ${missing.join(", ")}. Webhook zacznie je wysyłać, gdy się pojawią.`,
+      `No data on this computer yet: ${missing.join(", ")}. The webhook starts sending it once it appears.`,
     )));
   }
   const seg = h("div", { class: "seg", role: "group", "aria-label": T("Jak często wysyłać dane", "How often to send data") },
@@ -244,7 +258,7 @@ function viewOptions(v, f) {
       ? h("button", { class: "btn", onclick: () => { options = null; error = null; view = "done"; render(); } }, T("Wróć", "Back"))
       : h("button", { class: "linkish", onclick: disconnect }, T("Rozłącz konto", "Disconnect the account")),
     h("span", { class: "grow" }),
-    h("button", { class: "btn primary", onclick: doInstall }, st.installed ? T("Zapisz zmiany", "Save changes") : T("Zainstaluj", "Install")),
+    h("button", { class: "btn primary", onclick: doInstall, disabled: !options.sources.length }, st.installed ? T("Zapisz zmiany", "Save changes") : T("Zainstaluj", "Install")),
   );
 }
 
@@ -338,6 +352,8 @@ function viewDone(v, f) {
       h("dd", {}, last ? last.toLocaleString(lang === "en" ? "en-GB" : "pl-PL", { dateStyle: "medium", timeStyle: "short" }) : "—"),
       h("dt", {}, T("Dziennik", "Log")),
       h("dd", {}, (st.lastLog || "—").replace(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\s+/, "")),
+      h("dt", {}, T("Źródła", "Sources")),
+      h("dd", {}, SOURCES.filter(([id]) => st.options.sources.includes(id)).map(([, n]) => n).join(", ")),
       h("dt", {}, T("Treść promptów", "Prompt text")),
       h("dd", {}, st.options.shareText ? T("udostępniana", "shared") : T("nie", "not shared")),
       h("dt", {}, T("Nazwy projektów", "Project names")),
