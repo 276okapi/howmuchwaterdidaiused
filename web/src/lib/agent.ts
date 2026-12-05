@@ -22,7 +22,8 @@ export const WINDOWS_FILES = [
   { name: "ceny.json", about: "ceny modeli (webhook aktualizuje je sam)" },
 ] as const;
 
-/** On-demand source adapters: downloaded by the orchestrator only for sources selected by the user. */
+/** On-demand source adapters: downloaded by the Windows orchestrator only for sources selected by the user.
+ *  The macOS / Linux agent (UNIX_AGENT) has the same adapters built in, so it downloads nothing extra. */
 export const SOURCE_ADAPTERS = [
   { id: "claude-code", name: "Claude Code", windowsFile: "source-claude-code.ps1", ready: true },
   { id: "codex", name: "OpenAI Codex CLI", windowsFile: "source-codex.ps1", ready: true },

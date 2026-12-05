@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """howmuchwaterdidaiused - webhook for macOS and Linux (Python 3.8+, standard library only).
 
-Counts the stats of your work with an AI assistant on this computer (Claude Code for now) and
-sends them to your account. It shows nothing and saves no reports; you see the report on the site.
+Counts the stats of your work with AI assistants on this computer (Claude Code, OpenAI Codex CLI,
+Antigravity, Cursor: the sources you switch on) and sends them to your account. It shows nothing and
+saves no reports; you see the report on the site.
 
     python3 howmuchwaterdidaiused.py --install     questions + sending in the background (launchd / systemd / cron)
     python3 howmuchwaterdidaiused.py               send new data now
@@ -10,8 +11,10 @@ sends them to your account. It shows nothing and saves no reports; you see the r
     python3 howmuchwaterdidaiused.py --status      what is set up, last log lines
     python3 howmuchwaterdidaiused.py --uninstall   stop sending in the background and remove the webhook
 
-It computes exactly what the Windows webhook (build-report.ps1 + sync.ps1) computes, so reports from
-different computers line up. Working folder: ~/Library/Application Support/howmuchwaterdidaiused (macOS),
+It computes exactly what the Windows webhook (build-report.ps1 + sync.ps1 + sources/source-*.ps1)
+computes, so reports from different computers line up. The source adapters live in this one file (no
+downloads): each reads its tool's local logs into the same events, and the shared core turns them into
+prompts, prices them and sends them in one request, every prompt tagged with its source (src). Working folder: ~/Library/Application Support/howmuchwaterdidaiused (macOS),
 ${XDG_DATA_HOME:-~/.local/share}/howmuchwaterdidaiused (Linux).
 """
 import argparse
@@ -60,6 +63,57 @@ def data_dir():
 def projects_dir():
     base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
     return os.path.join(base, "projects")
+
+
+def codex_dir():
+    base = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
+    return os.path.join(base, "sessions")
+
+
+def antigravity_dir():
+    return os.path.expanduser("~/.gemini/antigravity")
+
+
+def cursor_db():
+    if IS_MAC:
+        base = os.path.expanduser("~/Library/Application Support/Cursor")
+    else:
+        base = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "Cursor")
+    return os.path.join(base, "User", "globalStorage", "state.vscdb")
+
+
+# Data sources, in the order shown to the user. The ids are the same as on Windows and in the database.
+SOURCES = ("claude-code", "codex", "antigravity", "cursor")
+SOURCE_NAMES = {"claude-code": "Claude Code", "codex": "OpenAI Codex CLI", "antigravity": "Antigravity", "cursor": "Cursor"}
+
+
+def source_path(src):
+    """Where a source keeps its local logs (shown to the user, used to detect the tool)."""
+    return {"claude-code": projects_dir, "codex": codex_dir,
+            "antigravity": lambda: os.path.join(antigravity_dir(), "brain"), "cursor": cursor_db}[src]()
+
+
+def detect_sources():
+    """{source id: True when its logs are on this computer}."""
+    return {s: (os.path.isfile if s == "cursor" else os.path.isdir)(source_path(s)) for s in SOURCES}
+
+
+def active_sources(cfg):
+    """Switched-on sources from the settings: known ids only, each once, in the order given."""
+    out = []
+    for s in cfg.get("sources") or []:
+        s = str(s)
+        if s in SOURCES and s not in out:
+            out.append(s)
+    return out
+
+
+_RX_SID = re.compile(r"[^A-Za-z0-9_-]")
+
+
+def norm_sid(sid):
+    """Session id as the site takes it (^[\\w-]{1,64}$, ASCII): other characters become _."""
+    return _RX_SID.sub("_", str(sid))[:64] or "session"
 
 
 def read_json(path, default=None):
@@ -126,25 +180,44 @@ def net_round(x, digits=0):
     return round(x, digits) if digits else int(round(x))
 
 
-def source_signature(root):
-    """Fast metadata signature of all *.jsonl transcripts; avoids parsing/HTTP when unchanged."""
-    if not os.path.isdir(root):
-        return "0|0|0"
+def _files_signature(paths):
     count = total_bytes = max_ns = 0
-    for dp, _, names in os.walk(root):
-        for n in names:
-            if not n.endswith(".jsonl"):
-                continue
-            try:
-                st = os.stat(os.path.join(dp, n))
-            except OSError:
-                continue
-            count += 1
-            total_bytes += st.st_size
-            ns = getattr(st, "st_mtime_ns", int(st.st_mtime * 1000000000))
-            if ns > max_ns:
-                max_ns = ns
+    for p in paths:
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        count += 1
+        total_bytes += st.st_size
+        ns = getattr(st, "st_mtime_ns", int(st.st_mtime * 1000000000))
+        if ns > max_ns:
+            max_ns = ns
     return "%d|%d|%d" % (count, total_bytes, max_ns)
+
+
+def _walk_files(root, suffixes):
+    if not os.path.isdir(root):
+        return []
+    return [os.path.join(dp, n) for dp, _, names in os.walk(root) for n in names if n.endswith(suffixes)]
+
+
+def source_signature(sources):
+    """Fast metadata signature of the logs of the switched-on sources; avoids parsing/HTTP when unchanged."""
+    parts = []
+    for src in sources:
+        if src == "claude-code":
+            files = _walk_files(projects_dir(), (".jsonl",))
+        elif src == "codex":
+            files = _walk_files(codex_dir(), (".jsonl", ".jsonl.zst"))
+        elif src == "antigravity":
+            files = [p for p in _walk_files(source_path("antigravity"), ("transcript.jsonl",))
+                     if os.path.basename(p) == "transcript.jsonl"]
+        elif src == "cursor":
+            files = [cursor_db() + x for x in ("", "-wal", "-shm")]
+        else:
+            continue
+        parts.append(src + ":" + _files_signature(files))
+    return ";".join(sorted(parts))
 
 
 def anon_project_name(name, projects):
@@ -192,8 +265,11 @@ MSG = {
                "No site address or API key. Download the webhook again from the site (Webhook page)."),
     "no_source": ("Żadne obsługiwane źródło danych nie jest włączone (sources). Nic do wysłania.",
                   "No supported data source is switched on (sources). Nothing to send."),
-    "no_projects": ("Nie ma jeszcze transkryptów Claude Code ({}). Wyślę dane, gdy się pojawią.",
-                    "No Claude Code transcripts yet ({}). Data will be sent once they appear."),
+    "no_projects": ("Nie ma jeszcze danych {} ({}). Wyślę je, gdy się pojawią.",
+                    "No {} data yet ({}). It will be sent once it appears."),
+    "source_fail": ("Nie udało się odczytać danych {}: {} - pomijam to źródło.",
+                    "Could not read the {} data: {} - skipping this source."),
+    "per_source": ("Prompty według źródła: {}", "Prompts by source: {}"),
     "sent": ("Wysłano {} z {} promptów: przyjęte {}", "Sent {} of {} prompts: accepted {}"),
     "rejected": (", odrzucone {}", ", rejected {}"),
     "key_401": ("Serwer nie przyjął klucza API (401). Na stronie wygenerowano nowy klucz: pobierz webhook ponownie (zakładka Webhook).",
@@ -357,6 +433,464 @@ def read_transcript(path, offset, dir_name, events):
 
 
 # ----------------------------------------------------------------------------------------------
+# 1b. Source adapters (ports of agent/windows/sources/source-*.ps1)
+#     Each reads its tool's logs incrementally (own cache in cache/) and returns (files, events):
+#     events in the shared shape (U, Sid, T, Ts, K = prompt | assistant | sub | interrupt, ...).
+#     The core tags them with the source, so ids of different tools never collide.
+# ----------------------------------------------------------------------------------------------
+def read_new_lines(path, offset):
+    """Lines from offset up to the last complete one -> (lines, new offset); a line still being written waits."""
+    with open(path, "rb") as f:
+        f.seek(offset)
+        buf = f.read()
+    last_nl = buf.rfind(b"\n")
+    if last_nl < 0:
+        return [], offset
+    text = buf[: last_nl + 1].decode("utf-8", "replace")
+    return [l.rstrip("\r") for l in text.split("\n")[:-1]], offset + last_nl + 1
+
+
+def load_file_cache(path, version, full):
+    c = read_json(path, {})
+    if not full and isinstance(c, dict) and c.get("v") == version and isinstance(c.get("files"), dict):
+        return c["files"]
+    return {}
+
+
+def cached_events(files):
+    return [ev for key in sorted(files.keys(), key=lambda s: s.lower()) for ev in files[key]["ev"]]
+
+
+def to_float(v):
+    if isinstance(v, bool) or v is None:
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def sqlite_rows(db, sql):
+    """Rows of a query on a database another program may hold open: read-only; on a lock, a copy."""
+    import sqlite3   # standard library, but left out of some minimal Python builds: only needed here
+    from urllib.request import pathname2url
+
+    def query(p):
+        con = sqlite3.connect("file:%s?mode=ro" % pathname2url(p), uri=True, timeout=5)
+        try:
+            return con.execute(sql).fetchall()
+        finally:
+            con.close()
+    try:
+        return query(db)
+    except sqlite3.Error:
+        tmp = tempfile.mkdtemp(prefix="hwai-")
+        try:
+            copy = os.path.join(tmp, os.path.basename(db))
+            shutil.copyfile(db, copy)
+            for ext in ("-wal", "-shm"):
+                if os.path.exists(db + ext):
+                    shutil.copyfile(db + ext, copy + ext)
+            return query(copy)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+# --- claude-code: ~/.claude/projects/**/*.jsonl (cache/events.json, same file as before) ---
+def read_claude_code(cache_dir, full):
+    """The cache keeps events of transcripts Claude Code has since deleted, so the history is not lost."""
+    cache_path = os.path.join(cache_dir, "events.json")
+    cache = read_json(cache_path, {})
+    cache_files, legacy = {}, None
+    if isinstance(cache, dict) and isinstance(cache.get("files"), dict):
+        if not full and cache.get("v") == CACHE_VERSION:
+            cache_files = cache["files"]
+        else:
+            legacy = cache["files"]
+    found = _walk_files(projects_dir(), (".jsonl",))
+    for path in found:
+        try:
+            ln = os.path.getsize(path)
+        except OSError:
+            continue
+        entry = cache_files.get(path)
+        if entry and int(entry["len"]) == ln:
+            continue
+        events, offset = [], 0
+        if entry and int(entry["off"]) <= ln:
+            offset = int(entry["off"])
+            events = list(entry["ev"])
+        try:
+            new_off = read_transcript(path, offset, os.path.basename(os.path.dirname(path)), events)
+        except OSError:
+            continue
+        cache_files[path] = {"off": new_off, "len": ln, "ev": events}
+    if legacy:
+        on_disk = set(found)
+        for k, v in legacy.items():
+            if k not in on_disk and k not in cache_files:
+                cache_files[k] = v
+    write_json(cache_path, {"v": CACHE_VERSION, "files": cache_files})
+    return len(cache_files), cached_events(cache_files)
+
+
+# --- codex: ~/.codex/sessions/**/*.jsonl and older *.jsonl.zst archives (cache/codex.json) ---
+_RX_CODEX_CTX = re.compile(r"<(environment_context|permissions instructions|collaboration_mode|turn_aborted|user_instructions)>.*?</\1>", re.S | re.I)
+
+
+def codex_text(content):
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    return "\n".join(str(b["text"]) for b in content if isinstance(b, dict) and b.get("text"))
+
+
+def codex_clean(text):
+    return _RX_CODEX_CTX.sub("", text or "").strip()
+
+
+def parse_codex_lines(lines, st, events, fallback_sid):
+    sid = st.get("sid") or fallback_sid
+    cwd, model, tot = st.get("cwd") or "", st.get("model") or "", st.get("tot") or ""
+    explicit, idx = bool(st.get("exp")), int(st.get("idx") or 0)
+    for line in lines:
+        idx += 1
+        if len(line) < 2:
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(d, dict):
+            continue
+        ts = as_str(d.get("timestamp"))
+        if not ts:
+            continue
+        try:
+            ticks = parse_ticks(ts)
+        except ValueError:
+            continue
+        typ, p = d.get("type"), d.get("payload")
+        if not isinstance(p, dict):
+            continue
+        if typ == "session_meta":
+            if p.get("session_id"):
+                sid = as_str(p["session_id"])
+            elif p.get("id"):
+                sid = as_str(p["id"])
+            if p.get("cwd"):
+                cwd = as_str(p["cwd"])
+            continue
+        if typ == "turn_context":
+            if p.get("model"):
+                model = as_str(p["model"])
+            if p.get("cwd"):
+                cwd = as_str(p["cwd"])
+            continue
+        if not sid:
+            continue
+        ns = norm_sid(sid)
+        base = {"Sid": ns, "T": ticks, "Ts": ts}
+        pt = p.get("type")
+        if typ == "event_msg":
+            if pt == "user_message":
+                txt = codex_clean(as_str(p.get("message")))
+                if txt:
+                    explicit = True
+                    events.append(dict(base, U="%s:%d" % (ns, idx), K="prompt", Text=txt, Img=0, Cwd=cwd, Dir="codex"))
+            elif pt == "task_started":
+                explicit = False
+            elif pt == "turn_aborted":
+                events.append(dict(base, U="%s:%d" % (ns, idx), K="interrupt"))
+            elif pt == "token_count":
+                info = p.get("info")
+                if not isinstance(info, dict):
+                    continue
+                total, last = info.get("total_token_usage"), info.get("last_token_usage")
+                if not isinstance(last, dict):
+                    continue
+                if isinstance(total, dict):
+                    # the same totals logged twice (Codex repeats the event): count once
+                    sig = "|".join(as_str(total.get(k)) for k in ("input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens"))
+                    if sig == tot:
+                        continue
+                    tot = sig
+                # last_token_usage is this step's delta (total_* is the running sum); input includes cached input
+                cr = as_int(last.get("cached_input_tokens"))
+                inp = max(0, as_int(last.get("input_tokens")) - cr)
+                cw5 = as_int(last.get("cache_write_input_tokens"))
+                out = as_int(last.get("output_tokens"))   # reasoning tokens are already in it
+                if inp + cr + cw5 + out <= 0:
+                    continue
+                u = "%s:tok:%d" % (ns, idx)
+                events.append(dict(base, U=u, K="assistant", Mid=u, In=inp, CR=cr, CW5=cw5, CW1=0, Out=out,
+                                   Model=model or "codex", Tools=0))
+        elif typ == "response_item":
+            if pt == "message":
+                if p.get("role") == "user" and not explicit:
+                    txt = codex_clean(codex_text(p.get("content")))
+                    if not txt or txt.startswith("# AGENTS.md"):
+                        continue
+                    explicit = True
+                    events.append(dict(base, U="%s:%d" % (ns, idx), K="prompt", Text=txt, Img=0, Cwd=cwd, Dir="codex"))
+            elif pt in ("function_call", "custom_tool_call"):
+                events.append(dict(base, U="%s:tool:%d" % (ns, idx), K="assistant", Mid="", In=0, CR=0, CW5=0, CW1=0,
+                                   Out=0, Model=model or "codex", Tools=1))
+    st.update(sid=sid, cwd=cwd, model=model, tot=tot, exp=explicit, idx=idx)
+
+
+def read_zst_lines(path):
+    """An archived Codex session: Python 3.14+ decompresses it itself, older ones need the zstd command."""
+    data = None
+    try:
+        from compression import zstd   # Python 3.14+
+        with open(path, "rb") as f:
+            data = zstd.decompress(f.read())
+    except ImportError:
+        exe = shutil.which("zstd")
+        if exe:
+            r = subprocess.run([exe, "-dc", path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            if r.returncode == 0:
+                data = r.stdout
+    except Exception:   # noqa: BLE001 - a broken archive: skip it
+        return None
+    if data is None:
+        return None
+    return [l.rstrip("\r") for l in data.decode("utf-8", "replace").split("\n")]
+
+
+def read_codex(cache_dir, full):
+    cache_path = os.path.join(cache_dir, "codex.json")
+    files = load_file_cache(cache_path, 1, full)
+    for path in _walk_files(codex_dir(), (".jsonl", ".jsonl.zst")):
+        try:
+            ln = os.path.getsize(path)
+        except OSError:
+            continue
+        entry = files.get(path)
+        if entry and int(entry["len"]) == ln:
+            continue
+        name = os.path.splitext(os.path.basename(path))[0]
+        fallback = re.sub(r"^rollout-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-", "", re.sub(r"\.jsonl$", "", name)) or "codex-session"
+        st = {"sid": "", "cwd": "", "model": "", "tot": "", "exp": False, "idx": 0}
+        events = []
+        if path.endswith(".zst"):
+            lines = read_zst_lines(path)
+            if lines is None:
+                continue   # no way to read it now: tried again next time
+            parse_codex_lines(lines, st, events, fallback)
+            files[path] = {"off": ln, "len": ln, "st": st, "ev": events}
+            continue
+        offset = 0
+        if entry and int(entry["off"]) <= ln:
+            offset = int(entry["off"])
+            events = list(entry["ev"])
+            if isinstance(entry.get("st"), dict):
+                st.update(entry["st"])
+        try:
+            lines, offset = read_new_lines(path, offset)
+        except OSError:
+            continue
+        parse_codex_lines(lines, st, events, fallback)
+        files[path] = {"off": offset, "len": ln, "st": st, "ev": events}
+    write_json(cache_path, {"v": 1, "files": files})
+    return len(files), cached_events(files)
+
+
+# --- antigravity: ~/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl (cache/antigravity.json) ---
+def antigravity_workspaces():
+    """{conversation id: workspace folder} from conversation_summaries.db, when it is there."""
+    db = os.path.join(antigravity_dir(), "conversation_summaries.db")
+    if not os.path.isfile(db):
+        return {}
+    try:
+        rows = sqlite_rows(db, "SELECT conversation_id, workspace_uris FROM conversation_summaries")
+    except Exception:   # noqa: BLE001 - optional: projects fall back to the conversation id
+        return {}
+    from urllib.parse import unquote
+    out = {}
+    for cid, raw in rows:
+        if not cid or not raw:
+            continue
+        try:
+            uris = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(uris, list) and uris:
+            out[str(cid)] = re.sub(r"^file://", "", unquote(str(uris[0])))
+    return out
+
+
+def to_agy_event(line, sid, cwd, dir_fallback):
+    try:
+        d = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(d, dict):
+        return None
+    ts = as_str(d.get("created_at"))
+    if not ts:
+        return None
+    try:
+        ticks = parse_ticks(ts)
+    except ValueError:
+        return None
+    step = as_str(d.get("step_index"))
+    if not step:
+        return None
+    ev = {"U": "%s:%s" % (sid, step), "Sid": sid, "T": ticks, "Ts": ts}
+    typ = d.get("type")
+    if typ == "USER_INPUT":
+        media = d.get("media")
+        ev.update(K="prompt", Text=as_str(d.get("content")), Img=len(media) if isinstance(media, (list, dict)) else 0,
+                  Cwd=cwd, Dir=dir_fallback)
+        return ev
+    if typ == "PLANNER_RESPONSE":
+        calls = d.get("tool_calls")
+        ev.update(K="assistant", Mid=ev["U"], In=as_int(d.get("input_tokens")), CR=as_int(d.get("cache_read_tokens")),
+                  CW5=0, CW1=0, Out=as_int(d.get("output_tokens")), Model=as_str(d.get("model")),
+                  Tools=len(calls) if isinstance(calls, (list, dict)) else 0)
+        if as_str(d.get("status")) == "ERROR":
+            ev["Err"] = True
+        return ev
+    return None
+
+
+def read_antigravity(cache_dir, full):
+    cache_path = os.path.join(cache_dir, "antigravity.json")
+    files = load_file_cache(cache_path, 1, full)
+    brain = source_path("antigravity")
+    found = []
+    if os.path.isdir(brain):
+        for conv in sorted(os.listdir(brain)):
+            tp = os.path.join(brain, conv, ".system_generated", "logs", "transcript.jsonl")
+            if os.path.isfile(tp):
+                found.append((conv, tp))
+    ws = antigravity_workspaces() if found else {}
+    for conv, path in found:
+        try:
+            ln = os.path.getsize(path)
+        except OSError:
+            continue
+        entry = files.get(path)
+        if entry and int(entry["len"]) == ln:
+            continue
+        ns = norm_sid(conv)
+        cwd = ws.get(conv, "")
+        dir_fallback = re.split(r"[\\/]", cwd.rstrip("\\/"))[-1] if cwd else "antigravity-" + ns[:8]
+        events, offset = [], 0
+        if entry and int(entry["off"]) <= ln:
+            offset = int(entry["off"])
+            events = list(entry["ev"])
+        try:
+            lines, offset = read_new_lines(path, offset)
+        except OSError:
+            continue
+        for line in lines:
+            if len(line) < 2:
+                continue
+            ev = to_agy_event(line, ns, cwd, dir_fallback)
+            if ev is not None:
+                events.append(ev)
+        files[path] = {"off": offset, "len": ln, "ev": events}
+    write_json(cache_path, {"v": 1, "files": files})
+    return len(files), cached_events(files)
+
+
+# --- cursor: Cursor/User/globalStorage/state.vscdb, SQLite (cache/cursor.json) ---
+def cursor_ts(d, fallback_ms):
+    """(ticks, ISO) of a Cursor message: its timing info, else createdAt, else the conversation start + order."""
+    def from_ms(ms):
+        ticks = TICKS_EPOCH + int(round(ms)) * 10000
+        return ticks, ticks_to_iso(ticks)
+    ti = d.get("timingInfo")
+    if isinstance(ti, dict):
+        for k in ("clientEndTime", "clientSettleTime", "clientRpcSendTime"):
+            v = to_float(ti.get(k))
+            if v and v > 1e12:
+                return from_ms(v)
+    raw = d.get("createdAt")
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool) and raw > 1e12:
+        return from_ms(raw)
+    if isinstance(raw, str) and raw:
+        try:
+            ticks = parse_ticks(raw)
+            return ticks, ticks_to_iso(ticks)
+        except ValueError:
+            pass
+    if fallback_ms > 1e12:
+        return from_ms(fallback_ms)
+    return None
+
+
+def read_cursor(cache_dir, full):
+    db = cursor_db()
+    if not os.path.isfile(db):
+        return 0, []
+    cache_path = os.path.join(cache_dir, "cursor.json")
+    st = os.stat(db)
+    wal = os.path.getsize(db + "-wal") if os.path.exists(db + "-wal") else 0
+    sig = "%d|%d|%d" % (st.st_size, getattr(st, "st_mtime_ns", int(st.st_mtime * 1e9)), wal)
+    if not full:
+        c = read_json(cache_path, {})
+        if isinstance(c, dict) and c.get("v") == 1 and c.get("sig") == sig and c.get("ev"):
+            return 1, list(c["ev"])
+    rows = sqlite_rows(db, "SELECT key, value FROM cursorDiskKV WHERE (key LIKE 'composerData:%' OR key LIKE 'bubbleId:%') AND value IS NOT NULL")
+    composers, bubbles = {}, []
+    for k, v in rows:
+        if isinstance(v, bytes):
+            v = v.decode("utf-8", "replace")
+        if not v:
+            continue
+        try:
+            d = json.loads(v)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        k = str(k)
+        if k.startswith("composerData:"):
+            composers[k[13:]] = to_float(d.get("createdAt")) or 0
+        elif k.startswith("bubbleId:"):
+            parts = k.split(":")
+            if len(parts) >= 3:
+                bubbles.append((parts[1], parts[2], d))
+    events, seq = [], {}
+    for cid, bid, d in bubbles:
+        btype = as_int(d.get("type"))
+        if btype not in (1, 2):   # 1 = you, 2 = the assistant
+            continue
+        seq[cid] = seq.get(cid, 0) + 1
+        created = composers.get(cid, 0)
+        when = cursor_ts(d, created + seq[cid] * 1000 if created else 0)
+        if when is None:
+            continue
+        ns = norm_sid(cid)
+        ev = {"U": "%s:%s" % (ns, bid), "Sid": ns, "T": when[0], "Ts": when[1]}
+        if btype == 1:
+            txt = as_str(d.get("text"))
+            if not txt and d.get("richText"):
+                txt = as_str(d["richText"])
+            ev.update(K="prompt", Text=txt, Img=0, Cwd="", Dir="cursor")
+        else:
+            tc, mi = d.get("tokenCount"), d.get("modelInfo")
+            tc = tc if isinstance(tc, dict) else {}
+            model = as_str(mi.get("modelName")) if isinstance(mi, dict) else ""
+            # Cursor can log 0 tokens (cloud-side requests): the prompt and its time still count
+            ev.update(K="assistant", Mid=as_str(d.get("usageUuid")) or ev["U"], In=as_int(tc.get("inputTokens")), CR=0,
+                      CW5=0, CW1=0, Out=as_int(tc.get("outputTokens")), Model=model or "cursor", Tools=0)
+        events.append(ev)
+    write_json(cache_path, {"v": 1, "sig": sig, "ev": events})
+    return 1, events
+
+
+ADAPTERS = {"claude-code": read_claude_code, "codex": read_codex, "antigravity": read_antigravity, "cursor": read_cursor}
+
+
+# ----------------------------------------------------------------------------------------------
 # 2. Prices (ceny.json: history per model, refreshed once a day from LiteLLM; "override" wins)
 # ----------------------------------------------------------------------------------------------
 def price_entry(src):
@@ -499,12 +1033,36 @@ class Pricer:
         self.memo = {}
         self.unknown = []
 
+    def alias(self, model):
+        """The price-list name of a model (Resolve-PriceAlias in build-report.ps1); None when unknown."""
+        tb = self.table
+        if model in tb:
+            return model
+        for rx in (r"-\d{8}$", r"-(low|medium|high)$"):   # dated id, reasoning effort
+            m = re.sub(rx, "", model, flags=re.I)
+            if m in tb:
+                return m
+        if model.lower() == "codex-auto-review" or re.match(r"^gpt-5\.\d+-codex$", model, re.I):
+            return "gpt-5-codex"
+        if re.match(r"^gemini-3\.8-flash", model, re.I):
+            return "gemini-3.7-flash"
+        if re.match(r"^gemini-4-hydrogen", model, re.I):
+            return "gemini-3.1-pro-preview"
+        if model.lower() == "cursor":
+            return "claude-sonnet-4-5"
+        return None
+
     def vector(self, model, ticks):
         key = model + "|" + str(ticks // TICKS_DAY)
         if key in self.memo:
             return self.memo[key]
+        # local models (Ollama / LM Studio tags with ':' or open-weight names) cost nothing
+        if ":" in model or re.match(r"^(qwen|llama|ollama|mistral|phi-)", model, re.I):
+            self.memo[key] = [0.0] * 11
+            return self.memo[key]
         day = ticks_to_local_day(ticks)
-        lst = self.table.get(model) or self.table.get(re.sub(r"-\d{8}$", "", model))
+        name = self.alias(model)
+        lst = self.table.get(name) if name else None
         v = None
         if lst:
             p = lst[0]
@@ -556,7 +1114,9 @@ def project_of(c):
 
 def close_turn(c):
     text = c["Text"]
-    o = {"s": c["Ts"], "e": c["EndTs"], "p": project_of(c), "sid": c["Sid"], "c": u16len(text),
+    if c["LastT"] < c["StartT"]:   # an interrupt logged before the prompt (clock skew)
+        c["LastT"], c["EndTs"] = c["StartT"], c["Ts"]
+    o = {"src": c["Src"], "s": c["Ts"], "e": c["EndTs"], "p": project_of(c), "sid": norm_sid(c["Sid"]), "c": u16len(text),
          "w": len(_RX_WORD.findall(text)), "img": c["Img"], "o": c["Out"], "t": c["Tools"], "r": c["Replies"],
          "i": bool(c["Int"]), "x": excerpt(text, EXCERPT_LENGTH)}
     m = re.search(r"<command-name>/?([^<]*)</command-name>", text)
@@ -630,9 +1190,9 @@ def set_corrections(lst, R):
         o["nx"] = nxt is not None
 
 
-def compute(work, files_cfg, full=False, no_price_update=False, log=print):
-    """Reads the transcripts incrementally and returns (turns, meta). The cache keeps events of
-    transcripts Claude Code has since deleted, so the history is not lost."""
+def compute(work, files_cfg, full=False, no_price_update=False, log=print, sources=("claude-code",)):
+    """Runs the adapters of the given sources (incrementally, each with its own cache) and returns
+    (turns, meta): the prompts of all sources together, each tagged with its source (src)."""
     rules = load_rules(json.loads(files_cfg["reguly.json"]))
     wj = json.loads(files_cfg["woda.json"])
     water = {"in": 20.0, "cw": 20.0, "cr": 2.0, "out": 100.0, "pool": 2500000.0}
@@ -647,59 +1207,31 @@ def compute(work, files_cfg, full=False, no_price_update=False, log=print):
 
     cache_dir = os.path.join(work, "cache")
     os.makedirs(cache_dir, exist_ok=True)
-    cache_path = os.path.join(cache_dir, "events.json")
-    cache = read_json(cache_path, {})
-    cache_files, legacy = {}, None
-    if isinstance(cache, dict) and isinstance(cache.get("files"), dict):
-        if not full and cache.get("v") == CACHE_VERSION:
-            cache_files = cache["files"]
-        else:
-            legacy = cache["files"]
 
-    root = projects_dir()
-    found = []
-    if os.path.isdir(root):
-        for dp, _dn, fn in os.walk(root):
-            for n in fn:
-                if n.endswith(".jsonl"):
-                    found.append(os.path.join(dp, n))
-    for path in found:
-        try:
-            ln = os.path.getsize(path)
-        except OSError:
-            continue
-        entry = cache_files.get(path)
-        if entry and int(entry["len"]) == ln:
-            continue
-        events, offset = [], 0
-        if entry and int(entry["off"]) <= ln:
-            offset = int(entry["off"])
-            events = list(entry["ev"])
-        try:
-            new_off = read_transcript(path, offset, os.path.basename(os.path.dirname(path)), events)
-        except OSError:
-            continue
-        cache_files[path] = {"off": new_off, "len": ln, "ev": events}
-    if legacy:
-        on_disk = set(found)
-        for k, v in legacy.items():
-            if k not in on_disk and k not in cache_files:
-                cache_files[k] = v
-    write_json(cache_path, {"v": CACHE_VERSION, "files": cache_files})
-
-    # merge: dedupe (resumed sessions copy old entries into a new file), usage once per API message
+    # merge: dedupe (resumed sessions copy old entries into a new file), usage once per API message;
+    # ids are kept apart per source, so two tools never collide
     seen_uuid, seen_msg, sessions = set(), set(), {}
-    for key in sorted(cache_files.keys(), key=lambda s: s.lower()):
-        for ev0 in cache_files[key]["ev"]:
-            if ev0["U"] in seen_uuid:
+    files_total, per_source = 0, {}
+    for src in sources:
+        try:
+            n_files, src_events = ADAPTERS[src](cache_dir, full)
+        except Exception as e:  # noqa: BLE001 - one unreadable tool must not stop the others
+            log(t("source_fail", SOURCE_NAMES.get(src, src), e))
+            continue
+        files_total += n_files
+        per_source[src] = 0
+        for ev0 in src_events:
+            ukey = src + "|" + str(ev0["U"])
+            if ukey in seen_uuid:
                 continue
-            seen_uuid.add(ev0["U"])
+            seen_uuid.add(ukey)
             ev = dict(ev0)
+            ev["Src"] = src
             if ev["K"] in ("assistant", "sub"):
                 mid = ev.get("Mid") or ""
-                eff = bool(mid) and mid not in seen_msg
+                eff = bool(mid) and (src + "|" + mid) not in seen_msg
                 if eff:
-                    seen_msg.add(mid)
+                    seen_msg.add(src + "|" + mid)
                 ev["Eff"] = eff
                 ev["EffOut"] = int(ev.get("Out", 0)) if eff else 0
                 if not eff:
@@ -714,13 +1246,15 @@ def compute(work, files_cfg, full=False, no_price_update=False, log=print):
                     else:
                         pv = pricer.vector(ev["Model"], ev["T"])
                         if pv is None:
-                            if ev["Model"] not in pricer.unknown:
+                            if ev["Model"] and not ev["Model"].startswith("<") and ev["Model"] not in pricer.unknown:
                                 pricer.unknown.append(ev["Model"])
                             ev["Cost"] = None
                         else:
                             po = 6 if pv[5] > 0 and tok > pv[5] else 0
                             ev["Cost"] = (tin * pv[po] + tout * pv[po + 1] + tcr * pv[po + 2] + tc5 * pv[po + 3] + tc1 * pv[po + 4]) / 1e6
-            sessions.setdefault(ev["Sid"], []).append(ev)
+            sessions.setdefault((src, ev["Sid"]), []).append(ev)
+            if ev["K"] == "prompt":
+                per_source[src] += 1
 
     gap = IDLE_GAP_MINUTES * 60 * TICKS_SEC
 
@@ -730,7 +1264,7 @@ def compute(work, files_cfg, full=False, no_price_update=False, log=print):
         return e["In"] * w_in + (e["CW5"] + e["CW1"]) * w_cw + e["CR"] * w_cr + e["Out"] * w_out
 
     turns = []
-    for sid, evs in sessions.items():
+    for (src, sid), evs in sessions.items():
         order = sorted(range(len(evs)), key=lambda i: evs[i]["T"] + min(i, 9999))
         cur, sess = None, []
 
@@ -744,17 +1278,18 @@ def compute(work, files_cfg, full=False, no_price_update=False, log=print):
             if k == "prompt":
                 if cur:
                     close(cur)
-                cur = {"Sid": sid, "Ts": e["Ts"], "EndTs": e["Ts"], "Text": e["Text"], "Img": e["Img"], "Cwd": e["Cwd"],
+                cur = {"Src": src, "Sid": sid, "Ts": e["Ts"], "EndTs": e["Ts"], "Text": e["Text"], "Img": e["Img"], "Cwd": e["Cwd"],
                        "Dir": e["Dir"], "Out": 0, "Tools": 0, "Replies": 0, "Int": False, "Models": {}, "In": 0, "CR": 0,
                        "CW": 0, "Usd": 0.0, "SubUsd": 0.0, "Unk": False, "H2O": 0.0, "ApiErr": False, "IntTool": False,
                        "StartT": e["T"], "SegStart": e["T"], "LastT": e["T"], "Segs": []}
             elif k == "assistant":
                 if cur:
-                    if e["T"] - cur["LastT"] > gap:
-                        cur["Segs"].append((cur["SegStart"], cur["LastT"]))
-                        cur["SegStart"] = e["T"]
-                    cur["LastT"] = e["T"]
-                    cur["EndTs"] = e["Ts"]
+                    if e["T"] >= cur["LastT"]:   # a reply logged out of order does not move the turn's time
+                        if e["T"] - cur["LastT"] > gap:
+                            cur["Segs"].append((cur["SegStart"], cur["LastT"]))
+                            cur["SegStart"] = e["T"]
+                        cur["LastT"] = e["T"]
+                        cur["EndTs"] = e["Ts"]
                     cur["Out"] += e["EffOut"]
                     cur["Tools"] += e.get("Tools", 0)
                     cur["Replies"] += 1
@@ -790,7 +1325,7 @@ def compute(work, files_cfg, full=False, no_price_update=False, log=print):
         turns.extend(s["O"] for s in sess)
 
     turns.sort(key=lambda o: o["s"])
-    meta = {"files": len(cache_files), "sessions": len(sessions), "prompts": len(turns),
+    meta = {"files": files_total, "sessions": len(sessions), "prompts": len(turns), "sources": per_source,
             "pricesChecked": prices["checked"], "pricesStatus": prices["status"], "unknownModels": pricer.unknown}
     return turns, meta
 
@@ -860,7 +1395,8 @@ class Agent:
         server = str(cfg.get("server") or "").rstrip("/")
         if not server or not cfg.get("apiKey"):
             raise RuntimeError(t("no_key"))
-        if "claude-code" not in (cfg.get("sources") or []):
+        sources = active_sources(cfg)
+        if not sources:
             self.log(t("no_source"))
             return 0
         share_text = cfg.get("shareText") is True
@@ -868,34 +1404,56 @@ class Agent:
         state_path = os.path.join(self.work, "stan.json")
         map_path = os.path.join(self.work, "projekty.json")
         state = read_json(state_path, {}) or {}
+        sources_sig = ",".join(sorted(sources))
+        sources_changed = "sources" in state and state.get("sources") != sources_sig
         sharing_changed = "shareText" in state and ((state.get("shareText") is True) != share_text
                                                     or (state.get("shareProjects") is True) != share_projects)
-        source_sig = source_signature(projects_dir())
+        source_sig = source_signature(sources)
 
-        if (not send_all and not full and not sharing_changed and state.get("lastSync")
+        if (not send_all and not full and not sharing_changed and not sources_changed and state.get("lastSync")
                 and state.get("agentVersion") == AGENT_VERSION and state.get("sourceSig") == source_sig):
             self.log(t("no_local_changes"))
             return 0
 
-        if not os.path.isdir(projects_dir()):
-            self.log(t("no_projects", projects_dir()))
+        found = detect_sources()
+        for s in sources:
+            if not found[s]:
+                self.log(t("no_projects", SOURCE_NAMES[s], source_path(s)))
 
-        turns, meta = compute(self.work, self.files(), full=full, log=lambda m: self.log("    " + m))
+        turns, meta = compute(self.work, self.files(), full=full, log=lambda m: self.log("    " + m), sources=sources)
         if meta["unknownModels"]:
             self.log("    " + t("unknown_models", ", ".join(meta["unknownModels"])))
+        if len(sources) > 1:
+            self.log("    " + t("per_source", ", ".join("%s %d" % (SOURCE_NAMES[s], meta["sources"].get(s, 0)) for s in sources)))
 
-        has_last_end = bool(state.get("lastEnd"))
-        since = None
-        if not send_all and not sharing_changed and has_last_end:
-            since = parse_ticks(state["lastEnd"]) - 2 * TICKS_DAY   # prompts can still grow: resend 2 days
+        # the last sent prompt end per source, so one busy tool never hides the recent history of another
+        prev_ends = {}
+        if isinstance(state.get("lastEndBySource"), dict):
+            for s, v in state["lastEndBySource"].items():
+                try:
+                    prev_ends[str(s)] = parse_ticks(str(v))
+                except ValueError:
+                    pass
+        elif state.get("lastEnd"):
+            try:   # state of the agent from before sources: it sent Claude Code only
+                prev_ends["claude-code"] = parse_ticks(state["lastEnd"])
+            except ValueError:
+                pass
+        has_last_end = bool(prev_ends)
+        since = {}
+        if not send_all and not sharing_changed and not sources_changed:
+            for s in sources:
+                if s in prev_ends:
+                    since[s] = prev_ends[s] - 2 * TICKS_DAY   # prompts can still grow: resend 2 days
         projects = read_json(map_path, {}) or {}
-        last_end = parse_ticks(state["lastEnd"]) if has_last_end else None
+        new_ends = dict(prev_ends)
         send = []
         for o in turns:
+            src = o.get("src") or "claude-code"
             end = parse_ticks(o["e"])
-            if last_end is None or end > last_end:
-                last_end = end
-            if since is not None and end < since:
+            if src not in new_ends or end > new_ends[src]:
+                new_ends[src] = end
+            if src in since and end < since[src]:
                 continue
             if not share_text:
                 o.pop("x", None); o.pop("tw", None)
@@ -910,8 +1468,10 @@ class Agent:
 
         def save_state(payload_hash):
             state["lastSync"] = _dt.datetime.now().astimezone().isoformat()
-            if last_end is not None:
-                state["lastEnd"] = ticks_to_iso(last_end)
+            if new_ends:
+                state["lastEndBySource"] = {s: ticks_to_iso(v) for s, v in sorted(new_ends.items())}
+                state["lastEnd"] = ticks_to_iso(max(new_ends.values()))   # kept for older readers
+            state["sources"] = sources_sig
             state["agentVersion"] = AGENT_VERSION
             state["shareText"] = share_text
             state["shareProjects"] = share_projects
@@ -947,17 +1507,18 @@ class Agent:
                 server_skipped_days = len(matched_days)
                 send = filtered
 
-        payload_raw = json.dumps({"shareText": share_text, "shareProjects": share_projects, "turns": send},
+        payload_raw = json.dumps({"shareText": share_text, "shareProjects": share_projects, "sources": sources_sig, "turns": send},
                                  ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         payload_hash = hashlib.sha256(payload_raw.encode("utf-8")).hexdigest()
-        if not send or (not send_all and not sharing_changed and state.get("lastPayloadHash") == payload_hash):
+        if not send or (not send_all and not sharing_changed and not sources_changed and state.get("lastPayloadHash") == payload_hash):
             save_state(payload_hash)
             self.log(t("already_on_server", server_skipped_days) if server_skipped_days else t("no_new_turns"))
             return 0
 
         accepted = rejected = skipped = 0
         for i in range(0, len(send), 1000):
-            body = json.dumps({"turns": send[i:i + 1000], "agent": {"version": AGENT_VERSION, "os": os_name, "source": "claude-code"}},
+            body = json.dumps({"turns": send[i:i + 1000], "agent": {"version": AGENT_VERSION, "os": os_name,
+                                                                     "source": sources[0], "sources": sources}},
                               ensure_ascii=False).encode("utf-8")
             req = urllib.request.Request(server + "/api/ingest", data=body, method="POST", headers={
                 "x-api-key": str(cfg["apiKey"]), "content-type": "application/json; charset=utf-8",
@@ -1148,14 +1709,26 @@ def install(agent, yes=False):
     if not cfg.get("server") or not cfg.get("apiKey"):
         raise RuntimeError(t("no_key"))
     print("\n  howmuchwaterdidaiused  ·  %s\n" % L("instalacja webhooka", "webhook setup"))
-    print(L("Źródło danych: Claude Code (%s)", "Data source: Claude Code (%s)") % projects_dir())
-    if not os.path.isdir(projects_dir()):
-        print(L("  Nie ma tam jeszcze transkryptów - webhook wyśle dane, gdy się pojawią.",
-                "  No transcripts there yet - the webhook sends data once they appear."))
+    found = detect_sources()
+    # first install: the tools found on this computer; later: what was chosen before
+    if os.path.exists(agent.cfg_path):
+        sources = active_sources(cfg)
+    else:
+        sources = [s for s in SOURCES if found[s]] or ["claude-code"]
+    print(L("Źródła danych (narzędzia AI na tym komputerze):", "Data sources (AI tools on this computer):"))
+    for s in SOURCES:
+        print("  %-17s %-5s  %s" % (SOURCE_NAMES[s], L("jest", "found") if found[s] else L("brak", "none"), source_path(s)))
     print()
     interval = cfg.get("interval") if cfg.get("interval") in INTERVALS else "1h"
     share_text, share_projects = cfg.get("shareText") is True, cfg.get("shareProjects") is True
     if not yes:
+        while True:
+            chosen = [s for s in SOURCES if ask(L("Wysyłać dane z %s?", "Send data from %s?") % SOURCE_NAMES[s], s in sources)]
+            if chosen:
+                break
+            print(L("Wybierz co najmniej jedno źródło.", "Choose at least one source."))
+        sources = chosen
+        print()
         interval = ask_interval(interval)
         print()
         print(L("Treść promptów (pierwsze 200 znaków). Bez niej strona nie pokaże raportów z promptów\n"
@@ -1174,10 +1747,11 @@ def install(agent, yes=False):
     if os.path.abspath(target) != me:
         shutil.copyfile(me, target)
     os.chmod(target, 0o700)
-    saved = {"sources": ["claude-code"], "interval": interval, "shareText": share_text, "shareProjects": share_projects, "lang": LANG}
+    saved = {"sources": sources or ["claude-code"], "interval": interval, "shareText": share_text, "shareProjects": share_projects, "lang": LANG}
     write_json(agent.cfg_path, saved)
     os.chmod(agent.cfg_path, 0o600)
     how = schedule_mac(target, interval) if IS_MAC else schedule_linux(target, interval)
+    print(L("Źródła: %s", "Sources: %s") % ", ".join(SOURCE_NAMES[s] for s in saved["sources"]))
     print(L("Wysyłanie w tle: %s", "Background sending: %s") % how)
     if not IS_MAC and how.startswith("systemd"):
         linger = run(["loginctl", "show-user", os.environ.get("USER", ""), "-p", "Linger"], check=False).stdout.strip()
@@ -1214,6 +1788,7 @@ def status(agent):
     print("howmuchwaterdidaiused %s  ·  %s %s" % (AGENT_VERSION, platform.system(), platform.release()))
     print(L("Strona: ", "Site: ") + str(cfg.get("server")))
     print(L("Folder: ", "Folder: ") + agent.work)
+    print(L("Źródła: ", "Sources: ") + (", ".join(SOURCE_NAMES[s] for s in active_sources(cfg)) or "-"))
     print(L("Co ile: ", "Interval: ") + str(cfg.get("interval")))
     print(L("Treść promptów: ", "Prompt text: ") + (L("tak", "yes") if cfg.get("shareText") else L("nie", "no")))
     print(L("Nazwy projektów: ", "Project names: ") + (L("tak", "yes") if cfg.get("shareProjects") else L("nie", "no")))
@@ -1247,7 +1822,8 @@ def main(argv=None):
     LANG = "en" if agent.config().get("lang") == "en" else "pl"
     try:
         if a.json:
-            turns, meta = compute(agent.work, agent.files(), full=a.full, no_price_update=True, log=print)
+            turns, meta = compute(agent.work, agent.files(), full=a.full, no_price_update=True, log=print,
+                                  sources=active_sources(agent.config()))
             write_json(a.json, {"meta": meta, "turns": turns})
             return 0
         if a.install:
