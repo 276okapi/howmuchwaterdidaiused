@@ -9,11 +9,43 @@ const APP = "howmuchwaterdidaiused";
 const AGENT = "howmuchwaterdidaiused.py";
 const RULE_FILES = ["reguly.json", "woda.json", "ceny.json"];
 const INTERVALS = ["30m", "1h", "6h", "1d"];
+/** Data sources the Python agent reads (the same ids as on Windows and on the site). */
+const SOURCES = [
+  { id: "claude-code", name: "Claude Code" },
+  { id: "codex", name: "OpenAI Codex CLI" },
+  { id: "antigravity", name: "Antigravity" },
+  { id: "cursor", name: "Cursor" },
+];
+const SOURCE_IDS = SOURCES.map(s => s.id);
 
 /** The agent's folder: the same place the Python agent uses. */
 function dataDir(platform = process.platform, env = process.env, home = os.homedir()) {
   if (platform === "darwin") return path.join(home, "Library", "Application Support", APP);
   return path.join(env.XDG_DATA_HOME || path.join(home, ".local", "share"), APP);
+}
+
+/** Where each source keeps its logs: the same paths as the Python agent's source_path(). */
+function sourcePaths(platform = process.platform, env = process.env, home = os.homedir()) {
+  const cursorBase = platform === "darwin"
+    ? path.join(home, "Library", "Application Support", "Cursor")
+    : path.join(env.XDG_CONFIG_HOME || path.join(home, ".config"), "Cursor");
+  return {
+    "claude-code": path.join(env.CLAUDE_CONFIG_DIR || path.join(home, ".claude"), "projects"),
+    codex: path.join(env.CODEX_HOME || path.join(home, ".codex"), "sessions"),
+    antigravity: path.join(home, ".gemini", "antigravity", "brain"),
+    cursor: path.join(cursorBase, "User", "globalStorage", "state.vscdb"),
+  };
+}
+
+/** {source id: true when its logs are on this computer} */
+function detectSources(paths = sourcePaths()) {
+  return Object.fromEntries(SOURCE_IDS.map(id => [id, fs.existsSync(paths[id])]));
+}
+
+/** Known source ids only, each once, in the usual order; null when none. */
+function cleanSources(list) {
+  const ids = SOURCE_IDS.filter(id => Array.isArray(list) && list.includes(id));
+  return ids.length ? ids : null;
 }
 
 function readJson(p, fallback = null) {
@@ -100,7 +132,7 @@ async function agentSources(server, bundledDir, fetchImpl = fetch) {
 }
 
 /** What is installed on this computer now. */
-function status(dir = dataDir()) {
+function status(dir = dataDir(), paths = sourcePaths()) {
   const cfg = readJson(path.join(dir, "config.json"));
   const st = readJson(path.join(dir, "stan.json"), {}) || {};
   let lastLog = "";
@@ -110,17 +142,20 @@ function status(dir = dataDir()) {
   } catch {
     /* no log yet */
   }
-  const claude = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude"), "projects");
+  const detected = detectSources(paths);
   return {
     installed: !!cfg && fs.existsSync(path.join(dir, AGENT)),
     options: {
+      // first install: the tools found on this computer; later: what was chosen before
+      sources: cleanSources(cfg?.sources) || cleanSources(SOURCE_IDS.filter(id => detected[id])) || ["claude-code"],
       interval: INTERVALS.includes(cfg?.interval) ? cfg.interval : "1h",
       shareText: cfg?.shareText === true,
       shareProjects: cfg?.shareProjects === true,
     },
     lastSync: st.lastSync || null,
     lastLog,
-    hasClaudeData: fs.existsSync(claude),
+    detected,
+    hasClaudeData: detected["claude-code"],
     dir,
   };
 }
@@ -161,14 +196,15 @@ async function install({ python, server, apiKey, lang, options, bundledDir, work
   fs.mkdirSync(dir, { recursive: true });
   const { src, files, fromSite } = await agentSources(server, bundledDir, fetchImpl);
   const opts = {
+    sources: cleanSources(options.sources) || ["claude-code"],
     interval: INTERVALS.includes(options.interval) ? options.interval : "1h",
     shareText: options.shareText === true,
     shareProjects: options.shareProjects === true,
   };
-  const config = { server, apiKey, lang: lang === "en" ? "en" : "pl", sources: ["claude-code"], ...opts };
+  const config = { server, apiKey, lang: lang === "en" ? "en" : "pl", ...opts };
   // the agent keeps its saved answers over the embedded ones, so the chosen options go there first
   const cfgPath = path.join(dir, "config.json");
-  const saved = { ...(readJson(cfgPath, {}) || {}), sources: ["claude-code"], ...opts, lang: config.lang };
+  const saved = { ...(readJson(cfgPath, {}) || {}), ...opts, lang: config.lang };
   fs.writeFileSync(cfgPath, JSON.stringify(saved, null, 2), { mode: 0o600 });
   fs.mkdirSync(workDir, { recursive: true });
   const tmp = path.join(workDir, AGENT);
@@ -191,4 +227,4 @@ function uninstall(python, onLine) {
   return runPython(python, [agent, "--uninstall", "--yes"], onLine);
 }
 
-module.exports = { APP, AGENT, INTERVALS, dataDir, cleanEnv, findPython, buildAgent, agentSources, status, install, syncNow, uninstall, readJson };
+module.exports = { APP, AGENT, INTERVALS, SOURCES, sourcePaths, detectSources, cleanSources, dataDir, cleanEnv, findPython, buildAgent, agentSources, status, install, syncNow, uninstall, readJson };

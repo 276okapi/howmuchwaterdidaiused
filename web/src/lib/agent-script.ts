@@ -143,7 +143,8 @@ Invoke-AgentSync
 }
 
 /** The macOS / Linux agent (howmuchwaterdidaiused.py) with the site address, the user's agent key and
- *  the counting rules written in. Values go in as JSON inside a Python string literal (a JSON string
+ *  the counting rules written in. It carries all source adapters itself; `sources` here is only the
+ *  fallback: --install preselects the tools it finds and saves the choice in config.json. Values go in as JSON inside a Python string literal (a JSON string
  *  literal is a valid Python one), so nothing in them can break the code around. */
 export async function buildPythonAgent(opts: { server: string; apiKey: string; lang?: "pl" | "en" }) {
   const src = await text(UNIX_AGENT);
