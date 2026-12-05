@@ -189,6 +189,25 @@ footer { color: var(--muted); font-size: 12px; }
 .water-text .s { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .topctl { display: flex; flex-wrap: wrap; gap: 8px; }
 .theme button { padding: 6px 10px; }
+.agents-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.agent-tile { border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; display: grid; gap: 6px; background: var(--page); min-width: 0; }
+.agent-tile-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.agent-badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.agent-badge svg { width: 15px; height: 15px; flex-shrink: 0; }
+.agent-pct { font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; font-weight: 600; }
+.agent-tile-bar { height: 5px; border-radius: 999px; background: var(--grid); overflow: hidden; }
+.agent-tile-bar i { display: block; height: 100%; border-radius: 999px; }
+.agent-tile-sub { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; gap: 8px; }
+.day-agents { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 12px; }
+.day-agents-lbl { font-size: 12px; color: var(--muted); font-weight: 500; }
+.agent-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px 3px 7px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--page); font-size: 12px; font-weight: 600;
+}
+.agent-chip svg { width: 13px; height: 13px; flex-shrink: 0; }
+.agent-chip small { color: var(--ink2); font-weight: 500; font-variant-numeric: tabular-nums; }
+td.ag { white-space: nowrap; }
 
 /* ---------- prompts view ---------- */
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
@@ -277,6 +296,14 @@ footer { color: var(--muted); font-size: 12px; }
       <div class="head"><h2 data-en="Projects">Projekty</h2></div>
       <div class="table-wrap"><table id="projTbl"></table></div>
     </section>
+
+    <section class="card" id="agentsCard">
+      <div class="head">
+        <h2 data-en="AI agents (overall)">Agenci AI (ogółem)</h2>
+        <span class="note" style="margin:0" id="agentsCardSub"></span>
+      </div>
+      <div class="agents-grid" id="dashAgents"></div>
+    </section>
   </div>
 
   <!-- ================= DAY VIEW ================= -->
@@ -305,6 +332,7 @@ footer { color: var(--muted); font-size: 12px; }
               </div>
             </div>
           </div>
+          <div class="day-agents" id="dayAgents"></div>
           <p class="note" id="kpiNote" style="margin:0 0 16px"></p>
           <h2 data-en="Timeline: from sending a prompt to the last answer">Oś czasu: od wysłania promptu do ostatniej odpowiedzi</h2>
           <div id="timeline" style="margin-top:10px"></div>
@@ -514,11 +542,40 @@ footer { color: var(--muted); font-size: 12px; }
   };
 
   const GAP = META.idleGap || 15;
+  const AGENTS = {
+    'claude-code': { label: 'Claude Code', short: 'Claude', color: '#d97757', svg: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5 4.2 16.5"/>' },
+    codex: { label: 'Codex CLI', short: 'Codex', color: '#10a37f', svg: '<polygon points="12 2.5 20.5 7.5 20.5 16.5 12 21.5 3.5 16.5 3.5 7.5"/><path d="m9.5 9.5-2.5 2.5 2.5 2.5M14.5 9.5l2.5 2.5-2.5 2.5"/>' },
+    antigravity: { label: 'Antigravity', short: 'Antigravity', color: '#1f8fd8', svg: '<path d="M12 3 4.5 20h3.6l3.9-9.2 3.9 9.2h3.6z"/><ellipse cx="12" cy="14" rx="8.5" ry="2.6" transform="rotate(-14 12 14)"/>' },
+    cursor: { label: 'Cursor', short: 'Cursor', color: '#6366f1', svg: '<polygon points="12 2.5 20 7.2 20 16.8 12 21.5 4 16.8 4 7.2"/><path d="m8.5 8.5 8.5 3.8-4.1 1.4-1.4 4.1z" fill="currentColor" stroke="none"/>' }
+  };
+  const agentMeta = raw => {
+    const id = typeof raw === 'string' && raw.trim() ? raw.trim().toLowerCase() : 'claude-code';
+    if (AGENTS[id]) return AGENTS[id];
+    const lbl = id.replace(/(^|-)([a-z])/g, (_, s, c) => (s ? ' ' : '') + c.toUpperCase());
+    return { label: lbl, short: lbl, color: '#898781', svg: '<circle cx="12" cy="12" r="8"/><path d="M9 12h6M12 9v6"/>' };
+  };
+  const agentSvg = (raw, sz = 14) => {
+    const m = agentMeta(raw);
+    return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${m.color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:${m.color}" aria-hidden="true">${m.svg}</svg>`;
+  };
+  const groupAgents = ts => {
+    const map = new Map();
+    ts.forEach(t => {
+      const k = typeof t.src === 'string' && t.src ? t.src : 'claude-code';
+      const cur = map.get(k) || { src: k, n: 0, dur: 0, h2o: 0 };
+      cur.n++; cur.dur += t.dur || 0; cur.h2o += t.h2o || 0;
+      map.set(k, cur);
+    });
+    const total = ts.length || 1;
+    return [...map.values()]
+      .sort((a, b) => b.n - a.n || a.src.localeCompare(b.src))
+      .map(a => Object.assign(a, { pct: Math.round(a.n / total * 100) }));
+  };
   const turns = RAW.map(r => {
     const start = new Date(r.s), end = new Date(r.e);
     // activity segments in absolute ms; idle gaps longer than GAP minutes are not counted
     const segs = (r.g || [[0, r.a]]).map(([a, b]) => [+start + a * 1000, +start + b * 1000]);
-    return Object.assign({}, r, { start, end, segs, dur: r.a, wall: Math.max(0, (end - start) / 1000), day: dayKey(start), h2o: waterOf(r) });
+    return Object.assign({}, r, { src: r.src || 'claude-code', start, end, segs, dur: r.a, wall: Math.max(0, (end - start) / 1000), day: dayKey(start), h2o: waterOf(r) });
   }).sort((a, b) => a.start - b.start);
   // "claude-opus-5-5" -> "Opus 5.5", "claude-sonnet-4-5-20250929" -> "Sonnet 4.5"; unknown ids stay as-is
   const fmtModel = id => {
@@ -906,6 +963,24 @@ footer { color: var(--muted); font-size: 12px; }
       + '</tbody>';
   }
 
+  function renderDashAgents() {
+    const list = groupAgents(turns);
+    const sub = $('#agentsCardSub');
+    if (sub && list.length) {
+      sub.textContent = L(`Najczęstszy: ${agentMeta(list[0].src).label} (${list[0].pct}%)`,
+        `Most used: ${agentMeta(list[0].src).label} (${list[0].pct}%)`);
+    }
+    $('#dashAgents').innerHTML = list.map(a => {
+      const m = agentMeta(a.src);
+      return `<div class="agent-tile">`
+        + `<div class="agent-tile-head"><span class="agent-badge">${agentSvg(a.src, 15)}${esc(m.label)}</span>`
+        + `<span class="agent-pct">${a.pct}%</span></div>`
+        + `<div class="agent-tile-bar"><i style="width:${a.pct}%;background:${m.color}"></i></div>`
+        + `<div class="agent-tile-sub"><span>${fmtNum(a.n)} ${L('promptów', 'prompts')}</span><span>${fmtDur(a.dur)} · ${fmtL(a.h2o)}</span></div>`
+        + `</div>`;
+    }).join('');
+  }
+
   function renderDash() {
     renderBars(); renderHeat(); levelUpCheck();
   }
@@ -952,6 +1027,11 @@ footer { color: var(--muted); font-size: 12px; }
     ];
     $('#kpis').innerHTML = k.map(kpiHtml).join('');
     renderTube(sum(items, t => t.h2o));
+    const dayAg = groupAgents(items);
+    $('#dayAgents').innerHTML = dayAg.length
+      ? `<span class="day-agents-lbl">${L('Agenci tego dnia:', 'Agents this day:')}</span>`
+        + dayAg.map(a => `<span class="agent-chip">${agentSvg(a.src, 13)}<span>${esc(agentMeta(a.src).label)}</span><small>${fmtNum(a.n)} (${a.pct}%)</small></span>`).join('')
+      : '';
   }
   // The tube's scale is the same for every day (rounded up from the record day), so days can be compared by eye.
   const tubeStep = niceStep(Math.max(maxDayH2O, 0.01) / 4);
@@ -1055,7 +1135,7 @@ footer { color: var(--muted); font-size: 12px; }
   function turnTip(t) {
     return `<b>${fmtTime(t.start)} – ${fmtEnd(t)}</b> · ${fmtDur(t.dur)}${t.i ? ` <span class="tag">${L('przerwany', 'interrupted')}</span>` : ''}`
       + (t.segs.length > 1 ? `<br><span class="m">${L(`Zegarowo ${fmtDur(t.wall)}; ${t.segs.length} odcinki aktywności, przerwy &gt; ${GAP} min nieliczone`, `Wall clock ${fmtDur(t.wall)}; ${t.segs.length} active stretches, breaks &gt; ${GAP} min not counted`)}</span>` : '')
-      + `<br><span class="dot" style="background:${projColor(t.p)}"></span>${esc(t.p)} · <b>${esc(fmtModels(t.m))}</b>`
+      + `<br>${agentSvg(t.src, 12)} <b>${esc(agentMeta(t.src).label)}</b> · <span class="dot" style="background:${projColor(t.p)};margin-left:2px"></span>${esc(t.p)} · <b>${esc(fmtModels(t.m))}</b>`
       + `<br><span class="m">Prompt: ${fmtNum(t.c)} ${L('zn.', 'chars')} (${fmtNum(t.w)} ${L('słów', 'words')})${t.img ? `, ${L('obrazy', 'images')}: ${t.img}` : ''}`
       + `<br>${L('Odpowiedź', 'Answer')}: ${fmtNum(t.o)} ${L('tokenów, narzędzia', 'tokens, tools')}: ${t.t}`
       + `<br>${L('Szacowany koszt', 'Estimated cost')}: <b>${fmtUsd(t.usd)}</b>${t.usds ? ` (${L('w tym subagenci', 'subagents')} ${fmtUsd(t.usds)})` : ''}${t.cu ? L(' – niepełny, brak ceny modelu', ' – incomplete, no model price') : ''}`
@@ -1077,7 +1157,7 @@ footer { color: var(--muted); font-size: 12px; }
 
   // ---------- day view: table ----------
   const COLS = [
-    ['start', 'Start', 't'], ['end', L('Koniec', 'End'), 't'], ['dur', L('Czas', 'Time'), 'n'], ['p', L('Projekt', 'Project'), ''], ['m', 'Model', ''],
+    ['start', 'Start', 't'], ['end', L('Koniec', 'End'), 't'], ['dur', L('Czas', 'Time'), 'n'], ['src', L('Agent', 'Agent'), 'ag'], ['p', L('Projekt', 'Project'), ''], ['m', 'Model', ''],
     ['c', L('Znaki', 'Chars'), 'n'], ['o', L('Tokeny', 'Tokens'), 'n'], ['t', L('Narzędzia', 'Tools'), 'n'], ['usd', L('Koszt', 'Cost'), 'n'], ['h2o', L('Woda', 'Water'), 'n'], ['k', 'Problem', 'c'], ['x', 'Prompt', 'x'],
   ];
   const costTitle = t => L(`Wejście ${fmtNum(t.in)} · odczyt cache ${fmtNum(t.cr)} · zapis cache ${fmtNum(t.cw)} · wyjście ${fmtNum(t.o)} tokenów`,
@@ -1086,7 +1166,7 @@ footer { color: var(--muted); font-size: 12px; }
   function renderTable() {
     const items = (byDay.get(selDay) || []).slice().sort((a, b) => {
       const va = a[sortKey], vb = b[sortKey];
-      return (typeof va === 'string' ? va.localeCompare(vb) : va - vb) * sortDir;
+      return (typeof va === 'string' || typeof vb === 'string' ? String(va ?? '').localeCompare(String(vb ?? '')) : (va || 0) - (vb || 0)) * sortDir;
     });
     let h = '<thead><tr>' + COLS.map(([k, l, c]) =>
       `<th class="${c === 'n' || c === 'c' ? c : ''}" data-k="${k}">${l}${sortKey === k ? (sortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr></thead><tbody>';
@@ -1094,6 +1174,7 @@ footer { color: var(--muted); font-size: 12px; }
       h += `<tr data-t="${t.id}"${selTurn === t.id ? ' class="sel"' : ''}>`
         + `<td class="t">${fmtTime(t.start)}</td><td class="t">${fmtEnd(t)}</td>`
         + `<td class="n" title="${L('Zegarowo', 'Wall clock')}: ${fmtDur(t.wall)}">${fmtDur(t.dur)}${t.segs.length > 1 ? '*' : ''}</td>`
+        + `<td class="ag" title="${esc(agentMeta(t.src).label)}"><span class="agent-badge">${agentSvg(t.src, 13)}${esc(agentMeta(t.src).short)}</span></td>`
         + `<td class="pj"><span class="dot" style="background:${projColor(t.p)}"></span>${esc(t.p)}</td>`
         + `<td class="pj" title="${esc(t.m || '')}">${esc(fmtModels(t.m))}</td>`
         + `<td class="n">${fmtNum(t.c)}</td><td class="n">${fmtNum(t.o)}</td><td class="n">${t.t}</td>`
@@ -1304,7 +1385,7 @@ footer { color: var(--muted); font-size: 12px; }
     + `Breaks longer than ${GAP} min (e.g. waiting overnight for approval) split the bar and are not counted (* in the table). `
     + 'Shorter waits for your tool approval are counted. A dashed outline = an interrupted prompt.');
 
-  renderDashKpis(); renderDashWater(); renderProjects(); buildDayList(); buildTubeScale(); syncRange();
+  renderDashKpis(); renderDashWater(); renderProjects(); renderDashAgents(); buildDayList(); buildTubeScale(); syncRange();
   route();
   let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (view === 'dash') renderDash(); else if (view === 'day') renderTimeline(); else renderPrompts(); }, 150); });
 })();

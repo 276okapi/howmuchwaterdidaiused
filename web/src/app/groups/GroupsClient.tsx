@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pick, type Lang } from "@/lib/i18n";
 import type { GroupsOverview } from "@/lib/groups";
+import { agentInfo } from "@/lib/agent-stats.mjs";
 import VesselMini, { type WaterLevelInput } from "../friends/VesselMini";
-import { fmtCount, fmtLitres, initialsOf } from "./format";
+import { fmtCount, fmtDurationLong, fmtHours, fmtLitres, initialsOf } from "./format";
 
 const NAME_MAX = 80;
 const DESC_MAX = 240;
@@ -254,6 +255,24 @@ export default function GroupsClient({
                     <div className="friend-stat-box">
                       <span className="friend-stat-label">{L("W sumie", "Total")}</span>
                       <strong className="friend-stat-subval">{fmtLitres(g.totalLitres, lang)}</strong>
+                    </div>
+                    <div className="friend-stat-box" title={g.topAgent ? `${g.topAgent.pct}% (${fmtCount(g.topAgent.prompts, lang)})` : undefined}>
+                      <span className="friend-stat-label">{L("Najczęstszy agent", "Top agent")}</span>
+                      <strong className="friend-stat-subval">
+                        {g.topAgent ? agentInfo(g.topAgent.src).label : "–"}
+                      </strong>
+                    </div>
+                    <div className="friend-stat-box">
+                      <span className="friend-stat-label">{L("Prompty łącznie", "Prompts total")}</span>
+                      <strong className="friend-stat-subval">{fmtCount(g.totalPrompts, lang)}</strong>
+                    </div>
+                    <div className="friend-stat-box" title={fmtDurationLong(g.totalActiveSeconds, lang)}>
+                      <span className="friend-stat-label">{L("Godziny łącznie", "Total hours")}</span>
+                      <strong className="friend-stat-subval">{fmtHours(g.totalActiveSeconds, lang)}</strong>
+                    </div>
+                    <div className="friend-stat-box" title={fmtDurationLong(g.streakSeconds, lang)}>
+                      <span className="friend-stat-label">{L("Pod rząd (maks.)", "Streak (max)")}</span>
+                      <strong className="friend-stat-subval">{fmtHours(g.streakSeconds, lang)}</strong>
                     </div>
                   </div>
 

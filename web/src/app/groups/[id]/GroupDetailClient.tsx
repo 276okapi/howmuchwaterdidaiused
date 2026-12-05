@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pick, type Lang } from "@/lib/i18n";
 import type { GroupDetail, GroupSearchResult } from "@/lib/groups";
+import { agentInfo } from "@/lib/agent-stats.mjs";
+import { AgentBadge } from "@/components/AgentBadge";
 import VesselMini, { type WaterLevelInput } from "../../friends/VesselMini";
-import { fmtCount, fmtDateTime, fmtLitres, initialsOf } from "../format";
+import { fmtCount, fmtDateTime, fmtDurationLong, fmtHours, fmtLitres, initialsOf } from "../format";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -256,14 +258,34 @@ export default function GroupDetailClient({
               <span className="friend-stat-label">{L("Prompty łącznie", "Prompts in total")}</span>
               <strong className="friend-stat-subval">{fmtCount(g.totals.totalPrompts, lang)}</strong>
             </div>
-            <div className="friend-stat-box">
-              <span className="friend-stat-label">{L("Członkowie", "Members")}</span>
-              <strong className="friend-stat-subval">{g.members.length}</strong>
+            <div className="friend-stat-box" title={g.totals.topAgent ? `${g.totals.topAgent.pct}% (${fmtCount(g.totals.topAgent.prompts, lang)})` : undefined}>
+              <span className="friend-stat-label">{L("Najczęstszy agent", "Top agent")}</span>
+              <strong className="friend-stat-subval">
+                {g.totals.topAgent ? agentInfo(g.totals.topAgent.src).label : "–"}
+              </strong>
+            </div>
+            <div className="friend-stat-box" title={fmtDurationLong(g.totals.totalActiveSeconds, lang)}>
+              <span className="friend-stat-label">{L("Godziny łącznie", "Total hours")}</span>
+              <strong className="friend-stat-subval">{fmtHours(g.totals.totalActiveSeconds, lang)}</strong>
+            </div>
+            <div className="friend-stat-box" title={fmtDurationLong(g.totals.streakSeconds, lang)}>
+              <span className="friend-stat-label">{L("Pod rząd (maks.)", "Streak (max)")}</span>
+              <strong className="friend-stat-subval">{fmtHours(g.totals.streakSeconds, lang)}</strong>
             </div>
           </div>
+          {g.totals.agentBreakdown.length > 0 && (
+            <div className="group-agents-bar">
+              <span className="agent-meta-label">{L("Użycie agentów (overall)", "Agent mix (overall)")}</span>
+              <div className="agent-pill-list">
+                {g.totals.agentBreakdown.map(a => (
+                  <AgentBadge key={a.src} src={a.src} pct={a.pct} />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
         <div className="group-hero-vessel friend-card">
-          <VesselMini totalLitres={g.totals.totalLitres} levels={levels} lang={lang} />
+          <VesselMini totalLitres={g.totals.totalLitres} levels={levels} lang={lang} large />
         </div>
       </section>
 
@@ -367,17 +389,58 @@ export default function GroupDetailClient({
               const kickKey = `kick:${m.memberId}`;
               return (
                 <li key={m.memberId} className="group-member">
-                  <div className="group-member-who">
-                    <span className="friend-avatar sm" aria-hidden="true">
-                      {initialsOf(m.name)}
-                    </span>
-                    <div className="invite-meta">
-                      <b className="invite-name">
-                        {m.name}
-                        {m.isMe && <span className="group-tag"> {L("(Ty)", "(You)")}</span>}
-                        {m.role === "owner" && <span className="group-tag owner">{L("właściciel", "owner")}</span>}
-                      </b>
-                      <span className="invite-email">{m.email}</span>
+                  <div className="group-member-head">
+                    <div className="group-member-who">
+                      <span className="friend-avatar sm" aria-hidden="true">
+                        {initialsOf(m.name)}
+                      </span>
+                      <div className="invite-meta">
+                        <b className="invite-name">
+                          {m.name}
+                          {m.isMe && <span className="group-tag"> {L("(Ty)", "(You)")}</span>}
+                          {m.role === "owner" && <span className="group-tag owner">{L("właściciel", "owner")}</span>}
+                        </b>
+                        <span className="invite-email">{m.email}</span>
+                      </div>
+                    </div>
+                    <div className="group-member-side">
+                      <span
+                        className="group-member-agent"
+                        title={m.topAgent ? `${m.topAgent.pct}% (${fmtCount(m.topAgent.prompts, lang)})` : undefined}
+                      >
+                        {m.topAgent ? agentInfo(m.topAgent.src).label : "–"}
+                      </span>
+                      <div className="group-member-actions">
+                        {isOwner && m.role !== "owner" && (
+                          confirm === kickKey ? (
+                            <span className="friend-remove-confirm">
+                              <button
+                                type="button"
+                                className="btn-mini danger"
+                                disabled={busyId === m.memberId}
+                                onClick={() => onRemoveMember(m.memberId, m.name, false)}
+                              >
+                                {L("Wyrzuć", "Remove")}
+                              </button>
+                              <button type="button" className="btn-mini" onClick={() => setConfirm(null)}>
+                                {L("Nie", "No")}
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="friend-remove-btn"
+                              title={L("Wyrzuć z grupy", "Remove from group")}
+                              aria-label={L(`Wyrzuć ${m.name} z grupy`, `Remove ${m.name} from the group`)}
+                              onClick={() => setConfirm(kickKey)}
+                            >
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                                <path d="M18 6 6 18M6 6l12 12" />
+                              </svg>
+                            </button>
+                          )
+                        )}
+                      </div>
                     </div>
                   </div>
                   <dl className="group-member-stats">
@@ -397,49 +460,37 @@ export default function GroupDetailClient({
                       <dt>{L("W sumie", "Total")}</dt>
                       <dd>{fmtLitres(m.totalLitres, lang)}</dd>
                     </div>
-                  </dl>
-                  {isOwner && m.role !== "owner" && (
-                    <div className="group-member-actions">
-                      {confirm === kickKey ? (
-                        <span className="friend-remove-confirm">
-                          <button
-                            type="button"
-                            className="btn-mini danger"
-                            disabled={busyId === m.memberId}
-                            onClick={() => onRemoveMember(m.memberId, m.name, false)}
-                          >
-                            {L("Wyrzuć", "Remove")}
-                          </button>
-                          <button type="button" className="btn-mini" onClick={() => setConfirm(null)}>
-                            {L("Nie", "No")}
-                          </button>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="friend-remove-btn"
-                          title={L("Wyrzuć z grupy", "Remove from group")}
-                          aria-label={L(`Wyrzuć ${m.name} z grupy`, `Remove ${m.name} from the group`)}
-                          onClick={() => setConfirm(kickKey)}
-                        >
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                            <path d="M18 6 6 18M6 6l12 12" />
-                          </svg>
-                        </button>
-                      )}
+                    <div title={fmtDurationLong(m.totalActiveSeconds, lang)}>
+                      <dt>{L("Łącznie", "Total time")}</dt>
+                      <dd>{fmtHours(m.totalActiveSeconds, lang)}</dd>
                     </div>
-                  )}
+                    <div title={fmtDurationLong(m.streakSeconds, lang)}>
+                      <dt>{L("Pod rząd", "Streak")}</dt>
+                      <dd>{fmtHours(m.streakSeconds, lang)}</dd>
+                    </div>
+                  </dl>
                 </li>
               );
             })}
             <li className="group-member group-total">
-              <div className="group-member-who">
-                <span className="friend-avatar sm" aria-hidden="true">
-                  Σ
-                </span>
-                <div className="invite-meta">
-                  <b className="invite-name">{L("Razem", "Total")}</b>
-                  <span className="invite-email">{L("cała grupa", "whole group")}</span>
+              <div className="group-member-head">
+                <div className="group-member-who">
+                  <span className="friend-avatar sm" aria-hidden="true">
+                    Σ
+                  </span>
+                  <div className="invite-meta">
+                    <b className="invite-name">{L("Razem", "Total")}</b>
+                    <span className="invite-email">{L("cała grupa", "whole group")}</span>
+                  </div>
+                </div>
+                <div className="group-member-side">
+                  <span
+                    className="group-member-agent"
+                    title={g.totals.topAgent ? `${g.totals.topAgent.pct}% (${fmtCount(g.totals.topAgent.prompts, lang)})` : undefined}
+                  >
+                    {g.totals.topAgent ? agentInfo(g.totals.topAgent.src).label : "–"}
+                  </span>
+                  <div className="group-member-actions" />
                 </div>
               </div>
               <dl className="group-member-stats">
@@ -459,8 +510,15 @@ export default function GroupDetailClient({
                   <dt>{L("W sumie", "Total")}</dt>
                   <dd>{fmtLitres(g.totals.totalLitres, lang)}</dd>
                 </div>
+                <div title={fmtDurationLong(g.totals.totalActiveSeconds, lang)}>
+                  <dt>{L("Łącznie", "Total time")}</dt>
+                  <dd>{fmtHours(g.totals.totalActiveSeconds, lang)}</dd>
+                </div>
+                <div title={fmtDurationLong(g.totals.streakSeconds, lang)}>
+                  <dt>{L("Pod rząd", "Streak")}</dt>
+                  <dd>{fmtHours(g.totals.streakSeconds, lang)}</dd>
+                </div>
               </dl>
-              <div className="group-member-actions" />
             </li>
           </ul>
         </section>

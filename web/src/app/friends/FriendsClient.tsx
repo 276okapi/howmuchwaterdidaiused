@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { localeOf, pick, type Lang } from "@/lib/i18n";
 import type { FriendsOverview, SearchResult } from "@/lib/friends";
+import { AgentBadge } from "@/components/AgentBadge";
 import VesselMini, { type WaterLevelInput } from "./VesselMini";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -472,6 +473,32 @@ export default function FriendsClient({
                         <strong className="friend-stat-subval">{fmtLitres(friend.totalLitres, lang)}</strong>
                       </div>
                     </div>
+
+                    {(friend.todayTopAgent || friend.agentBreakdown.length > 0) && (
+                      <div className="agent-card-meta">
+                        {friend.todayTopAgent && (
+                          <div className="agent-meta-row">
+                            <span className="agent-meta-label">{L("Dziś najczęściej", "Top today")}</span>
+                            <AgentBadge
+                              src={friend.todayTopAgent.src}
+                              pct={friend.todayTopAgent.pct}
+                              prompts={friend.todayTopAgent.prompts}
+                              short
+                            />
+                          </div>
+                        )}
+                        {friend.agentBreakdown.length > 0 && (
+                          <div className="agent-meta-row">
+                            <span className="agent-meta-label">{L("Agenci (overall)", "Agents (overall)")}</span>
+                            <div className="agent-pill-list">
+                              {friend.agentBreakdown.map(a => (
+                                <AgentBadge key={a.src} src={a.src} pct={a.pct} short />
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     <VesselMini totalLitres={friend.totalLitres} levels={levels} lang={lang} />
                   </article>

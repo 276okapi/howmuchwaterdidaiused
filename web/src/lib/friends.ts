@@ -1,5 +1,6 @@
 // Friends & invitations: exact-email search, pending invites, and compact water/prompt summaries.
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import { buildAgentBreakdown } from "./agent-stats.mjs";
 import { getPool } from "./db.mjs";
 import { WATER } from "./water";
 
@@ -29,6 +30,8 @@ export type PendingInvite = {
   createdAt: string;
 };
 
+export type AgentCount = { src: string; prompts: number; pct: number };
+
 export type FriendSummary = {
   friendshipId: number;
   userId: string;
@@ -38,6 +41,10 @@ export type FriendSummary = {
   bestDayLitres: number;
   totalLitres: number;
   totalPrompts: number;
+  topAgent: AgentCount | null;
+  todayTopAgent: AgentCount | null;
+  agentBreakdown: AgentCount[];
+  todayAgentBreakdown: AgentCount[];
 };
 
 export type FriendsOverview = {
@@ -130,6 +137,42 @@ export async function fetchDailyUsage(userIds: string[], tz: number): Promise<Da
     prompts: Number(r.prompts ?? 0),
     litres: Math.max(0, Number(r.litres ?? 0)),
   }));
+}
+
+/** Per user and agent source: total prompts overall and today's prompts. */
+export async function fetchAgentUsage(userIds: string[], tz: number) {
+  const overallByUser = new Map<string, Map<string, number>>();
+  const todayByUser = new Map<string, Map<string, number>>();
+  if (!userIds.length) return { overallByUser, todayByUser };
+
+  const todayKey = localTodayKey(tz);
+  const [rows] = await getPool().query<RowDataPacket[]>(
+    `SELECT
+       user_id,
+       source,
+       COUNT(*) AS total_prompts,
+       SUM(CASE WHEN DATE_FORMAT(DATE_SUB(started_at, INTERVAL ? MINUTE), '%Y-%m-%d') = ? THEN 1 ELSE 0 END) AS today_prompts
+     FROM cw_turn
+     WHERE user_id IN (?)
+     GROUP BY user_id, source`,
+    [tz, todayKey, userIds],
+  );
+  const addCount = (map: Map<string, Map<string, number>>, uid: string, src: string, n: number) => {
+    if (n <= 0) return;
+    let m = map.get(uid);
+    if (!m) {
+      m = new Map();
+      map.set(uid, m);
+    }
+    m.set(src, (m.get(src) ?? 0) + n);
+  };
+  for (const r of rows) {
+    const uid = String(r.user_id);
+    const src = String(r.source || "claude-code");
+    addCount(overallByUser, uid, src, Number(r.total_prompts ?? 0));
+    addCount(todayByUser, uid, src, Number(r.today_prompts ?? 0));
+  }
+  return { overallByUser, todayByUser };
 }
 
 /** Exact 1-to-1 lookup by the e-mail the user signed up with (never partial/LIKE search). */
@@ -324,7 +367,11 @@ export async function getFriendsOverview(userId: string, tzOffsetMin?: number | 
   const peerIds = acceptedPeers.map(p => p.userId);
   const todayKey = localTodayKey(tz);
   const statsMap = new Map<string, UsageStats>();
-  for (const r of await fetchDailyUsage(peerIds, tz)) {
+  const [dailyRows, agentUsage] = await Promise.all([
+    fetchDailyUsage(peerIds, tz),
+    fetchAgentUsage(peerIds, tz),
+  ]);
+  for (const r of dailyRows) {
     let st = statsMap.get(r.userId);
     if (!st) {
       st = emptyStats();
@@ -336,6 +383,8 @@ export async function getFriendsOverview(userId: string, tzOffsetMin?: number | 
   const friends: FriendSummary[] = acceptedPeers
     .map(p => {
       const st = statsMap.get(p.userId);
+      const agentBreakdown = buildAgentBreakdown(agentUsage.overallByUser.get(p.userId)) as AgentCount[];
+      const todayAgentBreakdown = buildAgentBreakdown(agentUsage.todayByUser.get(p.userId)) as AgentCount[];
       return {
         friendshipId: p.friendshipId,
         userId: p.userId,
@@ -345,6 +394,10 @@ export async function getFriendsOverview(userId: string, tzOffsetMin?: number | 
         bestDayLitres: st?.bestDayLitres ?? 0,
         totalLitres: st?.totalLitres ?? 0,
         totalPrompts: st?.totalPrompts ?? 0,
+        topAgent: agentBreakdown[0] ?? null,
+        todayTopAgent: todayAgentBreakdown[0] ?? null,
+        agentBreakdown,
+        todayAgentBreakdown,
       };
     })
     .sort((a, b) => b.todayLitres - a.todayLitres || b.totalLitres - a.totalLitres || a.name.localeCompare(b.name));
