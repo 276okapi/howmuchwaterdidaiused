@@ -235,13 +235,13 @@ Dzięki temu po każdym restarcie i zalogowaniu agent uruchamia się automatyczn
 
 ---
 
-## 7. Wskazówki dla implementacji Linux / macOS (kolejny etap)
+## 7. Linux / macOS (zaimplementowane)
 
-Aby przenieść ten sam system na Linux/macOS bez rozbieżności w raportach:
-1. W `agent/unix/howmuchwaterdidaiused.py` wydzielić Core od adapterów (`sources/` w `data_dir()`), albo ładować dynamicznie moduły `.py` pobrane przez `agent/desktop/lib/agent.js` na podstawie wybranego `cfg["sources"]`.
-2. Użyć dokładnie tych samych nazw źródeł (`claude-code`, `codex`, `antigravity`, `cursor`), tych samych reguł ekstrakcji tokenów z sekcji 4 oraz tego samego pola `src` w turze.
-3. W `agent/desktop/ui/app.js` zamienić zablokowane checkboxy `sources` na aktywne przełączniki oraz sprawdzać lokalną obecność danych dla każdego źródła (analogicznie do `hasClaudeData`).
-4. Pamiętać o ścieżkach Unix:
-   - Codex: `~/.codex/sessions`
-   - Antigravity: `~/.gemini/antigravity/brain`
-   - Cursor: `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` (macOS) oraz `~/.config/Cursor/User/globalStorage/state.vscdb` (Linux).
+Orkiestrator dla macOS i Linuksa to ten sam jeden plik `agent/unix/howmuchwaterdidaiused.py` (Python 3.8+, tylko biblioteka standardowa):
+1. **Adaptery wbudowane w plik, bez pobierania na żądanie.** Funkcje `read_claude_code`, `read_codex`, `read_antigravity`, `read_cursor` (rejestr `ADAPTERS`) są portami `agent/windows/sources/source-*.ps1`. Agent Unix był od początku jednym plikiem, do którego strona wpisuje klucz i reguły liczenia, więc dzielenie go na pobierane moduły dałoby tylko więcej miejsc do zepsucia; adaptery razem mają kilkaset linii.
+2. **Te same nazwy źródeł** (`claude-code`, `codex`, `antigravity`, `cursor`), te same reguły ekstrakcji tokenów z sekcji 4, to samo pole `src` w turze i normalizacja `sid` do `^[A-Za-z0-9_-]{1,64}$`. Rdzeń (`compute`) uruchamia tylko adaptery z `config.json: sources`, scala zdarzenia z kluczami `src|U` i `src|Mid` (dwa narzędzia nie kolidują), grupuje po `(src, sid)` i wycenia z aliasami modeli jak `Resolve-PriceAlias` (modele lokalne `qwen…`, `llama…`, `…:tag` kosztują 0). Błąd jednego adaptera jest logowany i nie zatrzymuje pozostałych.
+3. **Cache per źródło** w `cache/`: `events.json` (Claude Code, jak dotąd), `codex.json`, `antigravity.json`, `cursor.json`. SQLite (Cursor, `conversation_summaries.db` Antigravity) czytany przez moduł `sqlite3` w trybie tylko do odczytu, a przy blokadzie z kopii w katalogu tymczasowym. Archiwa Codex `.jsonl.zst`: `compression.zstd` (Python 3.14+) albo polecenie `zstd`.
+4. **Wysyłka** jak w `sync.ps1`: znacznik `lastEndBySource` per źródło (stan sprzed zmian, z samym `lastEnd`, dotyczy tylko Claude Code, więc nowo włączone źródło wysyła całą historię), zmiana listy źródeł wymusza ponowne wysłanie, a `agent.sources` w żądaniu wymienia aktywne źródła.
+5. **Wybór źródeł:** `--install` pokazuje, które narzędzia są na komputerze, i pyta o każde (przy pierwszej instalacji zaznaczone są znalezione); aplikacja desktopowa (`agent/desktop`) ma aktywne checkboxy z tym samym domyślnym wyborem (`detectSources` w `lib/agent.js`).
+6. **Ścieżki Unix:** Claude Code `$CLAUDE_CONFIG_DIR/projects` lub `~/.claude/projects`; Codex `$CODEX_HOME/sessions` lub `~/.codex/sessions`; Antigravity `~/.gemini/antigravity/brain`; Cursor `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` (macOS) i `${XDG_CONFIG_HOME:-~/.config}/Cursor/User/globalStorage/state.vscdb` (Linux).
+7. **Testy:** `agent/unix/tests/test_sources.py` (adaptery na ręcznie przygotowanych logach i bazach SQLite, wysyłka wielu źródeł do serwera testowego).

@@ -275,7 +275,7 @@ function DataScope({ mode, unix, L }: { mode: "installer" | "terminal" | "manual
   );
 }
 
-/** macOS / Linux: download the .py, run one command in the terminal, answer three questions. */
+/** macOS / Linux: download the .py, run one command in the terminal, answer a few questions. */
 function DesktopSteps({ os, files, L, onTerminal }: { os: "macos" | "linux"; files: DesktopDownload[]; L: LFn; onTerminal: () => void }) {
   const mac = os === "macos";
   const deb = files.find(f => f.file.endsWith(".deb"))?.file ?? "howmuchwaterdidaiused_*_amd64.deb";
@@ -350,9 +350,10 @@ function UnixSteps({ os, L }: { os: "macos" | "linux"; L: LFn }) {
           <p className="muted">{L("Plik zapisał się gdzie indziej? Podaj jego ścieżkę zamiast ~/Downloads/…", "Saved it somewhere else? Use its path instead of ~/Downloads/…")}</p>
         </li>
         <li>
-          <h3>{L("Odpowiedz na trzy pytania", "Answer three questions")}</h3>
+          <h3>{L("Odpowiedz na kilka pytań", "Answer a few questions")}</h3>
           <p>
-            {L("Jak często wysyłać dane i co udostępniasz. Webhook ustawi wysyłanie w tle ", "How often to send data and what you share. The webhook sets up sending in the background ")}
+            {L("Z których narzędzi AI wysyłać dane (Claude Code, Codex CLI, Antigravity, Cursor: znalezione na komputerze są zaznaczone), jak często i co udostępniasz. Webhook ustawi wysyłanie w tle ",
+               "Which AI tools to send data from (Claude Code, Codex CLI, Antigravity, Cursor: the ones found on the computer are preselected), how often and what you share. The webhook sets up sending in the background ")}
             {mac ? L("(launchd, bez uprawnień administratora)", "(launchd, no admin rights)") : L("(timer systemd albo cron, bez sudo)", "(a systemd timer or cron, no sudo)")}
             {L(" i od razu wyśle pierwsze dane.", " and sends the first data right away.")}
           </p>
