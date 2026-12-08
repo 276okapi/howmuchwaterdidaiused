@@ -42,6 +42,12 @@ export function seoCopy(lang: Lang) {
       privacyTitle: "Privacy policy",
       privacyDesc:
         "Learn what metrics howmuchwaterdidaiused collects, how prompt text stays private on your computer, and how you can delete your account anytime.",
+      supportTitle: "Support us",
+      supportDesc:
+        "howmuchwaterdidaiused is free, non-commercial and ad-free. A voluntary donation helps us pay for the server and keep improving it.",
+      methodTitle: "How we estimate water use",
+      methodDesc:
+        "The water conversion behind howmuchwaterdidaiused: litres per million tokens, the source we rely on, how uncertain it is, and how the ranking stays fair.",
     };
   }
   return {
@@ -60,6 +66,12 @@ export function seoCopy(lang: Lang) {
     privacyTitle: "Polityka prywatności",
     privacyDesc:
       "Dowiedz się, jakie metryki zbiera howmuchwaterdidaiused, dlaczego treść promptów zostaje lokalnie i jak w każdej chwili usunąć swoje konto.",
+    supportTitle: "Wesprzyj nas",
+    supportDesc:
+      "howmuchwaterdidaiused jest darmowy, niekomercyjny i bez reklam. Dobrowolna wpłata pomaga nam opłacić serwer i dalej rozwijać projekt.",
+    methodTitle: "Jak liczymy wodę",
+    methodDesc:
+      "Przelicznik stojący za howmuchwaterdidaiused: litry na milion tokenów, źródło, na którym się opieramy, jak duża jest niepewność i jak dbamy o uczciwy ranking.",
   };
 }
 

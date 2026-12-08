@@ -1,6 +1,7 @@
 "use client";
 // Slide-out menu on the left: one item per feature, sign-out at the very bottom.
 import Link from "next/link";
+import HeartIcon from "./HeartIcon";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
@@ -190,6 +191,10 @@ export default function SideMenu({
             <nav className="app-legal" aria-label={L("Informacje", "Information")}>
               <Link href="/about">{L("Co jest w serwisie", "What's inside")}</Link>
               <Link href="/privacy">{L("Polityka prywatności", "Privacy policy")}</Link>
+              <Link href="/support" className="app-support">
+                <HeartIcon size={13} />
+                {L("Wesprzyj nas", "Support us")}
+              </Link>
             </nav>
             <LangSwitch lang={lang} />
           </div>

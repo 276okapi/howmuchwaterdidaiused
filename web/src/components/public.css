@@ -71,3 +71,60 @@
 .not-found p { margin: 0; color: var(--ink2); font-size: 15px; }
 .not-found-actions { margin-top: 8px; }
 .not-found-actions .btn-primary { background: #0f6fa6; }
+
+/* ---- /methodology ---- */
+.method { max-width: 760px; margin: 0 auto; }
+.method h2 { margin-top: 32px; }
+.method-lead { font-size: 17px; color: var(--ink2); }
+.method-table { width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-variant-numeric: tabular-nums; }
+.method-table th, .method-table td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.method-table th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.method-table .num { text-align: right; white-space: nowrap; }
+.method li { margin-bottom: 6px; }
+.method-cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 32px; }
+
+/* ---- landing page (/) ---- */
+.landing-hero { max-width: 46rem; margin: clamp(8px, 3vw, 28px) 0 30px; }
+.landing-hero h1 { font-size: clamp(34px, 5vw, 56px); line-height: 1.03; letter-spacing: -.03em; margin: 0 0 14px; text-wrap: balance; }
+.landing-hero p { font-size: 17px; color: var(--ink2); margin: 0; max-width: 40rem; }
+.landing-cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
+.landing-cta .btn-primary { background: #0f6fa6; }
+.landing-sea { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 20px 22px; margin: 0 0 36px; }
+.landing-sea h2 { margin: 0 0 2px; font-size: 20px; }
+.landing-sea .muted { margin: 0; font-size: 14px; }
+.landing-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.landing-kpis div { display: grid; gap: 2px; }
+.landing-kpis strong { font-size: 22px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.landing-kpis span { font-size: 13px; color: var(--muted); }
+.landing-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 28px; margin: 40px 0; }
+.landing-split .about-h2 { margin-bottom: 10px; }
+.landing-checks { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.landing-checks li { padding-left: 26px; position: relative; color: var(--ink2); }
+.landing-checks li::before { content: "✓"; position: absolute; left: 0; color: #1a86c4; font-weight: 700; }
+.landing-team { border-top: 1px solid var(--border); padding-top: 32px; margin-top: 8px; max-width: 46rem; scroll-margin-top: 80px; }
+.landing-team p { color: var(--ink2); }
+.landing-people { list-style: none; padding: 0; margin: 16px 0 0; display: flex; gap: 24px; flex-wrap: wrap; }
+.landing-people li { display: flex; align-items: center; gap: 12px; }
+.landing-people div { display: grid; }
+.landing-people a { font-size: 13.5px; }
+.landing-avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: linear-gradient(135deg, #5cbfe9, #1a86c4); }
+.landing-faq { margin: 40px 0; max-width: 46rem; }
+.landing-faq details { border-bottom: 1px solid var(--border); padding: 12px 0; }
+.landing-faq summary { cursor: pointer; font-weight: 600; }
+.landing-faq summary:focus-visible { outline: 2px solid #1a86c4; outline-offset: 3px; border-radius: 4px; }
+.landing-faq details p { color: var(--ink2); margin: 8px 0 0; }
+.landing-final { text-align: center; border-radius: 16px; padding: 32px 20px; background: linear-gradient(180deg, rgba(26, 134, 196, .07), rgba(26, 134, 196, .16)); }
+.landing-final h2 { margin: 0; font-size: clamp(22px, 3vw, 30px); letter-spacing: -.02em; }
+.landing-final .landing-cta { justify-content: center; }
+@media (max-width: 640px) { .landing-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.share-page { max-width: 760px; margin: 0 auto; }
+.share-page .share-img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--border); }
+.share-page h1 { font-size: clamp(24px, 3.4vw, 34px); letter-spacing: -.02em; margin: 20px 0 6px; }
+
+/* "Support us": heart links and the support page */
+.btn-primary .heart-icon { color: #fff; }
+.pub-nav a.pub-support, .btn-donate { display: inline-flex; align-items: center; gap: 6px; }
+.support-cta { margin: 22px 0 8px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 14px; background: linear-gradient(180deg, rgba(230, 73, 128, .05), rgba(26, 134, 196, .08)); }
+.support-cta p { margin: 10px 0 0; font-size: 13.5px; }
+.support-cta p:only-child { margin: 0; }
+.landing-support { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 16px 0 0; }

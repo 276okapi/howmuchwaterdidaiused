@@ -200,3 +200,15 @@ CREATE TABLE IF NOT EXISTS cw_ranking (
   UNIQUE KEY uq_cw_ranking_nickname (nickname),
   CONSTRAINT fk_cw_ranking_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
 ) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
+
+-- Public share card ("my AI used 2 bathtubs of water this month"): exists only while the user keeps
+-- sharing on. The card shows the ranking nickname (or "Someone"), never the name or e-mail.
+CREATE TABLE IF NOT EXISTS cw_share (
+  user_id     VARCHAR(36)  NOT NULL,
+  token       CHAR(22)     NOT NULL,
+  lang        CHAR(2)      NOT NULL DEFAULT 'pl',
+  created_at  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id),
+  UNIQUE KEY uq_cw_share_token (token),
+  CONSTRAINT fk_cw_share_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
+) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK

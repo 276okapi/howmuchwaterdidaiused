@@ -91,3 +91,11 @@ pre { background: var(--page); border: 1px solid var(--border); border-radius: 8
 .link-btn:disabled { color: var(--muted); cursor: default; }
 .verify-done { display: flex; align-items: center; gap: 10px; padding: 18px 0; font-size: 16px; }
 .verify-check { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #1f9d55; color: #fff; font-weight: 700; }
+
+/* progress bar of the shared sea / group goals (app and public pages) */
+.sea-bar { position: relative; height: 12px; border-radius: 999px; background: color-mix(in srgb, var(--water, #1a86c4) 12%, transparent); overflow: hidden; margin: 10px 0 6px; }
+.sea-bar.big { height: 20px; }
+.sea-bar > span { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, #5cbfe9, var(--water, #1a86c4)); min-width: 0; transition: width .4s ease; }
+
+/* heart on "Support us" links (public pages and the app menu) */
+.heart-icon { color: #e64980; flex: none; }
