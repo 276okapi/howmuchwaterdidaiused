@@ -1,4 +1,4 @@
-// Public home page for visitors who are not signed in: what the site is, how it works, who we are.
+// /start: what the site is, how it works, who we are (the home page, /, is the sign-in screen).
 import Link from "next/link";
 import PublicShell from "@/components/PublicShell";
 import { getGlobalStats, type GlobalStats } from "@/lib/global-stats";
@@ -8,6 +8,8 @@ import { APP_NAME } from "@/lib/brand.mjs";
 import { jsonLdScript, seoCopy, siteUrl } from "@/lib/seo";
 import { fmtLitres } from "./groups/format";
 import HeartIcon from "@/components/HeartIcon";
+import HeroGlass from "@/components/HeroGlass";
+import LandingSide from "@/components/LandingSide";
 
 const I = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
@@ -34,7 +36,7 @@ export default async function LandingPage() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: APP_NAME,
-    url: siteUrl().origin,
+    url: `${siteUrl().origin}/start`,
     description: copy.shortDesc,
     inLanguage: lang === "en" ? "en" : "pl",
     author: TEAM.map(t => ({ "@type": "Person", name: t.name, url: t.url })),
@@ -89,19 +91,23 @@ export default async function LandingPage() {
     <PublicShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />
 
-      <section className="landing-hero">
-        <h1>{L("Ile wody zużyła Twoja praca z AI?", "How much water did your AI work use?")}</h1>
-        <p>
-          {L(
-            "Każdy prompt to praca serwerów, a serwery chłodzi się wodą. Pokazujemy, ile wody, czasu i pieniędzy kosztuje Twoja codzienna praca z asystentem AI. Bez wysyłania treści Twoich promptów.",
-            "Every prompt keeps servers busy, and servers are cooled with water. We show how much water, time and money your daily work with an AI assistant takes. Without sending the text of your prompts.",
-          )}
-        </p>
-        <div className="landing-cta">
-          <Link className="btn btn-primary" href="/register">{L("Załóż darmowe konto", "Create a free account")}</Link>
-          <a className="btn btn-ghost" href="#jak-to-dziala">{L("Jak to działa", "How it works")}</a>
-        </div>
-      </section>
+      <div className="landing-top">
+        <section className="landing-hero">
+          <h1>{L("Ile wody zużyła Twoja praca z AI?", "How much water did your AI work use?")}</h1>
+          <p>
+            {L(
+              "Każdy prompt to praca serwerów, a serwery chłodzi się wodą. Pokazujemy, ile wody, czasu i pieniędzy kosztuje Twoja codzienna praca z asystentem AI. Bez wysyłania treści Twoich promptów.",
+              "Every prompt keeps servers busy, and servers are cooled with water. We show how much water, time and money your daily work with an AI assistant takes. Without sending the text of your prompts.",
+            )}
+          </p>
+          <div className="landing-cta">
+            <Link className="btn btn-primary" href="/register">{L("Załóż darmowe konto", "Create a free account")}</Link>
+            <a className="btn btn-ghost" href="#jak-to-dziala">{L("Jak to działa", "How it works")}</a>
+          </div>
+        </section>
+        <HeroGlass L={L} />
+      </div>
+      <LandingSide L={L} />
 
       {showSea && stats && (
         <section className="landing-sea" aria-labelledby="landing-sea-h">

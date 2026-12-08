@@ -5,6 +5,7 @@ import { APP_NAME } from "@/lib/brand.mjs";
 import { getL } from "@/lib/lang";
 import { localeOf, type Lang } from "@/lib/i18n";
 import LangSwitch from "@/components/LangSwitch";
+import HeartIcon from "@/components/HeartIcon";
 import Duck from "./Duck";
 
 // one wave period is 600 units wide; the path holds two periods so it can loop by -50%
@@ -63,6 +64,15 @@ export default async function AuthShell({
             <li>{L("Jeden przelicznik dla wszystkich, więc wyniki da się uczciwie porównać.", "One conversion rate for everyone, so results compare fairly.")}</li>
             <li>{L("Raport dzień po dniu: prompty, tokeny, koszt i woda.", "A day-by-day report: prompts, tokens, cost and water.")}</li>
           </ul>
+          {/* the public pages: the home page (/) is this screen, so everything else starts here */}
+          <nav className="auth-links" aria-label={L("Więcej o serwisie", "More about the site")}>
+            <Link href="/start">{L("O projekcie", "About the project")}</Link>
+            <Link href="/about">{L("Co jest w środku", "What's inside")}</Link>
+            <Link href="/methodology">{L("Jak liczymy wodę", "How we estimate water")}</Link>
+            <Link href="/start#o-nas">{L("Kim jesteśmy", "Who we are")}</Link>
+            <Link href="/support" className="auth-link-support"><HeartIcon size={13} />{L("Wesprzyj nas", "Support us")}</Link>
+            <Link href="/privacy">{L("Prywatność", "Privacy")}</Link>
+          </nav>
           {!mobileFormFirst && (
             <a href="#auth-panel" className="btn btn-primary auth-mobile-cta">
               {L("Zaloguj się", "Sign in")}

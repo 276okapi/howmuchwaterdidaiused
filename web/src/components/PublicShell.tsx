@@ -18,6 +18,7 @@ export default async function PublicShell({ children }: { children: React.ReactN
           {APP_NAME}
         </Link>
         <nav className="pub-nav">
+          <Link href="/start">{L("O projekcie", "About the project")}</Link>
           <Link href="/about">{L("Co jest w środku", "What's inside")}</Link>
           <Link href="/methodology">{L("Jak liczymy", "Methodology")}</Link>
           <Link href="/support" className="pub-support">
@@ -35,9 +36,10 @@ export default async function PublicShell({ children }: { children: React.ReactN
       <main className="pub-main">{children}</main>
       <footer className="pub-foot">
         <span>{APP_NAME}</span>
+        <Link href="/start">{L("O projekcie", "About the project")}</Link>
         <Link href="/about">{L("Co jest w środku", "What's inside")}</Link>
         <Link href="/methodology">{L("Jak liczymy wodę", "How we estimate water")}</Link>
-        <Link href="/#o-nas">{L("O nas", "About us")}</Link>
+        <Link href="/start#o-nas">{L("O nas", "About us")}</Link>
         <Link href="/support">{L("Wesprzyj nas", "Support us")}</Link>
         <Link href="/privacy">{L("Polityka prywatności", "Privacy policy")}</Link>
       </footer>

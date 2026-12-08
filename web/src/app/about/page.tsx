@@ -167,7 +167,7 @@ export default async function AboutPage() {
             <a href="https://asujamuto.pl/" target="_blank" rel="noopener noreferrer">asujamuto.pl</a>)
           </span>
           <span className="about-us-sep" aria-hidden="true">·</span>
-          <Link href="/#o-nas">{L("Kim jesteśmy i dlaczego to robimy", "Who we are and why we do this")}</Link>
+          <Link href="/start#o-nas">{L("Kim jesteśmy i dlaczego to robimy", "Who we are and why we do this")}</Link>
         </p>
       </section>
 

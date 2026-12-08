@@ -80,7 +80,7 @@ export default async function SupportPage() {
         </ul>
 
         <p className="method-cta">
-          <Link className="btn btn-ghost" href="/#o-nas">{L("Kim jesteśmy", "Who we are")}</Link>
+          <Link className="btn btn-ghost" href="/start#o-nas">{L("Kim jesteśmy", "Who we are")}</Link>
           <Link className="btn btn-ghost" href="/">{L("Strona główna", "Home")}</Link>
         </p>
       </article>
