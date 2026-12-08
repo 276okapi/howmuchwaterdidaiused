@@ -1,0 +1,149 @@
+{
+  "name": "howmuchwaterdidaiused",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "0.1.0",
+  "publisher": "howmuchwaterdidaiused",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "claude",
+    "claude code",
+    "water",
+    "ai",
+    "usage"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "howmuchwater",
+          "title": "%container.title%",
+          "icon": "media/drop.svg"
+        }
+      ]
+    },
+    "views": {
+      "howmuchwater": [
+        {
+          "type": "webview",
+          "id": "howmuchwater.ladder",
+          "name": "%view.ladder%"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "howmuchwater.openLadder",
+        "title": "%cmd.openLadder%",
+        "category": "%category%"
+      },
+      {
+        "command": "howmuchwater.openDashboard",
+        "title": "%cmd.openDashboard%",
+        "category": "%category%"
+      },
+      {
+        "command": "howmuchwater.syncNow",
+        "title": "%cmd.syncNow%",
+        "category": "%category%",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "howmuchwater.rescan",
+        "title": "%cmd.rescan%",
+        "category": "%category%",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "howmuchwater.rescan",
+          "when": "view == howmuchwater.ladder",
+          "group": "navigation@2"
+        },
+        {
+          "command": "howmuchwater.syncNow",
+          "when": "view == howmuchwater.ladder",
+          "group": "navigation@1"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "%category%",
+      "properties": {
+        "howmuchwater.statusBar.value": {
+          "type": "string",
+          "enum": [
+            "today",
+            "project",
+            "total",
+            "hidden"
+          ],
+          "enumDescriptions": [
+            "%cfg.statusBar.today%",
+            "%cfg.statusBar.project%",
+            "%cfg.statusBar.total%",
+            "%cfg.statusBar.hidden%"
+          ],
+          "default": "today",
+          "description": "%cfg.statusBar%"
+        },
+        "howmuchwater.notifyUnlock": {
+          "type": "boolean",
+          "default": true,
+          "description": "%cfg.notifyUnlock%"
+        },
+        "howmuchwater.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "pl",
+            "en"
+          ],
+          "default": "auto",
+          "description": "%cfg.language%"
+        },
+        "howmuchwater.server": {
+          "type": "string",
+          "default": "",
+          "description": "%cfg.server%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "copy-shared": "node scripts/copy-shared.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/copy-shared.mjs && tsc --noEmit && node esbuild.mjs",
+    "watch": "node scripts/copy-shared.mjs && node esbuild.mjs --watch",
+    "parity": "node esbuild.mjs && node scripts/check-parity.mjs",
+    "package": "npm run build && node esbuild.mjs --production && vsce package --no-dependencies --allow-missing-repository --skip-license",
+    "vscode:prepublish": "node scripts/copy-shared.mjs && node esbuild.mjs --production"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@types/vscode": "1.95.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.25.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  // One config for the extension (Node), the webview (browser) and the ladder files bundled from ../web.
+  // esbuild builds the bundles; tsc only checks types (npm run typecheck).
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "types": ["node", "vscode"],
+    // files from ../web resolve these from this folder, so there is one React and one three
+    "paths": {
+      "@/*": ["../web/src/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"],
+      "three": ["./node_modules/@types/three"],
+      "three/*": ["./node_modules/@types/three/*"]
+    }
+  },
+  "include": ["src", "webview", "scripts/*.d.ts"]
+}

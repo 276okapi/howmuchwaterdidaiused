@@ -22,6 +22,11 @@ const groups = (L: LFn, pendingInvites = 0, pendingGroupInvites = 0): { title?: 
         label: L("Pulpit", "Dashboard"),
         icon: <svg {...ICON}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>,
       },
+      {
+        href: "/bucket",
+        label: L("Kubełek", "Bucket"),
+        icon: <svg {...ICON}><path d="M4.5 9h15l-1.6 11.2a1 1 0 0 1-1 .8H7.1a1 1 0 0 1-1-.8z" /><path d="M6.5 9a5.5 5.5 0 0 1 11 0" /><path d="M6 14c2 1 4 1 6 0s4-1 6 0" /></svg>,
+      },
     ],
   },
   {
