@@ -1,0 +1,19 @@
+{
+  "displayName": "Ile wody zużyło AI",
+  "description": "Szacunek wody na żywo dla Twojej pracy z Claude Code: licznik w pasku stanu i drabina zbiorników od szklanki do oceanów.",
+  "category": "Ile wody",
+  "container.title": "Woda",
+  "view.ladder": "Drabina",
+  "cmd.openLadder": "Pokaż drabinę zbiorników",
+  "cmd.openDashboard": "Otwórz pulpit na stronie",
+  "cmd.syncNow": "Wyślij dane na konto teraz (agent)",
+  "cmd.rescan": "Przelicz od nowa ze wszystkich transkryptów",
+  "cfg.statusBar": "Co pokazuje licznik w pasku stanu.",
+  "cfg.statusBar.today": "Woda dzisiaj",
+  "cfg.statusBar.project": "Woda otwartego projektu (cała historia)",
+  "cfg.statusBar.total": "Woda z całej historii",
+  "cfg.statusBar.hidden": "Nie pokazuj licznika",
+  "cfg.notifyUnlock": "Pokaż powiadomienie, gdy woda z Twojej historii napełni kolejny zbiornik.",
+  "cfg.language": "Język licznika i drabiny. auto = język VS Code (polski albo angielski).",
+  "cfg.server": "Adres strony howmuchwaterdidaiused, np. https://example.com. Używany przez „Otwórz pulpit” i gdy agent nie jest zainstalowany. Puste = adres, na który wysyła zainstalowany agent."
+}

@@ -32,6 +32,7 @@ projektów wysyła jedynie za zgodą użytkownika (szczegóły w „Prywatność
 | Instalator dla Windows | [`agent/windows/`](agent/windows/) | `howmuchwaterdidaiused-setup.exe` (C#, okienko) + `sync.ps1` i `register-task.ps1`; liczy przez `report/build-report.ps1` |
 | Agent dla macOS / Linux | [`agent/unix/`](agent/unix/) | `howmuchwaterdidaiused.py`, jeden plik, Python 3.8+ bez zewnętrznych bibliotek; liczy to samo co wersja Windows |
 | Aplikacja dla macOS / Linux | [`agent/desktop/`](agent/desktop/) | Electron: paruje komputer z kontem i instaluje agenta w Pythonie. [agent/desktop/README.md](agent/desktop/README.md) |
+| Rozszerzenie VS Code | [`vscode/`](vscode/) | Licznik wody w pasku stanu i drabina zbiorników z `/bucket` w panelu. Liczy lokalnie tymi samymi regułami co agent, niczego nie wysyła. [vscode/README.md](vscode/README.md) |
 | Lokalny raport | [`report/`](report/) | Raport HTML + CSV bez serwera (Windows, PowerShell) i reguły liczenia wspólne dla wszystkich agentów. [report/README.md](report/README.md) |
 | Dokumentacja | [`docs/`](docs/) | [WHATNEXT.md](docs/WHATNEXT.md): architektura i założenia |
 
@@ -50,9 +51,11 @@ agent/
   windows/             instalator .exe (setup/Setup.cs) + skrypty agenta
   unix/                agent w Pythonie + testy
   desktop/             aplikacja Electron
+vscode/              rozszerzenie VS Code (licznik wody, drabina zbiorników)
 web/                 strona (Next.js); scripts/copy-shared.mjs kopiuje tu report/ i agent/ przed buildem
 deploy/              Docker (docker-compose.dev.yml, docker-compose.local.yml, Dockerfile)
 docs/                dokumenty projektowe
+system-design/       analizy i projekty (np. vscode-plugin.md)
 .github/workflows/   CI (ci.yml) i budowanie aplikacji + wydania (desktop-app.yml)
 ```
 

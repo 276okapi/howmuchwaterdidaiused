@@ -1,0 +1,57 @@
+/* The website palette (web/src/app/globals.css) mapped to the colours of the VS Code theme, so the
+   ladder looks native in light, dark and high-contrast themes. Water keeps the site's blue. */
+body {
+  --page: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  --surface: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  --ink: var(--vscode-foreground);
+  --ink2: var(--vscode-descriptionForeground);
+  --muted: var(--vscode-disabledForeground, var(--vscode-descriptionForeground));
+  --border: var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, .28)));
+  --hover: var(--vscode-list-hoverBackground, rgba(31, 143, 216, .1));
+  --accent: var(--vscode-button-background);
+  --display: var(--vscode-font-family);
+  --water: #1f8fd8;
+  margin: 0;
+  padding: 10px 10px 16px;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  line-height: 1.5;
+}
+body.vscode-dark { --water: #2b8fd0; }
+body.vscode-high-contrast { --water: #3fa7ff; --border: var(--vscode-contrastBorder); }
+* { box-sizing: border-box; }
+
+/* the few site classes the ladder uses (globals.css) */
+h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+.muted { color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 600; border-radius: 6px;
+  padding: 5px 12px; cursor: pointer; border: 1px solid transparent; }
+.btn-ghost { background: var(--vscode-button-secondaryBackground, transparent); color: var(--vscode-button-secondaryForeground, var(--ink));
+  border-color: var(--border); }
+.btn-ghost:hover { background: var(--vscode-button-secondaryHoverBackground, var(--hover)); }
+
+/* a narrow side bar: the vessel first, the ladder below it */
+.vessel-layout { gap: 10px; }
+/* the vessel stays in place while only the ladder scrolls under it; the shadow ring in the page colour
+   hides the rungs passing by the rounded corners and the gap below */
+.vessel-layout .bucket-card {
+  order: -1; position: sticky; top: 0; z-index: 5;
+  box-shadow: 0 0 0 10px var(--page);
+}
+.bucket-stage { aspect-ratio: auto; height: 34vh; min-height: 150px; max-height: 320px; }
+/* the fixed part as low as possible, so the ladder has room: the long note repeats the status bar tooltip */
+.bucket-controls { gap: 8px; padding: 10px 12px 12px; }
+.bucket-note { display: none; }
+/* a very low panel: a fixed vessel would leave no room for the ladder */
+@media (max-height: 480px) {
+  .vessel-layout .bucket-card { position: static; box-shadow: none; }
+}
+.ladder-score b { font-size: 26px; }
+
+.hm-foot { font-size: 12px; margin: 12px 2px 0; }
+.hm-link { border: 0; padding: 0; background: none; font: inherit; color: var(--vscode-textLink-foreground); cursor: pointer; }
+.hm-link:hover { text-decoration: underline; }
+.hm-empty { padding: 8px 4px; }

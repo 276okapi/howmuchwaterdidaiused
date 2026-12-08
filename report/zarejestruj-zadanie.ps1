@@ -5,7 +5,7 @@
   (no admin rights needed - the task runs as the current user, hidden).
 
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\zarejestruj-zadanie.ps1 -At 17:30
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\register-report-task.ps1 -At 17:30
 
 .NOTES
   Remove:  Unregister-ScheduledTask -TaskName 'Claude prompt stats' -Confirm:$false
@@ -26,7 +26,7 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
-    -Description 'Rebuilds the Claude Code prompt statistics report (prompt-stats\raport.html).' -Force | Out-Null
+    -Description 'Rebuilds the Claude Code prompt statistics report (core\raport.html).' -Force | Out-Null
 
 Write-Host "Zadanie '$TaskName' zarejestrowane: codziennie o $At."
 Write-Host "Raport: $(Join-Path $PSScriptRoot 'raport.html')"

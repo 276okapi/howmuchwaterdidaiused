@@ -1,0 +1,145 @@
+/* /bucket: three.js scene on a card */
+.bucket-card { padding: 0; overflow: hidden; }
+.bucket-wrap { display: flex; flex-direction: column; }
+.bucket-stage {
+  position: relative; width: 100%; aspect-ratio: 16 / 10; max-height: 70vh; min-height: 280px;
+  background: radial-gradient(120% 90% at 50% 20%, var(--hover), transparent 70%);
+  touch-action: none; cursor: grab;
+}
+.bucket-stage:active { cursor: grabbing; }
+.bucket-stage canvas { display: block; width: 100%; height: 100%; }
+.bucket-badge {
+  position: absolute; top: 12px; left: 12px; padding: 6px 12px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border); font-size: 13px; color: var(--ink2);
+}
+.bucket-badge b { font-family: var(--display); font-size: 16px; color: var(--ink); }
+.bucket-fail { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; color: var(--muted); }
+.bucket-controls { display: grid; gap: 10px; padding: 14px 16px 16px; border-top: 1px solid var(--border); }
+/* read-only gauge of the real amount of water */
+.bucket-gauge { display: grid; gap: 6px; }
+.gauge-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; font-weight: 600; }
+.gauge-value { font-weight: 400; color: var(--ink2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.gauge-value b { color: var(--ink); }
+.gauge { height: 10px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--water) 12%, var(--hover)); }
+.gauge > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--water) 55%, #fff), var(--water)); transition: width .5s ease; }
+.gauge.over > span { background: repeating-linear-gradient(135deg, var(--water) 0 8px, color-mix(in srgb, var(--water) 75%, #fff) 8px 16px); }
+@media (prefers-reduced-motion: reduce) { .gauge > span { transition: none; } }
+.bucket-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* two-option switch: which real value fills the vessel */
+.seg { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--page); }
+.seg button { border: 0; background: transparent; font: inherit; font-weight: 600; font-size: 13.5px; color: var(--ink2); padding: 6px 12px; border-radius: 7px; cursor: pointer; }
+.seg button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--border), 0 1px 3px rgba(0, 0, 0, .08); }
+.seg button:disabled { color: var(--muted); cursor: default; }
+.seg button:focus-visible { outline: 2px solid var(--water); outline-offset: 1px; }
+.bucket-note { margin: 0; font-size: 13px; }
+
+/* layout: the ladder on the side, the scene next to it */
+.vessel-layout { display: flex; flex-wrap: wrap; gap: clamp(10px, 1.2vw, 16px); align-items: flex-start; }
+.vessel-layout > .card { margin: 0; min-width: 0; }
+.vessel-layout .ladder { flex: 1 1 290px; max-width: 100%; padding: 16px 14px 18px; }
+.vessel-layout .bucket-card { flex: 3 1 520px; max-width: 100%; }
+.badge-next { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--hover); font-size: 12px; }
+
+.ladder-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ladder-title h2 { margin: 0 0 3px; }
+.ladder-title p { margin: 0; font-size: 12.5px; line-height: 1.45; }
+.ladder-score { flex-shrink: 0; font-family: var(--display); line-height: 1; white-space: nowrap; }
+.ladder-score b { font-size: 32px; color: var(--water); }
+.ladder-score span { font-size: 15px; color: var(--muted); }
+
+/* the next goal: a card with a progress meter */
+.ladder-next {
+  display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: baseline; width: 100%;
+  margin: 14px 0 16px; padding: 11px 13px; border: 0; border-radius: 12px; text-align: left; font: inherit; font-size: 13px;
+  color: var(--ink); cursor: pointer;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--water) 13%, var(--surface)), color-mix(in srgb, var(--water) 4%, var(--surface)));
+}
+.ladder-next:focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
+.ladder-pct { font-family: var(--display); font-weight: 700; font-size: 18px; color: var(--water); }
+.ladder-next .meter { grid-column: 1 / -1; height: 8px; }
+.ladder-togo { grid-column: 1 / -1; font-size: 12px; }
+.meter { display: block; flex: 1; height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--water) 14%, var(--hover)); }
+.meter > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--water) 55%, #fff), var(--water)); }
+
+/* the ladder: two rails filled with water up to --climb, a rung behind every container */
+.rungs { position: relative; list-style: none; margin: 0; padding: 6px 15px; display: grid; gap: 12px; }
+.rungs::before, .rungs::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 6px; border-radius: 4px;
+  background: linear-gradient(to top, var(--water) var(--climb), color-mix(in srgb, var(--ink) 12%, transparent) var(--climb));
+}
+.rungs::before { left: 2px; }
+.rungs::after { right: 2px; }
+.rung { position: relative; }
+.rung::before {
+  content: ""; position: absolute; left: -13px; right: -13px; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.rung.done::before { background: color-mix(in srgb, var(--water) 60%, transparent); }
+.rung button {
+  position: relative; z-index: 1; display: flex; gap: 12px; align-items: center; width: 100%; text-align: left;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  font: inherit; color: var(--ink); cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.rung button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--water) 45%, var(--border)); transform: translateY(-1px); }
+.rung button:focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
+.rung button[aria-pressed="true"] {
+  border-color: var(--water);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--water) 18%, transparent), 0 8px 20px -14px var(--water);
+}
+.rung.next button { background: linear-gradient(135deg, color-mix(in srgb, var(--water) 8%, var(--surface)), var(--surface) 70%); }
+.rung.locked button { background: var(--page); border-style: dashed; color: var(--muted); cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .rung button { transition: none; } .rung button:hover:not(:disabled) { transform: none; } }
+
+/* vessel icon with water inside */
+.vicon {
+  position: relative; flex-shrink: 0; width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
+  background: var(--hover);
+}
+.vicon.done { background: color-mix(in srgb, var(--water) 13%, var(--surface)); }
+.vicon.next { background: color-mix(in srgb, var(--water) 7%, var(--surface)); }
+.vicon svg { overflow: visible; }
+.vicon-glass { fill: var(--surface); }
+.vicon-water { fill: var(--water); opacity: .88; }
+.vicon-line { fill: none; stroke: #fff; stroke-width: .7; opacity: .75; }
+.vicon-outline, .vicon-deco { fill: none; stroke: var(--ink2); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+.vicon.done .vicon-outline, .vicon.done .vicon-deco { stroke: color-mix(in srgb, var(--water) 50%, var(--ink)); }
+.vicon.locked .vicon-outline, .vicon.locked .vicon-deco { stroke: var(--muted); opacity: .8; }
+.vicon.locked .vicon-glass { fill: transparent; }
+.vicon-badge {
+  position: absolute; right: -5px; bottom: -5px; width: 19px; height: 19px; border-radius: 50%;
+  display: grid; place-items: center; border: 2px solid var(--surface); color: #fff;
+}
+.vicon-badge svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.vicon-badge.ok { background: var(--water); }
+.vicon-badge.lock { background: var(--muted); border-color: var(--page); }
+
+.rung-body { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.rung-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.rung-name { font-weight: 600; font-size: 14.5px; }
+.rung.locked .rung-name { color: var(--ink2); }
+.rung-cap { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.rung-note { font-size: 12px; color: var(--muted); }
+.rung-status { display: flex; align-items: center; gap: 7px; margin-top: 2px; font-size: 12px; color: var(--ink2); }
+.rung.locked .rung-status { color: var(--muted); }
+.rung-of { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chip { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-weight: 700; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.chip.ok { background: color-mix(in srgb, var(--water) 15%, transparent); color: var(--water); }
+.rung-new {
+  position: absolute; top: -9px; right: 12px; padding: 1px 9px; border-radius: 999px; background: var(--accent); color: #fff;
+  font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .02em; box-shadow: 0 3px 8px -3px rgba(0, 0, 0, .35);
+}
+
+/* group labels on the ladder (At home, Big tanks, Seas, Oceans) */
+.rung-group { position: relative; z-index: 1; display: flex; justify-content: center; margin: 4px 0 -2px; }
+.rung-group span {
+  padding: 2px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+/* locked rungs far above you: one line */
+.rung.compact button { padding: 6px 10px; gap: 10px; }
+.rung.compact .vicon { width: 32px; height: 32px; border-radius: 9px; }
+.rung.compact .vicon svg { width: 22px; height: 22px; }
+.rung.compact .vicon-badge { width: 15px; height: 15px; right: -4px; bottom: -4px; }
+.rung.compact .vicon-badge svg { width: 8px; height: 8px; }
+.rung.compact .rung-name { font-size: 13px; font-weight: 500; }
+.rung.compact .rung-body { gap: 0; }

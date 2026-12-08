@@ -1,0 +1,9 @@
+# what does NOT go into the .vsix: sources, build scripts, maps (the bundles in out/ are enough)
+.vscode/**
+src/**
+webview/**
+scripts/**
+node_modules/**
+**/*.map
+tsconfig.json
+esbuild.mjs
