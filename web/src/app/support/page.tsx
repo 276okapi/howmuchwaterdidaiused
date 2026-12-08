@@ -5,7 +5,7 @@ import Link from "next/link";
 import PublicShell from "@/components/PublicShell";
 import { getL } from "@/lib/lang";
 import { APP_NAME } from "@/lib/brand.mjs";
-import { seoCopy } from "@/lib/seo";
+import { localeAlternates, localePath, ogLocale, seoCopy } from "@/lib/seo";
 import { donateLink } from "@/lib/donate";
 import HeartIcon from "@/components/HeartIcon";
 
@@ -17,8 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: copy.supportTitle,
     description: copy.supportDesc,
-    alternates: { canonical: "/support" },
-    openGraph: { title: `${copy.supportTitle} · ${APP_NAME}`, description: copy.supportDesc, url: "/support" },
+    alternates: localeAlternates("/support", lang),
+    openGraph: { title: `${copy.supportTitle} · ${APP_NAME}`, description: copy.supportDesc, url: localePath("/support", lang), ...ogLocale(lang) },
   };
 }
 

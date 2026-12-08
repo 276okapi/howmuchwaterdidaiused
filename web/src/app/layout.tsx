@@ -4,7 +4,7 @@ import { APP_NAME } from "@/lib/brand.mjs";
 import { THEME_BOOT } from "@/lib/theme";
 import { getLang } from "@/lib/lang";
 import { LANG_COOKIE, LANG_KEY } from "@/lib/i18n";
-import { seoCopy, siteUrl } from "@/lib/seo";
+import { localePath, ogLocale, seoCopy, seoKeywords, siteUrl } from "@/lib/seo";
 
 const LANG_BOOT = `(function(){try{
 var l=localStorage.getItem(${JSON.stringify(LANG_KEY)});
@@ -27,17 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s · ${APP_NAME}`,
     },
     description: copy.shortDesc,
-    keywords: [
-      "ile wody zużywa AI",
-      "zużycie wody AI",
-      "ślad wodny AI",
-      "AI water footprint",
-      "AI water usage tracker",
-      "Claude Code tracker",
-      "statystyki promptów AI",
-      "koszt tokenów AI",
-      "howmuchwaterdidaiused",
-    ],
+    keywords: seoKeywords(lang),
     authors: [
       { name: "Jakub Sikora", url: "https://sikorajakub.pl/" },
       { name: "Piotr Sokolski", url: "https://asujamuto.pl/" },
@@ -46,11 +36,10 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: "website",
       siteName: APP_NAME,
-      locale: lang === "en" ? "en_US" : "pl_PL",
-      alternateLocale: lang === "en" ? ["pl_PL"] : ["en_US"],
+      ...ogLocale(lang),
       title: copy.defaultTitle,
       description: copy.shortDesc,
-      url: "/",
+      url: localePath("/", lang),
     },
     twitter: {
       card: "summary_large_image",

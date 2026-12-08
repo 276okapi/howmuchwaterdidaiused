@@ -5,7 +5,7 @@ import { getGlobalStats, type GlobalStats } from "@/lib/global-stats";
 import { getL } from "@/lib/lang";
 import { localeOf } from "@/lib/i18n";
 import { APP_NAME } from "@/lib/brand.mjs";
-import { jsonLdScript, seoCopy, siteUrl } from "@/lib/seo";
+import { jsonLdScript, localePath, seoCopy, siteUrl } from "@/lib/seo";
 import { fmtLitres } from "./groups/format";
 import HeartIcon from "@/components/HeartIcon";
 import HeroGlass from "@/components/HeroGlass";
@@ -36,8 +36,8 @@ export default async function LandingPage() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: APP_NAME,
-    url: `${siteUrl().origin}/start`,
-    description: copy.shortDesc,
+    url: `${siteUrl().origin}${localePath("/start", lang)}`,
+    description: copy.startDesc,
     inLanguage: lang === "en" ? "en" : "pl",
     author: TEAM.map(t => ({ "@type": "Person", name: t.name, url: t.url })),
   };
@@ -86,10 +86,18 @@ export default async function LandingPage() {
       ),
     },
   ];
+  // the FAQ as structured data, so search engines and AI assistants can quote the answers
+  const faqLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    inLanguage: lang,
+    mainEntity: faq.map(f => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  };
 
   return (
     <PublicShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(faqLd) }} />
 
       <div className="landing-top">
         <section className="landing-hero">
