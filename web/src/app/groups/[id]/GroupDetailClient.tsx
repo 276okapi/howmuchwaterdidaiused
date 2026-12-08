@@ -7,6 +7,7 @@ import type { GroupDetail, GroupSearchResult } from "@/lib/groups";
 import { agentInfo } from "@/lib/agent-stats.mjs";
 import { AgentBadge } from "@/components/AgentBadge";
 import VesselMini, { type WaterLevelInput } from "../../friends/VesselMini";
+import GroupGoalCard from "./GroupGoalCard";
 import { fmtCount, fmtDateTime, fmtDurationLong, fmtHours, fmtLitres, initialsOf } from "../format";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -174,6 +175,18 @@ export default function GroupDetailClient({
         return L(`${a} opuścił(a) grupę`, `${a} left the group`);
       case "deleted":
         return L(`${a} usunął(-ęła) grupę`, `${a} deleted the group`);
+      case "goal_set":
+        return L(`${a} ustawił(a) cel grupy`, `${a} set the group goal`);
+      case "goal_cleared":
+        return L(`${a} usunął(-ęła) cel grupy`, `${a} removed the group goal`);
+      case "goal_reached":
+        return L("Grupa osiągnęła cel!", "The group reached its goal!");
+      case "sharing_on":
+        return L(`${a} udostępnił(a) statystyki członków`, `${a} turned on member stats sharing`);
+      case "sharing_off":
+        return L(`${a} wyłączył(a) udostępnianie statystyk członków`, `${a} turned off member stats sharing`);
+      case "owner_transferred":
+        return L(`${a} został(a) właścicielem grupy`, `${a} became the group owner`);
       default:
         return `${a}: ${e.action}`;
     }
@@ -289,6 +302,8 @@ export default function GroupDetailClient({
         </div>
       </section>
 
+      <GroupGoalCard lang={lang} g={g} levels={levels} onChanged={refresh} />
+
       {isOwner && (
         <search>
           <div className="card friends-search-card">
@@ -400,7 +415,7 @@ export default function GroupDetailClient({
                           {m.isMe && <span className="group-tag"> {L("(Ty)", "(You)")}</span>}
                           {m.role === "owner" && <span className="group-tag owner">{L("właściciel", "owner")}</span>}
                         </b>
-                        <span className="invite-email">{m.email}</span>
+                        {m.email && <span className="invite-email">{m.email}</span>}
                       </div>
                     </div>
                     <div className="group-member-side">
@@ -443,6 +458,13 @@ export default function GroupDetailClient({
                       </div>
                     </div>
                   </div>
+                  {m.statsHidden ? (
+                    <p className="muted group-member-hidden">
+                      {g.shareMemberStats
+                        ? L("Ta osoba ukryła swoje statystyki.", "This person hid their stats.")
+                        : L("Statystyki ukryte: właściciel ich nie udostępnia.", "Stats hidden: the owner does not share them.")}
+                    </p>
+                  ) : (
                   <dl className="group-member-stats">
                     <div>
                       <dt>{L("Dziś", "Today")}</dt>
@@ -469,6 +491,7 @@ export default function GroupDetailClient({
                       <dd>{fmtHours(m.streakSeconds, lang)}</dd>
                     </div>
                   </dl>
+                  )}
                 </li>
               );
             })}

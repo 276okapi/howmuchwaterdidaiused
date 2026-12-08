@@ -59,6 +59,11 @@ const groups = (L: LFn, pendingInvites = 0, pendingGroupInvites = 0): { title?: 
         icon: <svg {...ICON}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><circle cx="17.5" cy="17.5" r="3.5" /></svg>,
       },
       {
+        href: "/ranking",
+        label: L("Ranking", "Ranking"),
+        icon: <svg {...ICON}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" /></svg>,
+      },
+      {
         href: "/webhook",
         label: "Webhook",
         icon: <svg {...ICON}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4M12 7v5M9.5 9.5 12 12l2.5-2.5" /></svg>,

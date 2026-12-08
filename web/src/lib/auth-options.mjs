@@ -3,6 +3,7 @@
 // with bare Node (no TypeScript build step on the hosting).
 import { apiKey } from "@better-auth/api-key";
 import { emailOTP } from "better-auth/plugins";
+import { transferGroupsBeforeDelete } from "./group-ownership.mjs";
 import { getPool } from "./db.mjs";
 import { APP_NAME } from "./brand.mjs";
 import { langOf, sendMail } from "./mail.mjs";
@@ -78,6 +79,8 @@ export function baseOptions() {
         enabled: true,
         // sessions, sign-in accounts, prompts and the agent key go by ON DELETE CASCADE; API keys have no FK
         beforeDelete: async user => {
+          // groups the user owns go to the longest-standing member instead of disappearing with the account
+          await transferGroupsBeforeDelete(getPool(), user.id);
           await getPool().query(`DELETE FROM ${TABLE_PREFIX}apikey WHERE referenceId = ?`, [user.id]);
           await getPool().query(`DELETE FROM ${TABLE_PREFIX}verification WHERE identifier LIKE ?`, [`%${user.email}%`]).catch(() => {});
         },

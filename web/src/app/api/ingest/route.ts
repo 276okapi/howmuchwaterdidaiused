@@ -40,6 +40,8 @@ export async function POST(req: Request) {
     inserted: stats.inserted,
     updated: stats.updated,
     skipped: stats.skipped,
+    // implausible turns: stored for the user's report, not counted in rankings or group goals
+    flagged: stats.flagged,
     rejected: rejected.slice(0, 50),
     rejectedCount: rejected.length,
   });

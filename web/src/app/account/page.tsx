@@ -8,6 +8,8 @@ import EmailStatus from "./EmailStatus";
 import DeleteAccount from "./DeleteAccount";
 import Link from "next/link";
 import { getProfile } from "@/lib/profile";
+import { getRankingSettings } from "@/lib/leaderboard";
+import RankingSettings from "../ranking/RankingSettings";
 import { GENDERS, OCCUPATIONS } from "@/lib/profile-options";
 import { getL } from "@/lib/lang";
 import { localeOf } from "@/lib/i18n";
@@ -26,6 +28,7 @@ export default async function AccountPage() {
   const key = session ? await getAgentKey(session.user.id) : null;
   const { lang, L } = await getL();
   const profile = session ? await getProfile(session.user.id) : null;
+  const ranking = session ? await getRankingSettings(session.user.id).catch(() => null) : null;
   const label = (list: readonly { id: string; pl: string; en: string }[], id?: string) => {
     const o = list.find(x => x.id === id);
     return o ? L(o.pl, o.en) : "–";
@@ -55,6 +58,15 @@ export default async function AccountPage() {
             <dt>{L("Konto od", "Member since")}</dt>
             <dd>{new Date(session.user.createdAt).toLocaleDateString(localeOf(lang), { dateStyle: "long" })}</dd>
           </dl>
+        </section>
+      )}
+      {ranking && (
+        <section className="card">
+          <h2>{L("Ranking", "Ranking")}</h2>
+          <RankingSettings lang={lang} optIn={ranking.optIn} nickname={ranking.nickname} />
+          <p className="muted" style={{ marginBottom: 0 }}>
+            <Link className="link-btn" href="/ranking">{L("Zobacz ranking", "See the ranking")}</Link>
+          </p>
         </section>
       )}
       {key && (

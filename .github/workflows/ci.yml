@@ -66,6 +66,42 @@ jobs:
           done
           test -f agent-dist/unix/howmuchwaterdidaiused.py
 
+  web-db:
+    name: Web (database tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: cw_ci
+          MARIADB_USER: ci
+          MARIADB_PASSWORD: ci
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/cw_ci
+      TEST_DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/cw_ci
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: ci-placeholder-secret-not-used-anywhere-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      # twice: the second run must change nothing
+      - run: npm run migrate && npm run migrate
+      # anti-cheat ingest, ranking, group goals and sharing, owner leaving
+      - run: node --import ./tests/db/ts-resolve.mjs --test tests/db/
+
   powershell:
     name: PowerShell (syntax)
     runs-on: ubuntu-latest

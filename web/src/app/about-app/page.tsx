@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
@@ -69,6 +70,18 @@ export default async function AboutAppPage() {
         </header>
 
         <MacroTankCard totalLitres={stats.totalLitres} lang={lang} />
+
+        <section className="card sea-card" aria-labelledby="sea-heading">
+          <h2 id="sea-heading">{L(stats.sea.pl, stats.sea.en)}</h2>
+          <div className="sea-bar big" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(stats.sea.pct)}>
+            <span style={{ width: `${Math.max(stats.sea.pct, stats.totalLitres > 0 ? 0.5 : 0)}%` }} />
+          </div>
+          <p className="muted" style={{ marginBottom: 0 }}>
+            {fmtLitres(stats.totalLitres, lang)} / {fmtLitres(stats.sea.litres, lang)} ·{" "}
+            {stats.sea.pct.toLocaleString(loc, { maximumFractionDigits: stats.sea.pct < 1 ? 3 : 1 })}% ·{" "}
+            <Link className="link-btn" href="/ranking">{L("Zobacz ranking", "See the ranking")}</Link>
+          </p>
+        </section>
 
         <section className="card about-stats-card" aria-labelledby="community-stats-heading">
           <h2 id="community-stats-heading">{L("Statystyki wszystkich użytkowników", "Community totals")}</h2>
