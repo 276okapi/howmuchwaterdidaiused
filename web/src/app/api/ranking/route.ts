@@ -1,16 +1,18 @@
-// GET  /api/ranking?period=week|month|all - the shared sea and the ranking (signed-in users only).
+// GET  /api/ranking?period=week|month|all&metric=efficiency|litres - the shared sea and the ranking (signed-in users only).
 // POST /api/ranking { optIn, nickname }     - show me in the ranking under a nickname, or stop.
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { getLeaderboard, isPeriod, saveRankingSettings } from "@/lib/leaderboard";
+import { getLeaderboard, isMetric, isPeriod, saveRankingSettings } from "@/lib/leaderboard";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const p = new URL(req.url).searchParams.get("period");
-  const data = await getLeaderboard(session.user.id, isPeriod(p) ? p : "week");
+  const q = new URL(req.url).searchParams;
+  const p = q.get("period");
+  const m = q.get("metric");
+  const data = await getLeaderboard(session.user.id, isPeriod(p) ? p : "week", isMetric(m) ? m : "efficiency");
   return NextResponse.json(data, { headers: { "cache-control": "private, no-store" } });
 }
 

@@ -13,7 +13,7 @@ const url = process.env.TEST_DATABASE_URL;
 const skip = !url && "TEST_DATABASE_URL not set";
 if (url) process.env.DATABASE_URL = url;
 
-let db, turns, board, groups, ownership;
+let db, turns, board, groups, ownership, share;
 const U = { ala: "t-ala", bob: "t-bob", cat: "t-cat", eve: "t-eve" };
 
 const iso = ms => new Date(ms).toISOString();
@@ -34,6 +34,7 @@ before(async () => {
   board = await import("../../src/lib/leaderboard.ts");
   groups = await import("../../src/lib/groups.ts");
   ownership = await import("../../src/lib/group-ownership.mjs");
+  share = await import("../../src/lib/share.ts");
   await db.query("DELETE FROM cw_group WHERE created_by LIKE 't-%' OR owner_id LIKE 't-%'");
   await db.query("DELETE FROM cw_user WHERE id LIKE 't-%'");
   for (const [name, id] of Object.entries(U)) {
@@ -106,6 +107,57 @@ test("ranking: nicknames are checked, only opted-in users are listed", { skip },
   assert.equal((await board.saveRankingSettings(U.bob, false, "")).ok, true);
   assert.deepEqual((await board.getRankingSettings(U.bob)), { optIn: false, nickname: "Bob" });
   assert.equal((await board.getLeaderboard(U.ala, "week")).rows.length, 0);
+});
+
+test("ranking: efficiency = fewest litres per prompt, at least 50 prompts", { skip }, async () => {
+  const people = [
+    ["t-eff-a", "Oszczedny", 60, 1_000], // 60 prompts x 0.1 L
+    ["t-eff-b", "Rozrzutny", 60, 20_000], // 60 prompts x 2 L
+    ["t-eff-c", "Malo", 10, 100], // too few prompts
+    ["t-eff-d", "Ukryty", 60, 500], // best, but not opted in
+  ];
+  const base = Date.now() - 2 * 86_400_000;
+  for (const [id, nick, n, o] of people) {
+    await db.query(
+      "INSERT INTO cw_user (id, name, email, emailVerified, createdAt, updatedAt) VALUES (?, ?, ?, 1, NOW(), NOW())",
+      [id, nick, `${id}@test.invalid`],
+    );
+    const list = Array.from({ length: n }, (_, i) => turns.sanitizeTurn(turn(`e${i}`, base + i * 60_000, { o })));
+    await turns.upsertTurns(id, list);
+    if (id !== "t-eff-d") assert.equal((await board.saveRankingSettings(id, true, nick)).ok, true);
+  }
+  const eff = await board.getLeaderboard("t-eff-c", "week", "efficiency");
+  const names = eff.rows.map(r => r.nickname);
+  assert.ok(names.indexOf("Oszczedny") < names.indexOf("Rozrzutny"));
+  assert.ok(!names.includes("Malo") && !names.includes("Ukryty"));
+  assert.equal(eff.rows.find(r => r.nickname === "Oszczedny").litresPerPrompt, 0.1);
+  assert.deepEqual([eff.me.rank, eff.me.prompts], [null, 10]);
+  // the "most water" view still lists the opted-in user with few prompts
+  assert.ok((await board.getLeaderboard("t-eff-c", "week", "litres")).rows.some(r => r.nickname === "Malo"));
+});
+
+test("share card: opt-in token, nickname only, gone when switched off", { skip }, async () => {
+  assert.equal(await share.getShareCard("not-a-token"), null);
+  const token = await share.enableShare("t-eff-a", "pl");
+  assert.match(token, /^[A-Za-z0-9_-]{22}$/);
+  assert.equal(await share.enableShare("t-eff-a", "en"), token); // idempotent
+
+  const card = await share.getShareCard(token);
+  assert.deepEqual([card.nickname, card.prompts, card.lang], ["Oszczedny", 60, "pl"]);
+  assert.ok(Math.abs(card.litres - 6) < 1e-9);
+  assert.ok(!JSON.stringify(card).includes("@"));
+
+  // no nickname -> no name either
+  const t2 = await share.enableShare(U.eve, "en");
+  assert.equal((await share.getShareCard(t2)).nickname, null);
+
+  await share.disableShare("t-eff-a");
+  assert.equal(await share.getShareCard(token), null);
+  assert.equal(await share.getShareToken("t-eff-a"), null);
+
+  const levels = [{ litry: 10, pl: "Wiadro", en: "Bucket" }, { litry: 150, pl: "Wanna", en: "Bathtub" }];
+  assert.deepEqual(share.compareToTank(372, levels), { tank: { litres: 150, pl: "Wanna", en: "Bathtub", plD: undefined }, count: 2.4 });
+  assert.equal(share.compareToTank(3, levels), null);
 });
 
 test("groups: e-mails for the owner only, stats shared by the owner, hidden by the member", { skip }, async () => {

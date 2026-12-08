@@ -12,15 +12,29 @@ export const NICK_MAX = 32;
 const TOP = 100;
 
 export type RankingSettings = { optIn: boolean; nickname: string | null };
-export type LeaderRow = { rank: number; nickname: string; litres: number; prompts: number; isMe: boolean };
+export const METRICS = ["efficiency", "litres"] as const;
+/** efficiency = fewest litres per prompt (needs EFFICIENCY_MIN_PROMPTS), litres = most water */
+export type Metric = (typeof METRICS)[number];
+export const EFFICIENCY_MIN_PROMPTS = 50;
+
+export type LeaderRow = {
+  rank: number;
+  nickname: string;
+  litres: number;
+  prompts: number;
+  litresPerPrompt: number;
+  isMe: boolean;
+};
 export type Leaderboard = {
   period: Period;
+  metric: Metric;
   sea: { litres: number; pl: string; en: string; filledLitres: number; pct: number };
-  me: RankingSettings & { litres: number; prompts: number; rank: number | null; seaPct: number };
+  me: RankingSettings & { litres: number; prompts: number; litresPerPrompt: number; rank: number | null; seaPct: number };
   participants: number;
   rows: LeaderRow[];
 };
 
+export const isMetric = (m: unknown): m is Metric => typeof m === "string" && (METRICS as readonly string[]).includes(m);
 export const isPeriod = (p: unknown): p is Period => typeof p === "string" && (PERIODS as readonly string[]).includes(p);
 
 // Names that pretend to be staff or a brand, plus a few obvious slurs. Not a full moderation system.
@@ -94,24 +108,26 @@ function periodStart(period: Period, now = new Date()): string | null {
   return d.toISOString().slice(0, 10);
 }
 
-export async function getLeaderboard(userId: string, period: Period = "week"): Promise<Leaderboard> {
+export async function getLeaderboard(userId: string, period: Period = "week", metric: Metric = "litres"): Promise<Leaderboard> {
   const pool = getPool();
   const from = periodStart(period);
   const dayFilter = from ? "AND d.day >= ?" : "";
   const dayParams = from ? [from] : [];
+  const efficiency = metric === "efficiency";
 
   const [[sea]] = await pool.query<RowDataPacket[]>(
     "SELECT COALESCE(SUM(litres), 0) AS litres FROM cw_user_day WHERE flagged = 0",
   );
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT d.user_id, r.nickname, SUM(d.litres) AS litres, SUM(d.prompts) AS prompts
+    `SELECT d.user_id, r.nickname, SUM(d.litres) AS litres, SUM(d.prompts) AS prompts,
+            SUM(d.litres) / NULLIF(SUM(d.prompts), 0) AS lpp
      FROM cw_user_day d
      JOIN cw_ranking r ON r.user_id = d.user_id AND r.opt_in = 1
      WHERE d.flagged = 0 ${dayFilter}
      GROUP BY d.user_id, r.nickname
-     HAVING SUM(d.litres) > 0
-     ORDER BY litres DESC, prompts DESC, r.nickname ASC`,
-    dayParams,
+     ${efficiency ? "HAVING SUM(d.prompts) >= ? AND SUM(d.litres) > 0" : "HAVING SUM(d.litres) > 0"}
+     ORDER BY ${efficiency ? "lpp ASC, prompts DESC" : "litres DESC, prompts DESC"}, r.nickname ASC`,
+    efficiency ? [...dayParams, EFFICIENCY_MIN_PROMPTS] : dayParams,
   );
   const [[mine]] = await pool.query<RowDataPacket[]>(
     `SELECT COALESCE(SUM(d.litres), 0) AS litres, COALESCE(SUM(d.prompts), 0) AS prompts,
@@ -121,30 +137,37 @@ export async function getLeaderboard(userId: string, period: Period = "week"): P
   );
   const settings = await getRankingSettings(userId);
 
-  // equal litres share a rank (1, 2, 2, 4)
+  // equal scores share a rank (1, 2, 2, 4)
+  const score = (r: LeaderRow) => (efficiency ? r.litresPerPrompt : r.litres);
   const all: LeaderRow[] = [];
   rows.forEach((r, i) => {
-    const litres = Number(r.litres);
-    const prev = all[i - 1];
-    all.push({
-      rank: prev && Math.abs(prev.litres - litres) < 1e-9 ? prev.rank : i + 1,
+    const row: LeaderRow = {
+      rank: i + 1,
       nickname: String(r.nickname),
-      litres,
+      litres: Number(r.litres),
       prompts: Number(r.prompts),
+      litresPerPrompt: Number(r.lpp ?? 0),
       isMe: String(r.user_id) === userId,
-    });
+    };
+    const prev = all[i - 1];
+    if (prev && Math.abs(score(prev) - score(row)) < 1e-9) row.rank = prev.rank;
+    all.push(row);
   });
   const meRow = all.find(r => r.isMe);
   const filled = Math.max(0, Number(sea?.litres ?? 0));
   const allMine = Math.max(0, Number(mine?.all_litres ?? 0));
+  const myLitres = Math.max(0, Number(mine?.litres ?? 0));
+  const myPrompts = Number(mine?.prompts ?? 0);
 
   return {
     period,
+    metric,
     sea: { ...SEA, filledLitres: filled, pct: SEA.litres > 0 ? Math.min(100, (filled / SEA.litres) * 100) : 0 },
     me: {
       ...settings,
-      litres: Math.max(0, Number(mine?.litres ?? 0)),
-      prompts: Number(mine?.prompts ?? 0),
+      litres: myLitres,
+      prompts: myPrompts,
+      litresPerPrompt: myPrompts > 0 ? myLitres / myPrompts : 0,
       rank: meRow?.rank ?? null,
       seaPct: SEA.litres > 0 ? (allMine / SEA.litres) * 100 : 0,
     },

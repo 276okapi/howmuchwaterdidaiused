@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
 import { getSession } from "@/lib/auth";
-import { getLeaderboard, isPeriod, type Period } from "@/lib/leaderboard";
+import { EFFICIENCY_MIN_PROMPTS, getLeaderboard, isMetric, isPeriod, type Metric, type Period } from "@/lib/leaderboard";
 import { getL } from "@/lib/lang";
 import { NO_INDEX } from "@/lib/seo";
 import { fmtCount, fmtLitres } from "../groups/format";
 import RankingSettings from "./RankingSettings";
+import ShareCard from "./ShareCard";
+import { getShareToken } from "@/lib/share";
+import { siteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -15,12 +18,21 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: L("Ranking", "Ranking"), robots: NO_INDEX };
 }
 
-export default async function RankingPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
+export default async function RankingPage({ searchParams }: { searchParams: Promise<{ period?: string; metric?: string }> }) {
   const session = await getSession();
   const { lang, L } = await getL();
-  const p = (await searchParams).period;
-  const period: Period = isPeriod(p) ? p : "week";
-  const board = session ? await getLeaderboard(session.user.id, period) : null;
+  const sp = await searchParams;
+  const period: Period = isPeriod(sp.period) ? sp.period : "week";
+  // the default view rewards using less water per prompt, not using more
+  const metric: Metric = isMetric(sp.metric) ? sp.metric : "efficiency";
+  const efficiency = metric === "efficiency";
+  const board = session ? await getLeaderboard(session.user.id, period, metric) : null;
+  const shareToken = session ? await getShareToken(session.user.id).catch(() => null) : null;
+  const metrics: { id: Metric; label: string }[] = [
+    { id: "efficiency", label: L("Najoszczędniej", "Most efficient") },
+    { id: "litres", label: L("Najwięcej wody", "Most water") },
+  ];
+  const fmtLpp = (l: number) => (l < 1 ? `${Math.round(l * 1000).toLocaleString(lang === "en" ? "en-US" : "pl-PL")} ml` : fmtLitres(l, lang));
   const tabs: { id: Period; label: string }[] = [
     { id: "week", label: L("7 dni", "7 days") },
     { id: "month", label: L("30 dni", "30 days") },
@@ -48,21 +60,37 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
               {fmtLitres(board.sea.filledLitres, lang)} / {fmtLitres(board.sea.litres, lang)} · {pctText(board.sea.pct)}
             </p>
             <p>
-              {L("Twój wkład", "Your share")}: <b>{pctText(board.me.seaPct)}</b> {L("morza", "of the sea")}
+              {board.me.prompts > 0 && (
+              <>
+                {L("Twoja średnia w tym okresie", "Your average this period")}: <b>{fmtLpp(board.me.litresPerPrompt)}</b> {L("na prompt", "per prompt")} ·{" "}
+              </>
+            )}
+            {L("Twój wkład", "Your share")}: <b>{pctText(board.me.seaPct)}</b> {L("morza", "of the sea")}
             </p>
           </section>
 
           <section className="card" aria-labelledby="board-heading">
             <div className="ranking-head">
-              <h2 id="board-heading">{L("Najwięcej wody", "Most water")}</h2>
+              <nav className="ranking-tabs" aria-label={L("Rodzaj rankingu", "Ranking type")}>
+                {metrics.map(m => (
+                  <Link key={m.id} href={`/ranking?metric=${m.id}&period=${period}`} aria-current={m.id === metric ? "page" : undefined}>
+                    {m.label}
+                  </Link>
+                ))}
+              </nav>
               <nav className="ranking-tabs" aria-label={L("Okres", "Period")}>
                 {tabs.map(t => (
-                  <Link key={t.id} href={`/ranking?period=${t.id}`} aria-current={t.id === period ? "page" : undefined}>
+                  <Link key={t.id} href={`/ranking?metric=${metric}&period=${t.id}`} aria-current={t.id === period ? "page" : undefined}>
                     {t.label}
                   </Link>
                 ))}
               </nav>
             </div>
+            <h2 id="board-heading" className="ranking-sub">
+              {efficiency
+                ? L(`Najmniej wody na prompt (min. ${EFFICIENCY_MIN_PROMPTS} promptów w okresie)`, `Least water per prompt (at least ${EFFICIENCY_MIN_PROMPTS} prompts in the period)`)
+                : L("Najwięcej wody w sumie", "Most water in total")}
+            </h2>
             {board.rows.length === 0 ? (
               <p className="muted">{L("Nikt jeszcze nie dołączył do rankingu w tym okresie.", "Nobody has joined the ranking for this period yet.")}</p>
             ) : (
@@ -71,6 +99,7 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
                   <tr>
                     <th scope="col">#</th>
                     <th scope="col">{L("Pseudonim", "Nickname")}</th>
+                    {efficiency && <th scope="col" className="num">{L("Na prompt", "Per prompt")}</th>}
                     <th scope="col" className="num">{L("Woda", "Water")}</th>
                     <th scope="col" className="num">{L("Prompty", "Prompts")}</th>
                   </tr>
@@ -80,6 +109,7 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
                     <tr key={`${r.rank}-${r.nickname}`} className={r.isMe ? "me" : undefined}>
                       <td>{r.rank}</td>
                       <td>{r.nickname}{r.isMe && <span className="group-tag"> {L("(Ty)", "(You)")}</span>}</td>
+                      {efficiency && <td className="num"><b>{fmtLpp(r.litresPerPrompt)}</b></td>}
                       <td className="num">{fmtLitres(r.litres, lang)}</td>
                       <td className="num">{fmtCount(r.prompts, lang)}</td>
                     </tr>
@@ -101,11 +131,17 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
             <RankingSettings lang={lang} optIn={board.me.optIn} nickname={board.me.nickname} />
           </section>
 
+          <section className="card" aria-labelledby="share-heading">
+            <h2 id="share-heading">{L("Pochwal się", "Share it")}</h2>
+            <ShareCard lang={lang} origin={siteUrl().origin} token={shareToken} />
+          </section>
+
           <p className="muted ranking-note">
             {L(
               "Woda liczona jest na serwerze z liczby tokenów, tym samym przelicznikiem dla wszystkich. Nieprawdopodobne wyniki (bardzo duże tury lub dni) nie liczą się do rankingu, ale widzisz je w swoim raporcie.",
               "Water is computed on the server from token counts, with one conversion for everybody. Implausible results (very large turns or days) do not count in the ranking, but you still see them in your report.",
-            )}
+            )}{" "}
+            <Link href="/methodology">{L("Jak liczymy wodę", "How we estimate water")}</Link>
           </p>
         </>
       )}
