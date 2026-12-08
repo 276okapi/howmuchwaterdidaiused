@@ -139,7 +139,7 @@ export default function SideMenu({
   }
 
   const current = ITEMS.find(i => pathname.startsWith(i.href));
-  const title = current?.label ?? (pathname.startsWith("/about-app") ? L("O aplikacji", "About the app") : APP_NAME);
+  const title = current?.label ?? APP_NAME;
 
   return (
     <>
@@ -189,9 +189,6 @@ export default function SideMenu({
         <div className="app-bottom">
           <div className="app-legal-row">
             <nav className="app-legal" aria-label={L("Informacje", "Information")}>
-              <Link href="/about-app" aria-current={pathname.startsWith("/about-app") ? "page" : undefined}>
-                {L("O aplikacji", "About the app")}
-              </Link>
               <Link href="/about">{L("Co jest w serwisie", "What's inside")}</Link>
               <Link href="/privacy">{L("Polityka prywatności", "Privacy policy")}</Link>
               <Link href="/support" className="app-support">

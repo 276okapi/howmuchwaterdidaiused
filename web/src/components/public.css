@@ -38,6 +38,10 @@
 .feature h3 { margin: 0; font-size: 16px; }
 .feature p { margin: 0; color: var(--ink2); font-size: 14px; }
 .feature ul { margin: 0; padding-left: 18px; color: var(--ink2); font-size: 13.5px; display: grid; gap: 3px; }
+.about-us { margin-top: 30px; }
+.about-us p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--ink2); font-size: 14.5px; }
+.about-us a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.about-us-sep { color: var(--muted); }
 .about-cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 30px; }
 .about-cta .btn-primary { background: #0f6fa6; }
 

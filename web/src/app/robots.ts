@@ -21,7 +21,6 @@ export default function robots(): MetadataRoute.Robots {
           "/agent",
           "/webhook",
           "/account",
-          "/about-app",
           "/welcome",
           "/forgot-password",
           "/reset-password",
