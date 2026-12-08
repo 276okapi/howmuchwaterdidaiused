@@ -238,10 +238,11 @@ export default function VesselScene({
         const c = sphere.center.clone();
         c.y = Math.min(c.y, bb.max.y * 0.45);
         controls.target.copy(c);
-        // wide, low vessels (bathtub, pool) are seen from higher up, so the water inside shows
+        // seen from above at an angle (about 55°), so the water inside shows; wide, low vessels
+        // (bathtub, pool) from a bit higher still
         const size = bb.getSize(new T.Vector3());
         const flat = Math.max(0, 1 - size.y / Math.max(size.x, size.z));
-        camera.position.copy(c).add(new T.Vector3(0.6, 0.48 + 0.9 * flat, 0.74).normalize().multiplyScalar(dist));
+        camera.position.copy(c).add(new T.Vector3(0.6, 1.35 + 0.5 * flat, 0.74).normalize().multiplyScalar(dist));
         camera.near = r / 100;
         camera.far = r * 40;
         camera.updateProjectionMatrix();
