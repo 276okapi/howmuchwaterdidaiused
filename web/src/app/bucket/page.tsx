@@ -4,6 +4,8 @@ import { getSession } from "@/lib/auth";
 import { getTurns } from "@/lib/turns";
 import AppShell from "@/components/AppShell";
 import WaterLadder from "./WaterLadder";
+import CommunityTotals from "./CommunityTotals";
+import { getGlobalStats } from "@/lib/global-stats";
 import { getL } from "@/lib/lang";
 import "./bucket.css";
 
@@ -11,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function BucketPage() {
   const session = await getSession();
-  const turns = session ? await getTurns(session.user.id) : [];
+  const [turns, stats] = await Promise.all([session ? getTurns(session.user.id) : [], getGlobalStats()]);
   const { lang, L } = await getL();
 
   // litres today (server's local day) and over the whole history
@@ -37,7 +39,9 @@ export default async function BucketPage() {
           </p>
         </div>
       </header>
-      <WaterLadder lang={lang} today={today} total={total} />
+      <WaterLadder lang={lang} today={today} total={total}>
+        <CommunityTotals stats={stats} lang={lang} />
+      </WaterLadder>
     </AppShell>
   );
 }

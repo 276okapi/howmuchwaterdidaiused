@@ -37,7 +37,9 @@
 .vessel-layout { display: flex; flex-wrap: wrap; gap: clamp(10px, 1.2vw, 16px); align-items: flex-start; }
 .vessel-layout > .card { margin: 0; min-width: 0; }
 .vessel-layout .ladder { flex: 1 1 290px; max-width: 100%; padding: 16px 14px 18px; }
-.vessel-layout .bucket-card { flex: 3 1 520px; max-width: 100%; }
+/* right column: the scene, and the community totals under it */
+.vessel-main { flex: 3 1 520px; max-width: 100%; min-width: 0; display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 16px); }
+.vessel-main > .card { margin: 0; }
 .badge-next { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--hover); font-size: 12px; }
 
 .ladder-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
