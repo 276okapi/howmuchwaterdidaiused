@@ -5,6 +5,7 @@
 import type { RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db.mjs";
 import { canonicalJson, computeDayDigests, deduplicateTurns } from "./turn-sync.mjs";
+import { checkTurnLimits, isSuspiciousTurn, refreshUserDays } from "./water-core.mjs";
 
 const NUM = ["c", "w", "img", "o", "t", "r", "a", "in", "cr", "cw", "h2o", "usd", "usds", "k"] as const;
 const BOOL = ["i", "nx", "q", "pst"] as const;
@@ -47,6 +48,8 @@ export function sanitizeTurn(raw: unknown, defaultSource = "claude-code"): Turn 
   for (const [k, max] of Object.entries(STR)) {
     if (typeof r[k] === "string") out[k] = (r[k] as string).slice(0, max);
   }
+  const limit = checkTurnLimits(out);
+  if (limit) return limit;
   if (Array.isArray(r.g)) {
     const g = r.g
       .filter((x): x is [number, number] => Array.isArray(x) && x.length === 2 && x.every(n => Number.isFinite(n)))
@@ -58,7 +61,7 @@ export function sanitizeTurn(raw: unknown, defaultSource = "claude-code"): Turn 
 
 /** Inserts or updates turns for one user, skipping rows whose canonical payload is already stored. */
 export async function upsertTurns(userId: string, turns: Turn[]) {
-  if (!turns.length) return { total: 0, inserted: 0, updated: 0, skipped: 0 };
+  if (!turns.length) return { total: 0, inserted: 0, updated: 0, skipped: 0, flagged: 0 };
   const { turns: unique } = deduplicateTurns(turns) as { turns: Turn[] };
   const pool = getPool();
 
@@ -102,14 +105,25 @@ export async function upsertTurns(userId: string, turns: Turn[]) {
 
   for (let i = 0; i < toWrite.length; i += 500) {
     const chunk = toWrite.slice(i, i + 500);
-    const rows = chunk.map(t => [userId, t.src, t.sid, new Date(t.s), JSON.stringify(t)]);
+    const rows = chunk.map(t => [userId, t.src, t.sid, new Date(t.s), JSON.stringify(t), isSuspiciousTurn(t) ? 1 : 0]);
     await pool.query(
-      `INSERT INTO cw_turn (user_id, source, sid, started_at, data) VALUES ?
-       ON DUPLICATE KEY UPDATE data = VALUES(data), updated_at = CURRENT_TIMESTAMP(3)`,
+      `INSERT INTO cw_turn (user_id, source, sid, started_at, data, flagged) VALUES ?
+       ON DUPLICATE KEY UPDATE data = VALUES(data), flagged = VALUES(flagged), updated_at = CURRENT_TIMESTAMP(3)`,
       [rows],
     );
   }
-  return { total: unique.length, inserted, updated, skipped };
+  const flagged = toWrite.filter(t => isSuspiciousTurn(t)).length;
+  if (toWrite.length) {
+    let from = Infinity;
+    let to = -Infinity;
+    for (const t of toWrite) {
+      const ms = Date.parse(t.s);
+      if (ms < from) from = ms;
+      if (ms > to) to = ms;
+    }
+    await refreshUserDays(pool, userId, from, to);
+  }
+  return { total: unique.length, inserted, updated, skipped, flagged };
 }
 
 export async function getTurns(userId: string): Promise<Turn[]> {

@@ -5,6 +5,7 @@
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { PoolConnection } from "mysql2/promise";
 import { getPool } from "./db.mjs";
+import { turnLitresSql } from "./water-sql";
 import { buildAgentBreakdown, computeMaxStreakSeconds, computeTotalActiveSeconds } from "./agent-stats.mjs";
 import {
   addDay,
@@ -35,7 +36,28 @@ export type GroupAction =
   | "cancelled"
   | "removed"
   | "left"
-  | "deleted";
+  | "deleted"
+  | "goal_set"
+  | "goal_cleared"
+  | "goal_reached"
+  | "sharing_on"
+  | "sharing_off"
+  | "owner_transferred";
+
+export const GOAL_MAX_LITRES = 1_000_000_000;
+
+/** The group's shared goal: fill `litres` together, counted from `startedAt`. */
+export type GroupGoal = {
+  litres: number;
+  /** icon id of the tank from the "poziomy" ladder, or null for a custom amount */
+  tank: string | null;
+  startedAt: string;
+  /** YYYY-MM-DD or null */
+  deadline: string | null;
+  reachedAt: string | null;
+  /** litres filled so far by current members (server-side litres, implausible turns left out) */
+  progressLitres: number;
+};
 
 export type GroupSummary = UsageStats & {
   id: number;
@@ -71,6 +93,8 @@ export type GroupMemberStats = UsageStats & {
   role: GroupRole;
   joinedAt: string;
   isMe: boolean;
+  /** true = the numbers of this member are hidden (zeros): sharing is off or the member hid them */
+  statsHidden: boolean;
   topAgent: AgentCount | null;
   streakSeconds: number;
   totalActiveSeconds: number;
@@ -107,6 +131,12 @@ export type GroupDetail = {
     streakSeconds: number;
     totalActiveSeconds: number;
   };
+  goal: GroupGoal | null;
+  /** owner's setting: members see each other's stats */
+  shareMemberStats: boolean;
+  /** my own setting: hide my stats from the others */
+  myHideStats: boolean;
+  /** e-mail addresses of members are given to the owner only (and your own to you) */
   members: GroupMemberStats[];
   /** pending invitations, visible to the owner only */
   pending: GroupPendingMember[];
@@ -421,7 +451,7 @@ async function fetchTurnWindowsByUser(userIds: string[]): Promise<Map<string, Tu
        COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.a')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.a') AS UNSIGNED) END, 0) AS active_s,
        JSON_EXTRACT(data, '$.g') AS segs
      FROM cw_turn
-     WHERE user_id IN (?)
+     WHERE user_id IN (?) AND flagged = 0
      ORDER BY started_at`,
     [userIds],
   );
@@ -561,7 +591,9 @@ export async function getGroupDetail(
   const pool = getPool();
 
   const [gr] = await pool.query<RowDataPacket[]>(
-    `SELECT g.id, g.name, g.description, g.created_at, m.role, cu.name AS creator_name, cu.email AS creator_email
+    `SELECT g.id, g.name, g.description, g.created_at, g.owner_id, g.goal_litres, g.goal_tank, g.goal_started_at,
+            DATE_FORMAT(g.goal_deadline, '%Y-%m-%d') AS goal_deadline, g.goal_reached_at, g.share_member_stats,
+            m.role, m.hide_stats, cu.name AS creator_name, cu.email AS creator_email
      FROM cw_group g
      JOIN cw_group_member m ON m.group_id = g.id AND m.user_id = ? AND m.status = 'accepted'
      JOIN cw_user cu ON cu.id = g.created_by
@@ -573,7 +605,7 @@ export async function getGroupDetail(
   const role: GroupRole = g.role === "owner" ? "owner" : "member";
 
   const [mr] = await pool.query<RowDataPacket[]>(
-    `SELECT m.id, m.user_id, m.role, m.created_at, u.name, u.email
+    `SELECT m.id, m.user_id, m.role, m.created_at, m.hide_stats, u.name, u.email
      FROM cw_group_member m JOIN cw_user u ON u.id = m.user_id
      WHERE m.group_id = ? AND m.status = 'accepted'
      ORDER BY (m.role = 'owner') DESC, m.created_at ASC`,
@@ -588,20 +620,25 @@ export async function getGroupDetail(
   const byUser = groupBy(dailyRows);
   const todayKey = localTodayKey(tz);
 
+  const shareMemberStats = Number(g.share_member_stats) === 1;
   const members: GroupMemberStats[] = mr.map(r => {
     const uid = String(r.user_id);
+    const isMe = uid === userId;
+    // my own numbers are always mine to see; the others' only if the owner shares and they did not opt out
+    const statsHidden = !isMe && (!shareMemberStats || Number(r.hide_stats) === 1);
     const memberAgents = buildAgentBreakdown(agentUsage.overallByUser.get(uid)) as AgentCount[];
     return {
       memberId: Number(r.id),
       userId: uid,
       name: displayName(r.name, String(r.email)),
-      email: String(r.email),
+      email: role === "owner" || isMe ? String(r.email) : "",
       role: r.role === "owner" ? "owner" : "member",
       joinedAt: iso(r.created_at),
-      isMe: uid === userId,
-      ...sumStats([uid], byUser, todayKey),
-      topAgent: memberAgents[0] ?? null,
-      ...groupTimeStats([uid], windowsByUser),
+      isMe,
+      statsHidden,
+      ...(statsHidden ? emptyStats() : sumStats([uid], byUser, todayKey)),
+      topAgent: statsHidden ? null : memberAgents[0] ?? null,
+      ...(statsHidden ? { streakSeconds: 0, totalActiveSeconds: 0 } : groupTimeStats([uid], windowsByUser)),
     };
   });
   members.sort((a, b) => b.todayLitres - a.todayLitres || b.totalLitres - a.totalLitres || a.name.localeCompare(b.name));
@@ -645,6 +682,7 @@ export async function getGroupDetail(
     createdAt: iso(r.created_at),
   }));
 
+  const goal = await loadGoal(groupId, g, userIds);
   const totalsAgents = mergeGroupAgentBreakdown(userIds, agentUsage.overallByUser);
   const totalsTodayAgents = mergeGroupAgentBreakdown(userIds, agentUsage.todayByUser);
 
@@ -662,8 +700,116 @@ export async function getGroupDetail(
       todayAgentBreakdown: totalsTodayAgents,
       ...groupTimeStats(userIds, windowsByUser),
     },
+    goal,
+    shareMemberStats,
+    myHideStats: Number(g.hide_stats) === 1,
     members,
     pending,
     events,
   };
+}
+
+/** Litres filled by `userIds` since `fromDate` (implausible turns and days left out). */
+async function goalProgress(userIds: string[], fromDate: Date): Promise<number> {
+  if (!userIds.length) return 0;
+  const lit = turnLitresSql("t.data");
+  const [rows] = await getPool().query<RowDataPacket[]>(
+    `SELECT COALESCE(SUM(${lit.sql}), 0) AS litres
+     FROM cw_turn t
+     WHERE t.user_id IN (?) AND t.flagged = 0 AND t.started_at >= ?
+       AND NOT EXISTS (SELECT 1 FROM cw_user_day d
+                       WHERE d.user_id = t.user_id AND d.day = DATE(t.started_at) AND d.flagged = 1)`,
+    [...lit.params, userIds, fromDate],
+  );
+  return Math.max(0, Number(rows[0]?.litres ?? 0));
+}
+
+/** The goal with its progress; marks it reached (once, logged) when the members fill it. */
+async function loadGoal(groupId: number, g: RowDataPacket, userIds: string[]): Promise<GroupGoal | null> {
+  if (g.goal_litres === null || g.goal_litres === undefined || !g.goal_started_at) return null;
+  const litres = Number(g.goal_litres);
+  const startedAt = new Date(g.goal_started_at);
+  const progressLitres = await goalProgress(userIds, startedAt);
+  let reachedAt: string | null = g.goal_reached_at ? iso(g.goal_reached_at) : null;
+  if (!reachedAt && progressLitres >= litres) {
+    const [res] = await getPool().query<ResultSetHeader>(
+      "UPDATE cw_group SET goal_reached_at = CURRENT_TIMESTAMP(3) WHERE id = ? AND goal_reached_at IS NULL",
+      [groupId],
+    );
+    if (res.affectedRows) await logEvent(getPool(), groupId, String(g.owner_id), "goal_reached", null, String(litres));
+    reachedAt = new Date().toISOString();
+  }
+  return {
+    litres,
+    tank: g.goal_tank ? String(g.goal_tank) : null,
+    startedAt: iso(startedAt),
+    deadline: g.goal_deadline ? String(g.goal_deadline) : null,
+    reachedAt,
+    progressLitres,
+  };
+}
+
+export type GroupSettingsInput = {
+  /** undefined = no change, null = remove the goal */
+  goal?: { litres: number; tank?: string | null; deadline?: string | null } | null;
+  shareMemberStats?: boolean;
+};
+
+/** Owner sets or removes the goal and decides whether members see each other's stats. */
+export async function updateGroupSettings(
+  actorId: string,
+  groupId: number,
+  input: GroupSettingsInput,
+): Promise<Ok | Fail> {
+  if (!validId(groupId)) return { ok: false, error: "Nieprawidłowa grupa." };
+  const goal = input.goal;
+  if (goal) {
+    if (typeof goal.litres !== "number" || !Number.isFinite(goal.litres) || goal.litres <= 0 || goal.litres > GOAL_MAX_LITRES) {
+      return { ok: false, error: "Cel musi być liczbą litrów większą od zera." };
+    }
+    if (goal.tank != null && !/^[a-z0-9-]{1,32}$/.test(String(goal.tank))) return { ok: false, error: "Nieprawidłowy zbiornik." };
+    if (goal.deadline != null) {
+      const d = String(goal.deadline);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d))) return { ok: false, error: "Nieprawidłowa data." };
+      if (Date.parse(d) < Date.now() - 86_400_000) return { ok: false, error: "Termin nie może być w przeszłości." };
+    }
+  }
+  return inTransaction<Ok | Fail>(async conn => {
+    if (!(await isOwner(conn, groupId, actorId))) return { ok: false, error: "Brak uprawnień." };
+    if (goal === null) {
+      await conn.query(
+        `UPDATE cw_group SET goal_litres = NULL, goal_tank = NULL, goal_started_at = NULL, goal_deadline = NULL,
+                goal_reached_at = NULL WHERE id = ?`,
+        [groupId],
+      );
+      await logEvent(conn, groupId, actorId, "goal_cleared");
+    } else if (goal) {
+      const litres = Math.round(goal.litres * 1000) / 1000;
+      await conn.query(
+        `UPDATE cw_group SET goal_litres = ?, goal_tank = ?, goal_started_at = CURRENT_TIMESTAMP(3), goal_deadline = ?,
+                goal_reached_at = NULL WHERE id = ?`,
+        [litres, goal.tank ?? null, goal.deadline ?? null, groupId],
+      );
+      await logEvent(conn, groupId, actorId, "goal_set", null, String(litres));
+    }
+    if (typeof input.shareMemberStats === "boolean") {
+      const [res] = await conn.query<ResultSetHeader>(
+        "UPDATE cw_group SET share_member_stats = ? WHERE id = ? AND share_member_stats <> ?",
+        [input.shareMemberStats ? 1 : 0, groupId, input.shareMemberStats ? 1 : 0],
+      );
+      if (res.affectedRows) await logEvent(conn, groupId, actorId, input.shareMemberStats ? "sharing_on" : "sharing_off");
+    }
+    return { ok: true };
+  });
+}
+
+/** A member hides (or shows again) their own stats from the other members. */
+export async function setMyHideStats(userId: string, groupId: number, hide: boolean): Promise<boolean> {
+  if (!validId(groupId)) return false;
+  const [res] = await getPool().query<ResultSetHeader>(
+    `UPDATE cw_group_member m JOIN cw_group g ON g.id = m.group_id AND g.deleted_at IS NULL
+     SET m.hide_stats = ? WHERE m.group_id = ? AND m.user_id = ? AND m.status = 'accepted'`,
+    [hide ? 1 : 0, groupId, userId],
+  );
+  return res.affectedRows > 0;
 }

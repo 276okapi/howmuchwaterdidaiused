@@ -2,7 +2,7 @@
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { buildAgentBreakdown } from "./agent-stats.mjs";
 import { getPool } from "./db.mjs";
-import { WATER } from "./water";
+import { turnLitresSql } from "./water-sql";
 
 export type RelationStatus = "none" | "pending_outgoing" | "pending_incoming" | "accepted";
 
@@ -109,27 +109,17 @@ export function addDay(st: UsageStats, d: { dayKey: string; prompts: number; lit
 /** Per user and local day: prompt count and litres of water. */
 export async function fetchDailyUsage(userIds: string[], tz: number): Promise<DailyUsage[]> {
   if (!userIds.length) return [];
+  const lit = turnLitresSql();
   const [turnRows] = await getPool().query<RowDataPacket[]>(
     `SELECT
        user_id,
        DATE_FORMAT(DATE_SUB(started_at, INTERVAL ? MINUTE), '%Y-%m-%d') AS day_key,
        COUNT(*) AS prompts,
-       SUM(
-         CASE
-           WHEN JSON_TYPE(JSON_EXTRACT(data, '$.h2o')) IN ('INTEGER', 'DOUBLE', 'DECIMAL')
-             THEN CAST(JSON_EXTRACT(data, '$.h2o') AS DECIMAL(20, 6))
-           ELSE (
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.in')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.in') AS DECIMAL(20, 6)) END, 0) * ? +
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.cw')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.cw') AS DECIMAL(20, 6)) END, 0) * ? +
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.cr')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.cr') AS DECIMAL(20, 6)) END, 0) * ? +
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.o'))  IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.o')  AS DECIMAL(20, 6)) END, 0) * ?
-           ) / 1000000
-         END
-       ) AS litres
+       SUM(${lit.sql}) AS litres
      FROM cw_turn
-     WHERE user_id IN (?)
+     WHERE user_id IN (?) AND flagged = 0
      GROUP BY user_id, day_key`,
-    [tz, WATER.in, WATER.cw, WATER.cr, WATER.out, userIds],
+    [tz, ...lit.params, userIds],
   );
   return turnRows.map(r => ({
     userId: String(r.user_id),
@@ -153,7 +143,7 @@ export async function fetchAgentUsage(userIds: string[], tz: number) {
        COUNT(*) AS total_prompts,
        SUM(CASE WHEN DATE_FORMAT(DATE_SUB(started_at, INTERVAL ? MINUTE), '%Y-%m-%d') = ? THEN 1 ELSE 0 END) AS today_prompts
      FROM cw_turn
-     WHERE user_id IN (?)
+     WHERE user_id IN (?) AND flagged = 0
      GROUP BY user_id, source`,
     [tz, todayKey, userIds],
   );
