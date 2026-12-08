@@ -17,6 +17,9 @@ const TEAM = [
   { name: "Piotr Sokolski", url: "https://asujamuto.pl/", site: "asujamuto.pl" },
 ];
 
+/** The shared-sea counter on the landing page appears above this many people with data. */
+const SEA_MIN_USERS = 100;
+
 export default async function LandingPage() {
   const { lang, L } = await getL();
   const loc = localeOf(lang);
@@ -24,6 +27,8 @@ export default async function LandingPage() {
   // the page must render even when the database is down: the counter is optional
   const stats: GlobalStats | null = await getGlobalStats().catch(() => null);
   const pct = stats?.sea.pct ?? 0;
+  // the shared-sea counter shows up only once enough people send data: small numbers look empty
+  const showSea = !!stats && stats.totalLitres > 0 && stats.activeUsers > SEA_MIN_USERS;
 
   const ld = {
     "@context": "https://schema.org",
@@ -98,7 +103,7 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {stats && stats.totalLitres > 0 && (
+      {showSea && stats && (
         <section className="landing-sea" aria-labelledby="landing-sea-h">
           <h2 id="landing-sea-h">{L(stats.sea.pl, stats.sea.en)}</h2>
           <p className="muted">
