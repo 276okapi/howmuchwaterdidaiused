@@ -4,7 +4,7 @@ import Link from "next/link";
 import PublicShell from "@/components/PublicShell";
 import { getL } from "@/lib/lang";
 import { APP_NAME } from "@/lib/brand.mjs";
-import { seoCopy } from "@/lib/seo";
+import { localeAlternates, localePath, ogLocale, seoCopy } from "@/lib/seo";
 import { DAY_FLAG_LITRES, TURN_FLAG_LITRES, WATER } from "@/lib/water-core.mjs";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: copy.methodTitle,
     description: copy.methodDesc,
-    alternates: { canonical: "/methodology" },
-    openGraph: { title: `${copy.methodTitle} · ${APP_NAME}`, description: copy.methodDesc, url: "/methodology" },
+    alternates: localeAlternates("/methodology", lang),
+    openGraph: { title: `${copy.methodTitle} · ${APP_NAME}`, description: copy.methodDesc, url: localePath("/methodology", lang), ...ogLocale(lang) },
   };
 }
 

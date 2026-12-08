@@ -3,6 +3,8 @@
 export type Lang = "pl" | "en";
 export const LANG_COOKIE = "lang";
 export const LANG_KEY = "promptStatsLang";
+/** Request header the proxy sets from ?lang=pl|en (src/proxy.ts); it wins over the cookie. */
+export const LANG_HEADER = "x-lang";
 export type L = <T>(pl: T, en: T) => T;
 
 export const isLang = (v: unknown): v is Lang => v === "pl" || v === "en";

@@ -7,7 +7,7 @@ import AuthForm from "../AuthForm";
 import AuthShell from "../AuthShell";
 import { getLang } from "@/lib/lang";
 import { APP_NAME } from "@/lib/brand.mjs";
-import { seoCopy } from "@/lib/seo";
+import { localeAlternates, localePath, ogLocale, seoCopy } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +17,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: copy.registerTitle,
     description: copy.registerDesc,
-    alternates: { canonical: "/register" },
+    alternates: localeAlternates("/register", lang),
     openGraph: {
       title: `${copy.registerTitle} · ${APP_NAME}`,
       description: copy.registerDesc,
-      url: "/register",
+      url: localePath("/register", lang), ...ogLocale(lang),
     },
   };
 }
