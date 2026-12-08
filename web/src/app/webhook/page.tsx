@@ -15,8 +15,10 @@ export const metadata: Metadata = {
   robots: NO_INDEX,
 };
 
-export default async function WebhookPage() {
+export default async function WebhookPage({ searchParams }: { searchParams: Promise<{ os?: string }> }) {
   const session = await getSession();
+  const osParam = (await searchParams).os;
+  const initialOs = osParam === "macos" || osParam === "linux" ? osParam : "windows";
   const [last, ping] = session
     ? await Promise.all([getLastIngest(session.user.id), getLastAgentPing(session.user.id).catch(() => null)])
     : [null, null];
@@ -50,7 +52,7 @@ export default async function WebhookPage() {
             )}
           </div>
         </header>
-        <AgentSetup lang={lang} desktop={availableDesktopFiles().map(f => ({ file: f.file, os: f.os, label: lang === "en" ? f.en : f.pl }))} />
+        <AgentSetup lang={lang} initialOs={initialOs} desktop={availableDesktopFiles().map(f => ({ file: f.file, os: f.os, label: lang === "en" ? f.en : f.pl }))} />
       </div>
     </AppShell>
   );

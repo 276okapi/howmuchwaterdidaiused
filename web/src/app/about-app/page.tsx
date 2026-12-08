@@ -123,21 +123,7 @@ export default async function AboutAppPage() {
         <section className="about-us-note" aria-labelledby="about-us-heading">
           <h2 id="about-us-heading">{L("O nas", "About us")}</h2>
           <p>
-            <span>
-              Jakub Sikora (
-              <a href="https://sikorajakub.pl/" target="_blank" rel="noopener noreferrer">
-                sikorajakub.pl
-              </a>
-              )
-            </span>
-            <span className="about-us-sep" aria-hidden="true">·</span>
-            <span>
-              Piotr Sokolski (
-              <a href="https://asujamuto.pl/" target="_blank" rel="noopener noreferrer">
-                asujamuto.pl
-              </a>
-              )
-            </span>
+            <Link className="link-btn" href="/#o-nas">{L("Kim jesteśmy i dlaczego to robimy", "Who we are and why we do this")}</Link>
           </p>
         </section>
       </div>

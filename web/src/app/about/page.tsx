@@ -62,9 +62,30 @@ const features = (L: LFn) => [
     icon: <svg {...I}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4M12 7v5M9.5 9.5 12 12l2.5-2.5" /></svg>,
     text: L("Mały program, który zbiera dane z Twojego komputera.", "A small program that collects data on your computer."),
     points: [
-      L("instalator dla Windows albo kod do skopiowania", "a Windows installer or code to copy"),
+      L("instalator dla Windows, aplikacja dla macOS i Linuksa albo jedno polecenie w terminalu", "a Windows installer, a macOS / Linux app, or one terminal command"),
+      L("Claude Code, Codex i Cursor naraz", "Claude Code, Codex and Cursor at once"),
       L("sam wybierasz, jak często wysyła dane", "you choose how often it sends data"),
       L("treść promptów i nazwy projektów tylko za Twoją zgodą", "prompt text and project names only with your consent"),
+    ],
+  },
+  {
+    name: L("Ranking", "Ranking"),
+    icon: <svg {...I}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" /></svg>,
+    text: L("Wszyscy razem napełniamy jedno morze.", "Together we fill one sea."),
+    points: [
+      L("kto zużył najwięcej wody, a kto pracuje najoszczędniej", "who used the most water, and who works most efficiently"),
+      L("tylko jeśli chcesz, i tylko pod pseudonimem", "only if you want, and only under a nickname"),
+      L("woda liczona na serwerze, jednym przelicznikiem dla wszystkich", "water computed on the server, one conversion for everybody"),
+    ],
+  },
+  {
+    name: L("Grupy", "Groups"),
+    icon: <svg {...I}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><circle cx="17.5" cy="17.5" r="3.5" /></svg>,
+    text: L("Wspólny cel ze znajomymi albo zespołem.", "A shared goal with friends or your team."),
+    points: [
+      L("napełnijcie razem wannę, basen albo własną liczbę litrów", "fill a bathtub, a pool or your own amount together"),
+      L("właściciel decyduje, czy członkowie widzą swoje statystyki", "the owner decides whether members see each other's stats"),
+      L("każdy może ukryć własne liczby", "everyone can hide their own numbers"),
     ],
   },
   {
@@ -115,7 +136,7 @@ export default async function AboutPage() {
 
       <ol className="about-steps">
         <li><b>{L("Załóż konto", "Create an account")}</b><span>{L("E-mailem albo przez Google lub GitHub.", "With e-mail, Google or GitHub.")}</span></li>
-        <li><b>{L("Zainstaluj webhook", "Install the webhook")}</b><span>{L("Na komputerze, na którym pracujesz z asystentem. Zajmuje to minutę.", "On the computer where you work with your assistant. It takes a minute.")}</span></li>
+        <li><b>{L("Zainstaluj webhook", "Install the webhook")}</b><span>{L("Na komputerze, na którym pracujesz z asystentem: Windows, macOS albo Linux. Zajmuje to minutę.", "On the computer where you work with your assistant: Windows, macOS or Linux. It takes a minute.")}</span></li>
         <li><b>{L("Oglądaj raport", "Watch your report")}</b><span>{L("Webhook wysyła dane w tle, a raport aktualizuje się sam.", "The webhook sends data in the background and the report updates itself.")}</span></li>
       </ol>
 
@@ -142,6 +163,7 @@ export default async function AboutPage() {
             <Link className="btn btn-ghost" href="/login">{L("Zaloguj się", "Sign in")}</Link>
           </>
         )}
+        <Link className="btn btn-ghost" href="/methodology">{L("Jak liczymy wodę", "How we estimate water")}</Link>
         <Link className="btn btn-ghost" href="/privacy">{L("Polityka prywatności", "Privacy policy")}</Link>
       </div>
     </PublicShell>

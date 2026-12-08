@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { pick, type Lang, type L as LFn } from "@/lib/i18n";
 
-type Os = "windows" | "macos" | "linux";
+export type Os = "windows" | "macos" | "linux";
 const SYSTEMS: { id: Os; label: string; ready: boolean }[] = [
   { id: "windows", label: "Windows", ready: true },
   { id: "macos", label: "macOS", ready: true },
@@ -18,9 +18,9 @@ const I = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "
 
 export type DesktopDownload = { file: string; os: "macos" | "linux"; label: string };
 
-export default function AgentSetup({ lang, desktop }: { lang: Lang; desktop: DesktopDownload[] }) {
+export default function AgentSetup({ lang, desktop, initialOs = "windows" }: { lang: Lang; desktop: DesktopDownload[]; initialOs?: Os }) {
   const L = pick(lang);
-  const [os, setOs] = useState<Os>("windows");
+  const [os, setOs] = useState<Os>(initialOs);
   const unix = os !== "windows";
   const kind = unix ? "py" : "ps";
   const [tab, setTab] = useState<"installer" | "terminal" | "manual">("installer");
