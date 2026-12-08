@@ -52,7 +52,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
         )}
         <div className="landing-cta">
           <Link className="btn btn-primary" href="/register">{L("Sprawdź swoje", "Check yours")}</Link>
-          <Link className="btn btn-ghost" href="/">{L("Co to jest?", "What is this?")}</Link>
+          <Link className="btn btn-ghost" href="/start">{L("Co to jest?", "What is this?")}</Link>
         </div>
       </section>
     </PublicShell>

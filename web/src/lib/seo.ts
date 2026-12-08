@@ -24,15 +24,68 @@ export const NO_INDEX: Metadata["robots"] = {
   googleBot: { index: false, follow: false },
 };
 
+/**
+ * Canonical URL and language versions of a public page. English is the default (no parameter, also
+ * x-default), Polish has ?lang=pl (src/proxy.ts), so search engines index both and link them (hreflang).
+ */
+export function localeAlternates(path: string, lang: Lang): NonNullable<Metadata["alternates"]> {
+  const pl = `${path}${path.includes("?") ? "&" : "?"}lang=pl`;
+  return {
+    canonical: lang === "pl" ? pl : path,
+    languages: { en: path, pl, "x-default": path },
+  };
+}
+
+/** Open Graph locale fields for the page language. */
+export function ogLocale(lang: Lang) {
+  return lang === "en" ? { locale: "en_US", alternateLocale: ["pl_PL"] } : { locale: "pl_PL", alternateLocale: ["en_US"] };
+}
+
+/** The address of a public page in the given language (for Open Graph and structured data). */
+export function localePath(path: string, lang: Lang) {
+  return lang === "pl" ? `${path}${path.includes("?") ? "&" : "?"}lang=pl` : path;
+}
+
+export function seoKeywords(lang: Lang): string[] {
+  return lang === "en"
+    ? [
+        "AI water footprint",
+        "AI water usage",
+        "how much water does AI use",
+        "water per prompt",
+        "LLM water consumption",
+        "Claude Code usage tracker",
+        "Codex CLI usage",
+        "Cursor usage stats",
+        "AI token cost tracker",
+        "sustainable AI",
+        "howmuchwaterdidaiused",
+      ]
+    : [
+        "ile wody zużywa AI",
+        "zużycie wody AI",
+        "ślad wodny AI",
+        "woda na prompt",
+        "statystyki Claude Code",
+        "koszt tokenów AI",
+        "statystyki promptów AI",
+        "zrównoważone AI",
+        "howmuchwaterdidaiused",
+      ];
+}
+
 export function seoCopy(lang: Lang) {
   if (lang === "en") {
     return {
       defaultTitle: `${APP_NAME} — How much water did your AI work use?`,
       shortDesc:
-        "Track how much water, tokens, cost, and active time your daily AI assistant work (Claude Code) uses. Private tracker with reports and friend stats.",
+        "Free AI water footprint tracker for Claude Code, Codex and Cursor: see the estimated water, tokens, cost and time behind your prompts, day by day. Prompt text stays on your computer.",
+      startTitle: "About the project — AI water footprint tracker",
+      startDesc:
+        "How much water does your work with AI coding assistants use? howmuchwaterdidaiused turns token counts from Claude Code, Codex and Cursor into litres of water, cost and time. Free, private, non-commercial.",
       aboutTitle: "What is inside — AI water & token tracker",
       aboutDesc:
-        "See how howmuchwaterdidaiused estimates AI water usage, token costs, and assistant time day by day while keeping your prompt text private on your computer.",
+        "A day-by-day report of AI water use, tokens, cost and assistant time, friends, groups with shared goals and a ranking under a nickname, while your prompt text stays private on your computer.",
       loginTitle: "Sign in",
       loginDesc:
         "Sign in to howmuchwaterdidaiused to check your AI water footprint, token usage, estimated cost, and compare daily stats with friends.",
@@ -53,7 +106,10 @@ export function seoCopy(lang: Lang) {
   return {
     defaultTitle: `${APP_NAME} — Ile wody zużyła Twoja praca z AI?`,
     shortDesc:
-      "Sprawdź, ile wody, tokenów, czasu i pieniędzy zużywa Twoja codzienna praca z asystentem AI (Claude Code). Prywatny tracker z raportem dziennym i znajomymi.",
+      "Darmowy tracker śladu wodnego AI dla Claude Code, Codex i Cursora: szacunkowa woda, tokeny, koszt i czas Twoich promptów dzień po dniu. Treść promptów zostaje na Twoim komputerze.",
+    startTitle: "O projekcie — tracker śladu wodnego AI",
+    startDesc:
+      "Ile wody zużywa Twoja praca z asystentami AI? howmuchwaterdidaiused zamienia liczbę tokenów z Claude Code, Codex i Cursora na litry wody, koszt i czas. Darmowy, prywatny, niekomercyjny.",
     aboutTitle: "Co znajdziesz w środku — tracker wody i tokenów AI",
     aboutDesc:
       "Zobacz, jak howmuchwaterdidaiused liczy szacunkowe zużycie wody, koszt i czas pracy asystenta AI dzień po dniu — z treścią promptów zostającą na Twoim komputerze.",

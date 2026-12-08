@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth";
 import { getL } from "@/lib/lang";
 import type { L as LFn } from "@/lib/i18n";
 import { APP_NAME } from "@/lib/brand.mjs";
-import { jsonLdScript, seoCopy, siteUrl } from "@/lib/seo";
+import { jsonLdScript, localeAlternates, localePath, ogLocale, seoCopy, siteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,11 +14,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: copy.aboutTitle,
     description: copy.aboutDesc,
-    alternates: { canonical: "/about" },
+    alternates: localeAlternates("/about", lang),
     openGraph: {
       title: `${copy.aboutTitle} · ${APP_NAME}`,
       description: copy.aboutDesc,
-      url: "/about",
+      url: localePath("/about", lang), ...ogLocale(lang),
     },
   };
 }
@@ -167,7 +167,7 @@ export default async function AboutPage() {
             <a href="https://asujamuto.pl/" target="_blank" rel="noopener noreferrer">asujamuto.pl</a>)
           </span>
           <span className="about-us-sep" aria-hidden="true">·</span>
-          <Link href="/#o-nas">{L("Kim jesteśmy i dlaczego to robimy", "Who we are and why we do this")}</Link>
+          <Link href="/start#o-nas">{L("Kim jesteśmy i dlaczego to robimy", "Who we are and why we do this")}</Link>
         </p>
       </section>
 

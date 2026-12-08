@@ -128,3 +128,197 @@
 .support-cta p { margin: 10px 0 0; font-size: 13.5px; }
 .support-cta p:only-child { margin: 0; }
 .landing-support { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 16px 0 0; }
+
+/* ---- landing: a glass beside the headline (HeroGlass.tsx) ----
+   The stage is --hg-w wide (300 px, smaller on phones); the glass SVG (260 x 330 units) sits at its bottom, so 1 unit = 300/260 px.
+   Each prompt lane runs a 9 s loop, the lanes 3 s apart: a chip appears, turns into a drop, the drop
+   falls to the surface and a ripple spreads there. */
+.landing-top { display: grid; gap: 8px 48px; align-items: center; margin-bottom: 30px; }
+.landing-top .landing-hero { margin-bottom: 0; }
+@media (min-width: 900px) { .landing-top { grid-template-columns: minmax(0, 1fr) 320px; } }
+
+.hero-glass {
+  --hg-water: #3aa3e0; --hg-deep: #0b4f76; --hg-crest: #8fd3f4;
+  --hg-w: 300px; --hg-u: calc(var(--hg-w) / 260); /* the glass width, and one SVG unit */
+  margin: 0; display: grid; justify-items: center; gap: 10px;
+}
+.hero-glass-stage { position: relative; isolation: isolate; width: var(--hg-w); height: calc(110px + 330 * var(--hg-u)); }
+/* a soft pool of light behind the glass, so the column does not look empty */
+.hero-glass-stage::before {
+  content: ""; position: absolute; inset: 60px -70px -10px; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--hg-water) 22%, transparent), transparent);
+  filter: blur(6px);
+}
+.hero-glass-svg { position: absolute; left: 0; bottom: 0; width: var(--hg-w); height: auto; overflow: visible; }
+.hero-glass figcaption { max-width: 300px; text-align: center; font-size: 12.5px; color: var(--muted); }
+
+.hero-glass-fill { fill: color-mix(in srgb, var(--ink) 4%, transparent); }
+.hero-glass-edge { fill: none; stroke: color-mix(in srgb, var(--ink) 32%, transparent); stroke-width: 2.5; stroke-linejoin: round; }
+.hero-mark line { stroke: color-mix(in srgb, var(--ink) 30%, transparent); stroke-width: 1.5; }
+.hero-mark text { font-size: 11px; font-weight: 600; fill: color-mix(in srgb, var(--ink) 45%, transparent); font-variant-numeric: tabular-nums; }
+
+.hero-water { animation: hg-fill 2s cubic-bezier(.2, .7, .2, 1) both; }
+.hero-wave.back { fill: var(--hg-crest); opacity: .55; animation: hg-swell 11s linear infinite reverse; }
+.hero-wave.front { animation: hg-swell 7s linear infinite; }
+.hero-bubble { fill: #fff; opacity: 0; transform-box: fill-box; animation: hg-bubble 5s ease-in calc(2s + var(--b) * 1.3s) infinite; }
+.hero-ripple {
+  fill: none; stroke: #fff; stroke-width: 2; opacity: 0;
+  transform-box: fill-box; transform-origin: center;
+  animation: hg-ripple 9s ease-out calc(2.2s + var(--i) * 3s) infinite;
+}
+
+/* a prompt lane: above the rim, centred over where its drop lands */
+.hero-drop-lane { position: absolute; top: 0; left: calc(50% + var(--x) * var(--hg-u)); width: 0; }
+.hero-chip {
+  position: absolute; top: 18px; left: 0; translate: -50% 0;
+  display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap;
+  padding: 7px 12px; border-radius: 999px; font-size: 13px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--border);
+  box-shadow: 0 8px 22px -12px rgba(11, 44, 64, .45);
+  opacity: 0; animation: hg-chip 9s ease-in-out calc(2.2s + var(--i) * 3s) infinite;
+}
+.hero-chip b { font-size: 12px; color: var(--water); font-variant-numeric: tabular-nums; }
+.hero-drop {
+  position: absolute; top: 34px; left: -7px; width: 14px; height: 14px;
+  background: var(--hg-water); border-radius: 50% 0 50% 50%; rotate: -45deg;
+  opacity: 0; animation: hg-drop 9s cubic-bezier(.5, 0, .9, .6) calc(2.2s + var(--i) * 3s) infinite;
+}
+
+@keyframes hg-fill { from { transform: translateY(230px); } }
+@keyframes hg-swell { to { transform: translateX(-260px); } }
+@keyframes hg-bubble {
+  0% { opacity: 0; transform: translateY(0); }
+  15% { opacity: .55; }
+  100% { opacity: 0; transform: translateY(-170px); }
+}
+@keyframes hg-chip {
+  0% { opacity: 0; transform: translateY(-10px) scale(.96); }
+  6%, 22% { opacity: 1; transform: none; }
+  29%, 100% { opacity: 0; transform: translateY(16px) scale(.5); }
+}
+/* falls from the chip (top 34 px, half a drop tall) to the surface, which is 110 px + 118 units down the stage */
+@keyframes hg-drop {
+  0%, 25% { opacity: 0; transform: translateY(0); }
+  28% { opacity: 1; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(calc(69px + 118 * var(--hg-u))); }
+  41%, 100% { opacity: 0; transform: translateY(calc(69px + 118 * var(--hg-u))); }
+}
+@keyframes hg-ripple {
+  0%, 39% { opacity: 0; transform: scale(.2); }
+  41% { opacity: .9; transform: scale(.35); }
+  62%, 100% { opacity: 0; transform: scale(1.5); }
+}
+
+@media (max-width: 899px) { .hero-glass { --hg-w: 210px; margin-top: 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-water, .hero-wave, .hero-bubble, .hero-ripple, .hero-drop { animation: none; }
+  .hero-drop, .hero-ripple, .hero-bubble { display: none; }
+  /* the prompts stand still, one above the other over the rim */
+  .hero-chip { animation: none; opacity: 1; top: calc(6px + var(--i) * 34px); }
+}
+
+/* ---- landing on wide screens: the side margin becomes a fixed water column (LandingSide.tsx) ----
+   Shown once the window has room for it next to the 1080 px content; the header, content and footer
+   then sit to the left of it, and the column stays put while the page scrolls. Below that width the
+   column is hidden and HeroGlass sits beside the headline. Each prompt lane loops every 12 s, the four
+   lanes 3 s apart: a chip appears, turns into a drop, the drop falls to the surface, a ripple spreads. */
+.landing-side { display: none; }
+@media (min-width: 1460px) {
+  .pub:has(.landing-side) { --side-w: min(calc(100vw - 1080px), 620px); padding-right: var(--side-w); }
+  .landing-top { grid-template-columns: minmax(0, 1fr); }
+  .landing-top .hero-glass { display: none; }
+  .landing-side {
+    --ls-foam: #e9f4f9; --ls-ink: #0b2c40; --ls-water: #1a86c4; --ls-deep: #0b4f76; --ls-crest: #5cbfe9;
+    --ls-level: 54vh; /* how high the water stands */
+    --ls-chip-top: 92px;
+    display: block; position: fixed; z-index: 6; top: 0; right: 0; bottom: 0; width: var(--side-w);
+    overflow: hidden; background: var(--ls-foam); border-left: 1px solid var(--border);
+  }
+}
+:root[data-theme="dark"] .landing-side { --ls-foam: #0d1d26; --ls-ink: #e4f1f7; --ls-deep: #05263a; --ls-water: #136a9c; --ls-crest: #2c8fbf; }
+
+/* graduations on the left edge of the column */
+.ls-scale { position: absolute; inset: 0 auto 0 0; width: 90px; pointer-events: none; }
+.ls-scale .mark { position: absolute; left: 0; width: 14px; border-top: 1.5px solid color-mix(in srgb, var(--ls-ink) 28%, transparent); }
+.ls-scale .mark.major { width: 26px; }
+.ls-scale .mark span {
+  position: absolute; left: 34px; top: -.75em; white-space: nowrap;
+  font-family: var(--display); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--ls-ink) 55%, transparent);
+}
+.ls-scale.under { z-index: 1; }
+.ls-scale.under .mark { border-color: rgba(255, 255, 255, .5); }
+.ls-scale.under .mark span { color: rgba(255, 255, 255, .8); }
+
+/* the water: rises once on load, the surface keeps a slow swell */
+.ls-water {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--ls-level); z-index: 1; overflow: hidden;
+  animation: ls-fill 2.2s cubic-bezier(.2, .7, .2, 1) both;
+}
+.ls-body { position: absolute; inset: 46px 0 0; background: linear-gradient(var(--ls-water), var(--ls-deep)); }
+.ls-wave { position: absolute; left: 0; width: 200%; height: 48px; top: 0; z-index: 1; }
+.ls-wave.back { fill: var(--ls-crest); opacity: .55; animation: ls-swell 13s linear infinite reverse; }
+.ls-wave.front { fill: var(--ls-water); top: 10px; animation: ls-swell 9s linear infinite; }
+.ls-bubble {
+  position: absolute; bottom: 8%; z-index: 2; width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .5);
+  opacity: 0; animation: ls-bubble 6s ease-in calc(2.4s + var(--b) * 1.5s) infinite;
+}
+.ls-note {
+  position: absolute; left: 56px; right: 40px; bottom: 28px; z-index: 3; margin: 0; max-width: 30em;
+  font-size: 13px; color: rgba(255, 255, 255, .88);
+}
+.ls-note a { color: #fff; }
+
+/* prompt lanes: a chip near the top, its drop falls to the surface (100vh - level + ~22 px of wave) */
+.ls-lanes { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.ls-lane { position: absolute; top: 0; bottom: 0; width: 0; }
+.ls-chip {
+  position: absolute; top: var(--ls-chip-top); left: 0; translate: -50% 0;
+  display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap;
+  padding: 8px 14px; border-radius: 999px; font-size: 13.5px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--border); box-shadow: 0 10px 26px -14px rgba(11, 44, 64, .5);
+  opacity: 0; animation: ls-chip 12s ease-in-out calc(2.4s + var(--i) * 3s) infinite;
+}
+.ls-chip b { font-size: 12.5px; color: var(--ls-water); font-variant-numeric: tabular-nums; }
+:root[data-theme="dark"] .ls-chip b { color: var(--ls-crest); }
+.ls-drop {
+  position: absolute; top: calc(var(--ls-chip-top) + 12px); left: -8px; width: 16px; height: 16px;
+  background: var(--ls-water); border-radius: 50% 0 50% 50%; rotate: -45deg;
+  opacity: 0; animation: ls-drop 12s cubic-bezier(.5, 0, .9, .6) calc(2.4s + var(--i) * 3s) infinite;
+}
+.ls-ripple {
+  position: absolute; top: calc(100vh - var(--ls-level) + 22px); left: -50px; width: 100px; height: 16px; z-index: 3;
+  border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%;
+  opacity: 0; animation: ls-ripple 12s ease-out calc(2.4s + var(--i) * 3s) infinite;
+}
+
+@keyframes ls-fill { from { height: 0; } }
+@keyframes ls-swell { to { transform: translateX(-50%); } }
+@keyframes ls-bubble {
+  0% { opacity: 0; transform: translateY(0); }
+  15% { opacity: .7; }
+  100% { opacity: 0; transform: translateY(calc(-1 * var(--ls-level) + 120px)); }
+}
+@keyframes ls-chip {
+  0% { opacity: 0; transform: translateY(-10px) scale(.96); }
+  4%, 17% { opacity: 1; transform: none; }
+  22%, 100% { opacity: 0; transform: translateY(18px) scale(.5); }
+}
+@keyframes ls-drop {
+  0%, 19% { opacity: 0; transform: translateY(0); }
+  21% { opacity: 1; transform: translateY(0); }
+  31% { opacity: 1; transform: translateY(calc(100vh - var(--ls-level) + 14px - var(--ls-chip-top) - 12px)); }
+  32%, 100% { opacity: 0; transform: translateY(calc(100vh - var(--ls-level) + 14px - var(--ls-chip-top) - 12px)); }
+}
+@keyframes ls-ripple {
+  0%, 30% { opacity: 0; transform: scale(.2); }
+  32% { opacity: .9; transform: scale(.35); }
+  48%, 100% { opacity: 0; transform: scale(1.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ls-water, .ls-wave, .ls-bubble, .ls-chip, .ls-drop, .ls-ripple { animation: none; }
+  .ls-drop, .ls-ripple, .ls-bubble { display: none; }
+  /* the prompts stand still, one under another */
+  .ls-chip { opacity: 1; top: calc(var(--ls-chip-top) + var(--i) * 48px); }
+}

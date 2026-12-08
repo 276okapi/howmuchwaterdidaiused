@@ -25,6 +25,11 @@ export default function LangSwitch({ lang, className = "" }: { lang: Lang; class
   useEffect(() => {
     function syncFromStorage() {
       try {
+        // an address with ?lang= decides on its own (the proxy already set the cookie): remember it
+        if (isLang(new URLSearchParams(location.search).get("lang"))) {
+          localStorage.setItem(LANG_KEY, lang);
+          return;
+        }
         const saved = localStorage.getItem(LANG_KEY);
         if (isLang(saved)) {
           if (!hasLangCookie() || saved !== lang) {
@@ -61,7 +66,14 @@ export default function LangSwitch({ lang, className = "" }: { lang: Lang; class
     setLangCookie(l);
     document.documentElement.lang = l;
     reloadIframes();
-    router.refresh();
+    // ?lang= in the address would keep the old language: drop it, the cookie decides from now on
+    const url = new URL(location.href);
+    if (url.searchParams.has("lang")) {
+      url.searchParams.delete("lang");
+      router.replace(url.pathname + url.search + url.hash);
+    } else {
+      router.refresh();
+    }
   }
 
   return (
