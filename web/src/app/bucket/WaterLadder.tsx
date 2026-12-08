@@ -87,6 +87,37 @@ export default function WaterLadder({ lang, today, total }: { lang: Lang; today:
     return () => ro.disconnect();
   }, [nextFrac]);
 
+  // the ladder scrolls inside its card: start with the rung in progress a third of the way up from
+  // the bottom, so what you are filling now and a bit of what comes next are both in view
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = scrollRef.current;
+    const ol = railsRef.current;
+    if (!box || !ol) return;
+    const place = () => {
+      const li = nextRef.current;
+      if (!li) {
+        box.scrollTop = 0; // everything unlocked: the biggest is on top
+        return;
+      }
+      const b = box.getBoundingClientRect(), r = li.getBoundingClientRect();
+      const mid = r.top - b.top + box.scrollTop + r.height / 2; // middle of the rung inside the list
+      box.scrollTop = Math.max(0, mid - box.clientHeight * (2 / 3));
+    };
+    place();
+    // keep it there while the layout settles (fonts, a resized window), until the user scrolls
+    const ro = new ResizeObserver(place);
+    ro.observe(box);
+    ro.observe(ol);
+    const stop = () => ro.disconnect();
+    const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    events.forEach(e => box.addEventListener(e, stop, { once: true, passive: true }));
+    return () => {
+      ro.disconnect();
+      events.forEach(e => box.removeEventListener(e, stop));
+    };
+  }, [nextIdx]);
+
   const v = VESSELS[sel];
   function choose(i: number) {
     setSel(i);
@@ -130,51 +161,53 @@ export default function WaterLadder({ lang, today, total }: { lang: Lang; today:
         )}
 
         {/* the rails fill with water from the bottom up to where you are */}
-        <ol className="rungs" ref={railsRef} style={{ "--climb": climb } as React.CSSProperties}>
-          {rows.map(({ x, i }, k) => {
-            const st = states[i];
-            const isNew = st === "done" && i >= seen;
-            const fill = st === "done" ? 1 : st === "next" ? total / x.litres : 0;
-            // locked ones far above you take a single line
-            const compact = st === "locked" && i > nextIdx + 1;
-            const group = k === 0 || rows[k - 1].x.group !== x.group ? GROUPS.find(g => g.id === x.group) : null;
-            return [
-              group && (
-                <li key={`g-${group.id}`} className="rung-group" aria-hidden>
-                  <span>{L(group.pl, group.en)}</span>
-                </li>
-              ),
-              <li key={x.id} className={`rung ${st}${compact ? " compact" : ""}`} ref={st === "next" ? nextRef : undefined}>
-                <button disabled={st === "locked"} aria-pressed={i === sel} onClick={() => choose(i)}>
-                  <VesselIcon icon={x.icon} fill={fill} state={st} />
-                  <span className="rung-body">
-                    <span className="rung-top">
-                      <span className="rung-name">{name(x)}</span>
-                      <span className="rung-cap">{vol(x.litres)}</span>
+        <div className="rungs-scroll" ref={scrollRef}>
+          <ol className="rungs" ref={railsRef} style={{ "--climb": climb } as React.CSSProperties}>
+            {rows.map(({ x, i }, k) => {
+              const st = states[i];
+              const isNew = st === "done" && i >= seen;
+              const fill = st === "done" ? 1 : st === "next" ? total / x.litres : 0;
+              // locked ones far above you take a single line
+              const compact = st === "locked" && i > nextIdx + 1;
+              const group = k === 0 || rows[k - 1].x.group !== x.group ? GROUPS.find(g => g.id === x.group) : null;
+              return [
+                group && (
+                  <li key={`g-${group.id}`} className="rung-group" aria-hidden>
+                    <span>{L(group.pl, group.en)}</span>
+                  </li>
+                ),
+                <li key={x.id} className={`rung ${st}${compact ? " compact" : ""}`} ref={st === "next" ? nextRef : undefined}>
+                  <button disabled={st === "locked"} aria-pressed={i === sel} onClick={() => choose(i)}>
+                    <VesselIcon icon={x.icon} fill={fill} state={st} />
+                    <span className="rung-body">
+                      <span className="rung-top">
+                        <span className="rung-name">{name(x)}</span>
+                        <span className="rung-cap">{vol(x.litres)}</span>
+                      </span>
+                      {!compact && <span className="rung-note">{L(x.notePl, x.noteEn)}</span>}
+                      {st === "done" && (
+                        <span className="rung-status">
+                          <span className="chip ok">{fmt(Math.floor(total / x.litres))}×</span>
+                          {L("napełniony", "filled")}
+                        </span>
+                      )}
+                      {st === "next" && (
+                        <span className="rung-status">
+                          <span className="meter" aria-hidden><span style={{ width: `${Math.max(3, fill * 100)}%` }} /></span>
+                          <span className="rung-of">{vol(total)} / {vol(x.litres)}</span>
+                        </span>
+                      )}
+                      {st === "locked" && !compact && (
+                        <span className="rung-status">{L("brakuje", "to go")} {vol(x.litres - total)}</span>
+                      )}
                     </span>
-                    {!compact && <span className="rung-note">{L(x.notePl, x.noteEn)}</span>}
-                    {st === "done" && (
-                      <span className="rung-status">
-                        <span className="chip ok">{fmt(Math.floor(total / x.litres))}×</span>
-                        {L("napełniony", "filled")}
-                      </span>
-                    )}
-                    {st === "next" && (
-                      <span className="rung-status">
-                        <span className="meter" aria-hidden><span style={{ width: `${Math.max(3, fill * 100)}%` }} /></span>
-                        <span className="rung-of">{vol(total)} / {vol(x.litres)}</span>
-                      </span>
-                    )}
-                    {st === "locked" && !compact && (
-                      <span className="rung-status">{L("brakuje", "to go")} {vol(x.litres - total)}</span>
-                    )}
-                  </span>
-                  {isNew && <em className="rung-new">{L("nowe", "new")}</em>}
-                </button>
-              </li>,
-            ];
-          })}
-        </ol>
+                    {isNew && <em className="rung-new">{L("nowe", "new")}</em>}
+                  </button>
+                </li>,
+              ];
+            })}
+          </ol>
+        </div>
       </aside>
 
       <section className="card bucket-card">

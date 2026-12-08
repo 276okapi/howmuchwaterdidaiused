@@ -61,6 +61,15 @@
 .meter { display: block; flex: 1; height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--water) 14%, var(--hover)); }
 .meter > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--water) 55%, #fff), var(--water)); }
 
+/* the ladder scrolls inside the card instead of making the page tall; it fades out at both edges */
+.rungs-scroll {
+  max-height: clamp(320px, 60vh, 600px); overflow-y: auto; overscroll-behavior: contain;
+  margin: 0 -6px; padding: 12px 6px; /* room for the "new" tag and the selected rung's glow */
+  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 18%, transparent) transparent;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+}
+
 /* the ladder: two rails filled with water up to --climb, a rung behind every container */
 .rungs { position: relative; list-style: none; margin: 0; padding: 6px 15px; display: grid; gap: 12px; }
 .rungs::before, .rungs::after {
