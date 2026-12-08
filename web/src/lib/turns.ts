@@ -138,6 +138,12 @@ export async function getTurns(userId: string): Promise<Turn[]> {
   });
 }
 
+/** Cheap "does this user have any data yet" check (the report layout runs it on every visit). */
+export async function hasTurns(userId: string): Promise<boolean> {
+  const [rows] = await getPool().query<RowDataPacket[]>("SELECT 1 FROM cw_turn WHERE user_id = ? LIMIT 1", [userId]);
+  return rows.length > 0;
+}
+
 export async function getLastIngest(userId: string): Promise<Date | null> {
   const [rows] = await getPool().query<RowDataPacket[]>(
     "SELECT MAX(updated_at) AS last FROM cw_turn WHERE user_id = ?",

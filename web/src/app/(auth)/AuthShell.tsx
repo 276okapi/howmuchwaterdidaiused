@@ -1,5 +1,6 @@
 // Two-column frame for sign-in / sign-up: the left side is a measuring jug that fills
 // with water once on page load, with a few words about the app; the form goes right.
+import Link from "next/link";
 import { APP_NAME } from "@/lib/brand.mjs";
 import { getL } from "@/lib/lang";
 import { localeOf, type Lang } from "@/lib/i18n";
@@ -81,7 +82,7 @@ export default async function AuthShell({
           <div className="auth-body" />
           {/* the same scale again, white, visible only under water */}
           <Scale className="auth-scale under" lang={lang} />
-          <p className="auth-note">{L("Przyjmujemy ok. 100 l wody na milion tokenów odpowiedzi modelu. To szacunek.", "We assume about 100 l of water per million output tokens. It is an estimate.")}</p>
+          <p className="auth-note">{L("Przyjmujemy ok. 100 l wody na milion tokenów odpowiedzi modelu. To szacunek.", "We assume about 100 l of water per million output tokens. It is an estimate.")}{" "}<Link href="/methodology">{L("Jak liczymy?", "How?")}</Link></p>
         </div>
         <Duck />
       </aside>
