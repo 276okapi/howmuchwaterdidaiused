@@ -28,6 +28,8 @@ const nextConfig = {
   // mysql2 is a Node driver: keep it out of the bundle
   serverExternalPackages: ["mysql2"],
   poweredByHeader: false,
+  // release id set by deploy/cpanel-release.sh at build time and compiled in; /api/health reports it
+  env: { HMW_RELEASE: process.env.HMW_RELEASE ?? "" },
   // old Polish addresses: bookmarks and links in earlier agents and installers keep working
   async redirects() {
     const moved = [

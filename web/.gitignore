@@ -10,3 +10,8 @@ next-env.d.ts
 templates/
 agent-dist/
 deploy/
+
+# deploy/cpanel-release.sh: previous / failed builds next to the live one
+.next-prev/
+.next-new/
+.next-failed/

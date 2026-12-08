@@ -1,19 +1,33 @@
-# Deploys the `develop` branch to the cPanel server (cpaneluser@v103) over SSH after CI passes.
-# Required repository secrets (Settings -> Secrets and variables -> Actions):
-#   DEPLOY_HOST  server hostname or IP (e.g. server.example.com)
-#   DEPLOY_USER  SSH username (e.g. cpaneluser)
-#   DEPLOY_KEY   private SSH key (raw OpenSSH PEM or single-line base64) authorized in ~/.ssh/authorized_keys
-# Optional:
-#   DEPLOY_PORT  SSH port (default: 22)
-#   DEPLOY_DIR   repository path on the server (Actions variable, default: ~/howmuchwaterdidaiused)
+# Production deploy: the `deploy` branch goes to the cPanel server after CI passes on it and somebody approves.
+#
+#   Release:   pull request develop -> deploy, merge it. CI runs on `deploy`, then this workflow waits for
+#              approval (environment "production") and deploys without taking the site down
+#              (deploy/cpanel-release.sh: build next to the running site, switch, check, roll back on failure).
+#   Rollback:  Actions -> Deploy (cPanel) -> Run workflow, ref = an older commit (or tag) of `deploy`.
+#   Failure:   an issue labelled "deploy-failed" (closed again by the next successful deploy).
+#
+# Setup (once):
+#   Settings -> Environments -> New environment "production" -> Required reviewers: who approves releases.
+#   Settings -> Secrets and variables -> Actions, repository secrets:
+#     DEPLOY_HOST  server hostname or IP (e.g. server.example.com)
+#     DEPLOY_USER  SSH username (e.g. cpaneluser)
+#     DEPLOY_KEY   private SSH key (raw OpenSSH PEM or single-line base64) authorized in ~/.ssh/authorized_keys
+#     DEPLOY_PORT  optional, SSH port (default: 22)
+#   Variables (optional): DEPLOY_DIR = the live copy on the server (default: ~/howmuchwaterdidaiused).
+#   The build copy "<DEPLOY_DIR>-build" is created on the first run (a git worktree of the live copy).
 name: Deploy (cPanel)
 
 on:
   workflow_run:
     workflows: ["CI"]
     types: [completed]
-    branches: [develop]
+    branches: [deploy]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit to deploy (an older commit = rollback)"
+        required: true
+        default: deploy
 
 permissions:
   contents: read
@@ -24,9 +38,14 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy develop to cPanel
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    name: Deploy to production
+    # CI of a push to `deploy` (not of a pull request), or started by hand
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
     steps:
       - name: Deploy over SSH
         env:
@@ -35,6 +54,7 @@ jobs:
           SSH_USER: ${{ secrets.DEPLOY_USER }}
           SSH_KEY: ${{ secrets.DEPLOY_KEY }}
           DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+          REF: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           for req in SSH_HOST SSH_USER SSH_KEY; do
@@ -46,6 +66,9 @@ jobs:
 
           PORT="${SSH_PORT:-22}"
           DIR="${DEPLOY_DIR:-~/howmuchwaterdidaiused}"
+          # both end up in a command line on the server: plain names only
+          [[ "$REF" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::Invalid ref: $REF"; exit 1; }
+          [[ "$DIR" =~ ^[A-Za-z0-9._/~-]+$ ]] || { echo "::error::Invalid DEPLOY_DIR: $DIR"; exit 1; }
 
           install -m 700 -d ~/.ssh
           if printf '%s' "$SSH_KEY" | grep -q '^ssh-'; then
@@ -66,11 +89,53 @@ jobs:
           ssh-keyscan -p "$PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
-          ssh -i ~/.ssh/deploy_key -p "$PORT" -o BatchMode=yes "$SSH_USER@$SSH_HOST" bash -l -s -- "$DIR" <<'EOF'
+          # the release script comes from the version being deployed (the build copy), never from the running site
+          ssh -i ~/.ssh/deploy_key -p "$PORT" -o BatchMode=yes "$SSH_USER@$SSH_HOST" "bash -l -s -- $DIR $REF" <<'EOF'
             set -euo pipefail
-            TARGET="${1/#\~/$HOME}"
-            cd "$TARGET"
-            git fetch origin develop
-            git checkout -B develop origin/develop
-            bash deploy/cpanel.sh
+            LIVE="${1/#\~/$HOME}"; REF="$2"; BUILD="$LIVE-build"
+            cd "$LIVE"
+            git fetch -q --prune --tags origin
+            SHA=$(git rev-parse --verify -q "origin/$REF^{commit}" || git rev-parse --verify -q "$REF^{commit}") \
+              || { echo "Nie znam wersji $REF"; exit 1; }
+            [ -d "$BUILD" ] || git worktree add -q --detach "$BUILD" "$SHA"
+            git -C "$BUILD" checkout -q --force --detach "$SHA"
+            echo "Wdrażam $REF = $SHA"
+            bash "$BUILD/deploy/cpanel-release.sh" --live "$LIVE"
           EOF
+
+  report:
+    name: Report a failed deploy
+    needs: deploy
+    if: always() && needs.deploy.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the "deploy-failed" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.deploy.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REF: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          label=deploy-failed
+          open=$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          if [ "$RESULT" = success ]; then
+            if [ -n "$open" ]; then gh issue close "$open" --comment "Kolejne wdrożenie ($REF) się udało: $RUN_URL"; fi
+            exit 0
+          fi
+          [ "$RESULT" = failure ] || exit 0   # cancelled: nothing to report
+          body="Wdrożenie wersji \`$REF\` na produkcję nie powiodło się.
+
+          Log: $RUN_URL
+
+          Skrypt wdrożenia przywraca poprzednią wersję, jeśli nowa nie odpowiada po restarcie; szczegóły są w logu.
+          Ręczne wdrożenie albo wycofanie: Actions → Deploy (cPanel) → Run workflow."
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh label create "$label" --color B60205 --description "Production deploy failed" 2>/dev/null || true
+            gh issue create --title "Wdrożenie na produkcję nie powiodło się" --label "$label" --body "$body"
+          fi
