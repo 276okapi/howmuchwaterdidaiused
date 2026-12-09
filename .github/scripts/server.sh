@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds of .github/workflows/desktop-app.yml are kept on the VH server instead of GitHub artifacts
+# Builds of .github/workflows/desktop-app.yml are kept on the server instead of GitHub artifacts
 # (no Actions storage quota). Every build of one commit goes to <BUILDS_DIR>/<branch or tag>-<sha7>/.
 #
-#   vh.sh put FILE...   upload FILE... into this commit's build folder; keeps the newest KEEP_BUILDS folders
-#   vh.sh get DIR       download this commit's build folder into DIR (for the GitHub Release)
-#   vh.sh publish       copy this commit's build into the folder the site serves (INSTALLERS_DIR),
+#   server.sh put FILE...   upload FILE... into this commit's build folder; keeps the newest KEEP_BUILDS folders
+#   server.sh get DIR       download this commit's build folder into DIR (for the GitHub Release)
+#   server.sh publish       copy this commit's build into the folder the site serves (INSTALLERS_DIR),
 #                       the Windows installer under the name the site looks for
 #
 # Env: DEPLOY_HOST, DEPLOY_USER, DEPLOY_KEY, DEPLOY_PORT (the deploy secrets), GITHUB_SHA, GITHUB_REF_NAME;
@@ -57,12 +57,12 @@ fi
 SSH_OPTS=(-i "$KEY" -o BatchMode=yes -o IdentitiesOnly=yes -o UserKnownHostsFile="$KNOWN")
 on_server() { ssh "${SSH_OPTS[@]}" -p "$PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$@"; }
 copy() { scp "${SSH_OPTS[@]}" -P "$PORT" "$@"; }
-echo "VH build folder: $BASE/$BUILD"
+echo "Build folder on the server: $BASE/$BUILD"
 
 case "${1:-}" in
   put)
     shift
-    [ $# -gt 0 ] || { echo "::error::vh.sh put: no files"; exit 1; }
+    [ $# -gt 0 ] || { echo "::error::server.sh put: no files"; exit 1; }
     # a private .incoming-* per upload: the three build jobs of one commit upload at the same time
     IN=$(on_server "$BASE" "$BUILD" "$KEEP" <<'EOF' | tail -n1
 set -euo pipefail
@@ -82,7 +82,7 @@ P=$(dirname "$1"); mv -f "$1"/* "$P/"; rmdir "$1"; ls -la "$P"
 EOF
     ;;
   get)
-    OUT="${2:?vh.sh get DIR}"; mkdir -p "$OUT"
+    OUT="${2:?server.sh get DIR}"; mkdir -p "$OUT"
     D=$(on_server "$BASE" "$BUILD" <<'EOF' | tail -n1
 set -euo pipefail
 D="${1/#\~/$HOME}/$2"
@@ -108,5 +108,5 @@ done
 mv -f "$IN"/* "$T/"; rmdir "$IN"; ls -la "$T"
 EOF
     ;;
-  *) echo "usage: vh.sh put FILE... | get DIR | publish" >&2; exit 2 ;;
+  *) echo "usage: server.sh put FILE... | get DIR | publish" >&2; exit 2 ;;
 esac

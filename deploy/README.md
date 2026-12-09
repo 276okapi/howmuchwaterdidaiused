@@ -62,12 +62,12 @@ Instalki (aplikacja na macOS / Linux i instalator Windows) leżą w `~/installer
 więc wdrożenia ich nie ruszają. `deploy/cpanel.sh` i `deploy/cpanel-release.sh` same zakładają ten folder
 i wpisują do `web/.env` `AGENT_INSTALLERS_DIR=~/installers` (jeśli go tam nie ma).
 
-Wypełnia go GitHub Actions (`.github/workflows/desktop-app.yml`, skrypt `.github/scripts/vh.sh`):
+Wypełnia go GitHub Actions (`.github/workflows/desktop-app.yml`, skrypt `.github/scripts/server.sh`):
 - **każdy build** (push zmieniający aplikację lub agenta, na dowolnej gałęzi, i tag) wysyła pliki przez SSH
   do `~/installers-builds/<gałąź>-<commit>/`. Zostaje 5 ostatnich buildów (ok. 400 MB każdy: pilnuj miejsca
   na hostingu). Zamiast artefaktów GitHuba, więc bez limitu miejsca Actions. Wersje testowe są tam do
   pobrania przez Menedżer plików albo scp.
-- **publikacja** (zadanie `upload-vh`: push na `deploy` albo tag `v<wersja>` bez `-rc`, po zatwierdzeniu
+- **publikacja** (zadanie `publish-installers`: push na `deploy` albo tag `v<wersja>` bez `-rc`, po zatwierdzeniu
   w środowisku `production`) kopiuje ten build na serwerze do `~/installers`, skąd pobiera go strona.
 - **GitHub Release** (tag) bierze pliki z tego samego folderu na serwerze.
 

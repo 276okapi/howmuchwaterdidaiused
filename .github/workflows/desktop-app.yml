@@ -1,7 +1,7 @@
 # Builds the desktop app (macOS + Linux) and the Windows installer on GitHub, so nothing big has to
 # be built on a Mac or kept in the repository.
 #  - every push that touches the app / webhook / counting rules: tests + builds. The files go straight
-#    to the VH server over SSH (.github/scripts/vh.sh), not to GitHub artifacts (no Actions storage
+#    to the server over SSH (.github/scripts/server.sh), not to GitHub artifacts (no Actions storage
 #    quota): ~/installers-builds/<branch or tag>-<sha7>/, the newest 5 builds are kept (to try them out)
 #  - a tag v<version> (e.g. v1.0.0): the same builds go to a GitHub Release with that version, marked
 #    latest; the site links to https://github.com/<repo>/releases/download/v<version>/<file>.
@@ -33,7 +33,7 @@ on:
       - "report/woda.json"
       - "report/ceny.json"
       - ".github/workflows/desktop-app.yml"
-      - ".github/scripts/vh.sh"
+      - ".github/scripts/server.sh"
   workflow_dispatch:      # builds only; a release needs a tag
 
 permissions:
@@ -75,7 +75,7 @@ jobs:
         run: |
           mkdir -p out
           cp agent/windows/howmuchwaterdidaiused-setup.exe "out/howmuchwaterdidaiused-$(cat agent/VERSION)-windows-setup.exe"
-      - name: Upload to the VH server
+      - name: Upload to the server
         # the secrets only in the steps that talk to the server (not in npm / build steps)
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -84,7 +84,7 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           BUILDS_DIR: ${{ vars.BUILDS_DIR }}
           INSTALLERS_DIR: ${{ vars.INSTALLERS_DIR }}
-        run: bash .github/scripts/vh.sh put out/*.exe
+        run: bash .github/scripts/server.sh put out/*.exe
 
   webhook-tests:
     name: Python webhook tests
@@ -129,7 +129,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run ${{ matrix.script }}
-      - name: Upload to the VH server
+      - name: Upload to the server
         # the secrets only in the steps that talk to the server (not in npm / build steps)
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -142,7 +142,7 @@ jobs:
           shopt -s nullglob
           files=(dist/*.dmg dist/*.AppImage dist/*.deb)
           [ ${#files[@]} -gt 0 ] || { echo "::error::no app files in agent/desktop/dist"; exit 1; }
-          bash ../../.github/scripts/vh.sh put "${files[@]}"
+          bash ../../.github/scripts/server.sh put "${files[@]}"
 
   release:
     name: GitHub Release
@@ -151,7 +151,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Files of this build from the VH server
+      - name: Files of this build from the server
         # the secrets only in the steps that talk to the server (not in npm / build steps)
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -160,7 +160,7 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           BUILDS_DIR: ${{ vars.BUILDS_DIR }}
           INSTALLERS_DIR: ${{ vars.INSTALLERS_DIR }}
-        run: bash .github/scripts/vh.sh get out
+        run: bash .github/scripts/server.sh get out
       - name: Checksums (SHA256SUMS)
         working-directory: out
         run: |
@@ -188,7 +188,7 @@ jobs:
             Pobierz ze strony (zakładka Webhook). / Download from the site (Webhook page).
           files: out/*
 
-  upload-vh:
+  publish-installers:
     name: Installers -> production (~/installers)
     needs: [version, build, windows-installer]
     if: >-
@@ -198,7 +198,7 @@ jobs:
     # production files: the same approval as a release (deploy.yml)
     environment: production
     concurrency:
-      group: upload-vh
+      group: publish-installers
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -212,4 +212,4 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           BUILDS_DIR: ${{ vars.BUILDS_DIR }}
           INSTALLERS_DIR: ${{ vars.INSTALLERS_DIR }}
-        run: bash .github/scripts/vh.sh publish
+        run: bash .github/scripts/server.sh publish

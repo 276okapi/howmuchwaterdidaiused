@@ -18,7 +18,7 @@ Agent potrzebuje Pythona 3.8+. Na Macu bez niego aplikacja proponuje instalację
 ## Budowanie
 
 GitHub Actions (`.github/workflows/desktop-app.yml`) buduje aplikację przy każdym pushu, który ją zmienia:
-`.dmg` (arm64 i x64) na macOS i `.AppImage` + `.deb` na Linuksie, po testach. Pliki trafiają na serwer VH
+`.dmg` (arm64 i x64) na macOS i `.AppImage` + `.deb` na Linuksie, po testach. Pliki trafiają na serwer
 do `~/installers-builds/<gałąź>-<commit>/` (5 ostatnich buildów; nie do artefaktów GitHuba). Tag `v<wersja>` (zgodny z `agent/VERSION`) publikuje je jako GitHub
 Release (latest), skąd pobiera je strona; opis wydań: [../../README.md](../../README.md#wydania-github-releases).
 Wersja aplikacji (`package.json`) jest ustawiana przez `node agent/set-version.mjs`, nie ręcznie.

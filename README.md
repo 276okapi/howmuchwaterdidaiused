@@ -124,7 +124,7 @@ git tag v1.1.0 && git push origin v1.1.0          # tag na commicie z deploy
 Tag `v*` uruchamia `desktop-app.yml`: build `.dmg`, `.AppImage`, `.deb` i `.exe`, potem GitHub Release
 z tymi plikami, oznaczone jako „latest”. Tag niezgodny z `agent/VERSION` zatrzymuje wydanie.
 Tag z myślnikiem (`v1.1.0-rc.1`) daje pre-release, który nie jest „latest”. Każdy build (z tagiem
-i bez) trafia od razu na serwer VH do `~/installers-builds/<gałąź>-<commit>/` (5 ostatnich), nie do
+i bez) trafia od razu na serwer do `~/installers-builds/<gałąź>-<commit>/` (5 ostatnich), nie do
 artefaktów GitHuba: nie zajmuje limitu miejsca Actions. Opis: [deploy/README.md](deploy/README.md).
 
 Pliki w wydaniu (nazwy według konwencji każdego formatu, zawsze z wersją):
