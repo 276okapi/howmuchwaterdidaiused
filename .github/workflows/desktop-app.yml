@@ -33,6 +33,7 @@ on:
       - "report/woda.json"
       - "report/ceny.json"
       - ".github/workflows/desktop-app.yml"
+      - ".github/scripts/vh.sh"
   workflow_dispatch:      # builds only; a release needs a tag
 
 permissions:

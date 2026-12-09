@@ -33,13 +33,26 @@ done
 TMP="${RUNNER_TEMP:-$(mktemp -d)}"
 KEY="$TMP/vh_deploy_key"; KNOWN="$TMP/vh_known_hosts"
 if [ ! -s "$KEY" ]; then
+  if printf '%s' "$DEPLOY_KEY" | grep -q '^ssh-'; then
+    echo "::error::DEPLOY_KEY holds a public key (ssh-...): it needs the PRIVATE key file."; exit 1
+  fi
   if printf '%s' "$DEPLOY_KEY" | grep -q 'BEGIN '; then
     printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > "$KEY"
   else
-    printf '%s' "$DEPLOY_KEY" | tr -d '[:space:]' | base64 --decode > "$KEY"
+    # a key stored as one line of base64; anything else fails the check below
+    printf '%s' "$DEPLOY_KEY" | tr -d '[:space:]' | base64 --decode > "$KEY" 2>/dev/null || true
   fi
   chmod 600 "$KEY"
-  ssh-keyscan -p "$PORT" -H "$DEPLOY_HOST" > "$KNOWN" 2>/dev/null
+  if ! ssh-keygen -y -P "" -f "$KEY" >/dev/null 2>&1; then
+    rm -f "$KEY"
+    echo "::error::DEPLOY_KEY is not a private SSH key without a passphrase. Set it from the key file, e.g. gh secret set DEPLOY_KEY < ~/.ssh/gh_actions_deploy (or paste the whole file, BEGIN and END lines included)."
+    exit 1
+  fi
+  ssh-keyscan -p "$PORT" -H "$DEPLOY_HOST" > "$KNOWN" 2>/dev/null || true
+  if [ ! -s "$KNOWN" ]; then
+    echo "::error::No SSH server answers at DEPLOY_HOST:DEPLOY_PORT (port $PORT): check those two secrets."
+    exit 1
+  fi
 fi
 SSH_OPTS=(-i "$KEY" -o BatchMode=yes -o IdentitiesOnly=yes -o UserKnownHostsFile="$KNOWN")
 on_server() { ssh "${SSH_OPTS[@]}" -p "$PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$@"; }
