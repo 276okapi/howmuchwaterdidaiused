@@ -15,6 +15,9 @@
 #      otherwise the previous commit and build come back, restart again, exit code 1
 #
 # Options: --live DIR (required), --url https://domain (default: BETTER_AUTH_URL from the live web/.env)
+# Built elsewhere (deploy.yml builds in GitHub Actions: the hosting's memory limit kills `next build`):
+#   HMW_PREBUILT=<web/.next as .tar.gz> HMW_PREBUILT_RELEASE=<release id compiled into it>
+#   step 1 then unpacks it instead of building; the archive must be of this same commit.
 # Without CloudLinux (tests, other hosting): HMW_RESTART_CMD="command" restarts the app instead.
 set -euo pipefail
 
@@ -54,6 +57,12 @@ fi
 SHA=$(git -C "$BUILD" rev-parse HEAD)
 PREV=$(git -C "$LIVE" rev-parse HEAD)
 RELEASE="${SHA:0:12}-$(date -u +%Y%m%d%H%M%S)"
+if [ -n "${HMW_PREBUILT:-}" ]; then
+  [ -f "$HMW_PREBUILT" ] || die "nie ma gotowego buildu $HMW_PREBUILT"
+  [[ "${HMW_PREBUILT_RELEASE:-}" =~ ^[0-9a-f]{12}-[0-9]{14}$ ]] || die "HMW_PREBUILT_RELEASE: zły identyfikator wydania"
+  [ "${HMW_PREBUILT_RELEASE:0:12}" = "${SHA:0:12}" ] || die "gotowy build jest z innego commita (${HMW_PREBUILT_RELEASE:0:12}, a wdrażam ${SHA:0:12})"
+  RELEASE="$HMW_PREBUILT_RELEASE"
+fi
 echo "Wydanie ${c_b}$RELEASE${c_0}: $PREV -> $SHA, strona $URL"
 
 # Node.js of the app (CloudLinux keeps it in ~/nodevenv/<app root>); elsewhere: node from PATH
@@ -96,12 +105,22 @@ wait_for_release() {
   return 1
 }
 
+# dependencies of the site itself, through the CloudLinux wrapper (it installs into the app's nodevenv).
+# npm may rewrite package-lock.json (e.g. fields of package.json it lacks): put the committed one back,
+# or the next release cannot switch the live copy ("zmienione pliki")
+site_npm_install() {
+  local rc=0
+  (cd "$LWEB" && npm install --include=dev --no-audit --no-fund --loglevel=error) || rc=$?
+  git -C "$LIVE" checkout -q -- web/package-lock.json web/package.json 2>/dev/null || true
+  return $rc
+}
+
 # the previous commit back in the live copy (files copied from report/ and agent/, dependencies)
 restore_previous_commit() {
   git -C "$LIVE" checkout -q --detach "$PREV" || warn "nie udało się przywrócić commita $PREV"
   (cd "$LWEB" && node scripts/copy-shared.mjs >/dev/null) || true
   if [ $DEPS_CHANGED -eq 1 ]; then
-    (cd "$LWEB" && npm install --include=dev --no-audit --no-fund --loglevel=error) || warn "npm install poprzedniej wersji nie powiódł się"
+    site_npm_install || warn "npm install poprzedniej wersji nie powiódł się"
   fi
 }
 
@@ -144,6 +163,14 @@ else
   ok "nowe zależności zainstalowane w kopii do budowania"
 fi
 
+if [ -n "${HMW_PREBUILT:-}" ]; then
+step "Gotowy build z GitHub Actions (strona działa dalej na starej wersji)"
+rm -rf "$BWEB/.next"
+tar -xzf "$HMW_PREBUILT" -C "$BWEB" || die "nie udało się rozpakować $HMW_PREBUILT, strona działa bez zmian na $PREV"
+rm -f "$HMW_PREBUILT"
+[ -f "$BWEB/.next/BUILD_ID" ] || die "w gotowym buildzie nie ma .next/BUILD_ID, strona działa bez zmian na $PREV"
+ok "rozpakowany ($(du -sh "$BWEB/.next" | cut -f1))"
+else
 step "Budowanie (strona działa dalej na starej wersji)"
 # keep Next's build cache in the build copy only (it is not needed on the site)
 if [ -d "$BUILD/.next-cache" ]; then mkdir -p "$BWEB/.next" && rm -rf "$BWEB/.next/cache" && mv "$BUILD/.next-cache" "$BWEB/.next/cache"; fi
@@ -154,6 +181,7 @@ export NEXT_TELEMETRY_DISABLED=1 NEXT_BUILD_CPUS=1 NODE_OPTIONS="--max-old-space
 [ -d "$BWEB/.next/cache" ] && mv "$BWEB/.next/cache" "$BUILD/.next-cache"
 unset HMW_RELEASE HMW_SKIP_TYPECHECK
 ok "zbudowane"
+fi
 
 step "Tabele w bazie"
 (cd "$BWEB" && npm run migrate --silent) || die "migracja nie powiodła się, strona działa bez zmian na $PREV"
@@ -172,7 +200,7 @@ if ! grep -qE '^AGENT_INSTALLERS_DIR=' "$LWEB/.env"; then
 fi
 INSTALLERS=$(grep -E '^AGENT_INSTALLERS_DIR=' "$LWEB/.env" | tail -1 | cut -d= -f2- | tr -d '"'"'")
 mkdir -p "${INSTALLERS/#\~/$HOME}"
-if [ $DEPS_CHANGED -eq 1 ] && ! (cd "$LWEB" && npm install --include=dev --no-audit --no-fund --loglevel=error); then
+if [ $DEPS_CHANGED -eq 1 ] && ! site_npm_install; then
   restore_previous_commit
   die "npm install na stronie nie powiódł się; przywrócony commit $PREV, build bez zmian"
 fi
