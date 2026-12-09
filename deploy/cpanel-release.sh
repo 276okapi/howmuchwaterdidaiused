@@ -153,7 +153,7 @@ git -C "$LIVE" cat-file -e "$SHA^{commit}" 2>/dev/null || git -C "$LIVE" fetch -
 git -C "$LIVE" cat-file -e "$SHA^{commit}" 2>/dev/null || die "kopia strony nie zna commita $SHA (git fetch nie pomógł)"
 git -C "$LIVE" checkout -q --detach "$SHA" || die "nie udało się przełączyć kopii strony na $SHA (zmienione pliki?), strona bez zmian"
 (cd "$LWEB" && node scripts/copy-shared.mjs >/dev/null)
-# installers folder, filled by GitHub Actions (desktop-app.yml, job upload-vh); set once, then kept
+# installers folder, filled by GitHub Actions (desktop-app.yml, job publish-installers); set once, then kept
 if ! grep -qE '^AGENT_INSTALLERS_DIR=' "$LWEB/.env"; then
   # shellcheck disable=SC2088  # the ~ is meant literally here: the site expands it
   echo 'AGENT_INSTALLERS_DIR=~/installers' >> "$LWEB/.env"

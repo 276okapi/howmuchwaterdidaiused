@@ -123,8 +123,9 @@ git tag v1.1.0 && git push origin v1.1.0          # tag na commicie z deploy
 
 Tag `v*` uruchamia `desktop-app.yml`: build `.dmg`, `.AppImage`, `.deb` i `.exe`, potem GitHub Release
 z tymi plikami, oznaczone jako „latest”. Tag niezgodny z `agent/VERSION` zatrzymuje wydanie.
-Tag z myślnikiem (`v1.1.0-rc.1`) daje pre-release, który nie jest „latest”. Bez tagu pliki są tylko
-artefaktami w zakładce Actions, przez 7 dni.
+Tag z myślnikiem (`v1.1.0-rc.1`) daje pre-release, który nie jest „latest”. Każdy build (z tagiem
+i bez) trafia od razu na serwer do `~/installers-builds/<gałąź>-<commit>/` (5 ostatnich), nie do
+artefaktów GitHuba: nie zajmuje limitu miejsca Actions. Opis: [deploy/README.md](deploy/README.md).
 
 Pliki w wydaniu (nazwy według konwencji każdego formatu, zawsze z wersją):
 
@@ -144,7 +145,7 @@ Strona linkuje do wydania swojej wersji: `…/releases/download/v<AGENT_VERSION>
 tag i gotowe wydanie, potem wdrożenie strony z nową wersją. `AGENT_APP_URL` w `web/.env` zmienia to
 źródło.
 
-**Prywatne repozytorium:** bezpośrednie linki do Releases nie działają dla użytkowników bez dostępu. Wtedy
+**Prywatny fork:** repozytorium jest publiczne, więc strona linkuje do Releases bezpośrednio. W prywatnej kopii bezpośrednie linki do Releases nie działają dla użytkowników bez dostępu. Wtedy
 ustaw w `web/.env` na serwerze `AGENT_RELEASES_TOKEN`: token „fine-grained” tylko do tego repozytorium,
 z uprawnieniem *Contents: Read-only* (instrukcja w `web/.env.example`). Strona pyta wtedy GitHub API
 o wydanie swojej wersji i odsyła użytkownika na jednorazowy, ważny kilka minut link do pliku. Token nie trafia
@@ -158,3 +159,9 @@ Token ma datę ważności: odnów go przed jej upływem, inaczej pobieranie apli
   i zamienia nazwy na „projekt 1”, „projekt 2”… **na komputerze użytkownika**, przed wysłaniem.
 - Treść widzi tylko jej właściciel w swoim raporcie.
 - Lokalny `raport.html` i `prompty.csv` zawierają fragmenty promptów, dlatego są w `.gitignore`.
+
+## Licencja
+
+[GNU AGPL-3.0](LICENSE) (lub nowsza). Możesz używać, zmieniać i rozpowszechniać kod; jeśli udostępniasz
+zmienioną wersję strony innym przez sieć, udostępnij im też jej kod źródłowy. Zasady współpracy:
+[CONTRIBUTING.md](CONTRIBUTING.md), zgłaszanie luk bezpieczeństwa: [SECURITY.md](SECURITY.md).

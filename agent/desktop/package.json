@@ -8,7 +8,7 @@
     "name": "howmuchwaterdidaiused",
     "email": "kontakt@sikorajakub.pl"
   },
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "main": "main.js",
   "scripts": {

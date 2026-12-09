@@ -13,3 +13,7 @@ deploy/.env
 # deploy/cpanel-release.sh: lock in the live copy, build cache in the build copy
 .release.lock
 /.next-cache/
+
+# Python bytecode (holds local paths of the machine that made it)
+__pycache__/
+*.pyc
