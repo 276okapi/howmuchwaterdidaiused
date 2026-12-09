@@ -100,7 +100,8 @@ jobs:
       # twice: the second run must change nothing
       - run: npm run migrate && npm run migrate
       # anti-cheat ingest, ranking, group goals and sharing, owner leaving
-      - run: node --import ./tests/db/ts-resolve.mjs --test tests/db/
+      # a file pattern, not the folder: Node 22 imports a folder argument as a module (ERR_UNSUPPORTED_DIR_IMPORT)
+      - run: node --import ./tests/db/ts-resolve.mjs --test 'tests/db/*.test.mjs'
 
   powershell:
     name: PowerShell (syntax)
