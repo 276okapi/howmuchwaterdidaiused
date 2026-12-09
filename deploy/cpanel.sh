@@ -105,6 +105,13 @@ else
   set_env BETTER_AUTH_URL "$URL"
   ok "istniejący .env ($URL)"
 fi
+# installers folder, filled by GitHub Actions (.github/workflows/desktop-app.yml, job upload-vh)
+# shellcheck disable=SC2088  # the ~ is meant literally here: the site expands it
+grep -qE '^AGENT_INSTALLERS_DIR=' "$ENV_FILE" || set_env AGENT_INSTALLERS_DIR '~/installers'
+INSTALLERS=$(grep -E '^AGENT_INSTALLERS_DIR=' "$ENV_FILE" | cut -d= -f2-)
+INSTALLERS="${INSTALLERS/#\~/$HOME}"
+mkdir -p "$INSTALLERS"
+ok "instalki z folderu $INSTALLERS"
 chmod 600 "$ENV_FILE"
 
 # ---------------------------------------------------------------------------------------------

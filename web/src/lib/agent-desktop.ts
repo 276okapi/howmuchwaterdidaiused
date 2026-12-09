@@ -1,7 +1,8 @@
 // The desktop app for macOS and Linux (agent/desktop). GitHub Actions builds it
 // (.github/workflows/desktop-app.yml) and attaches the files to the GitHub Release of tag v<version>
 // (agent/VERSION), so nothing big is kept in the repository or on the server. Where a download comes from:
-//  1. web/agent-dist/desktop/ (a local build: `cd agent/desktop && npm run dist`),
+//  1. a folder on this server: AGENT_INSTALLERS_DIR in .env (e.g. ~/instalki, outside the repository, so
+//     deploys never touch it), otherwise web/agent-dist/desktop/ (a local build: `cd agent/desktop && npm run dist`),
 //  2. AGENT_APP_URL in .env: any public folder with the same file names ("off": only 1.),
 //  3. AGENT_RELEASES_TOKEN in .env: the release of a private repository (AGENT_RELEASES_REPO), through
 //     a short-lived signed GitHub link (src/lib/github-release.mjs),
@@ -12,7 +13,7 @@
 import "server-only"; // uses AGENT_RELEASES_TOKEN: the build fails if a browser component imports this
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { AGENT_VERSION } from "./agent";
+import { AGENT_VERSION, installersDir } from "./agent";
 import { releaseDownloadUrl } from "./github-release.mjs";
 
 const APP = "howmuchwaterdidaiused";
@@ -28,7 +29,7 @@ export const DESKTOP_FILES = [
 export type DesktopFile = (typeof DESKTOP_FILES)[number];
 export const isDesktopFile = (n: string) => DESKTOP_FILES.some(f => f.file === n);
 
-export const desktopDir = () => path.join(process.cwd(), "agent-dist", "desktop");
+export const desktopDir = () => installersDir() ?? path.join(process.cwd(), "agent-dist", "desktop");
 
 /** GitHub repository with the releases ("owner/name"). */
 export const releasesRepo = () => process.env.AGENT_RELEASES_REPO || "276okapi/howmuchwaterdidaiused";
