@@ -20,7 +20,7 @@
     "dist:linux": "npm run prepare-agent && electron-builder --linux --publish never"
   },
   "devDependencies": {
-    "electron": "^39.0.0",
+    "electron": "^42.11.18",
     "electron-builder": "^26.0.0"
   },
   "build": {
@@ -83,5 +83,8 @@
     "deb": {
       "artifactName": "${productName}_${version}_${arch}.${ext}"
     }
+  },
+  "overrides": {
+    "tar": "^8.0.2"
   }
 }

@@ -131,7 +131,16 @@ if [ $DEPS_CHANGED -eq 0 ] && [ -e "$LWEB/node_modules" ]; then
 else
   # new dependencies: installed only here, the running site keeps its own until the switch
   [ -L "$BWEB/node_modules" ] && rm "$BWEB/node_modules"
-  (cd "$BWEB" && npm ci --include=dev --no-audit --no-fund --loglevel=error)
+  # Not the CloudLinux npm wrapper (~/nodevenv/<app>/<ver>/bin/npm): wherever it runs, it installs into
+  # the app's own node_modules (~/$CL_APP_ROOT/node_modules, the running site), which would change the
+  # site's packages now and leave the build copy without them ("next: command not found").
+  # The wrapper itself calls this npm of the same Node.js; elsewhere CL_NODEHOME is not set.
+  BUILD_NPM=npm
+  if [ -n "${CL_NODEHOME:-}" ] && [ -x "$CL_NODEHOME/usr/bin/npm" ]; then BUILD_NPM="$CL_NODEHOME/usr/bin/npm"; fi
+  (cd "$BWEB" && "$BUILD_NPM" ci --include=dev --no-audit --no-fund --loglevel=error) \
+    || die "instalacja zależności w kopii do budowania nie powiodła się, strona działa bez zmian na $PREV"
+  [ -x "$BWEB/node_modules/.bin/next" ] \
+    || die "po instalacji w kopii do budowania nie ma web/node_modules/.bin/next, strona działa bez zmian na $PREV"
   ok "nowe zależności zainstalowane w kopii do budowania"
 fi
 
