@@ -25,6 +25,9 @@ const nextConfig = {
   ...(linkedRoot ? { turbopack: { root: linkedRoot }, outputFileTracingRoot: linkedRoot } : {}),
   // shared hosting limits processes and memory: NEXT_BUILD_CPUS=1 builds with one worker (set by deploy/cpanel.sh)
   ...(Number(process.env.NEXT_BUILD_CPUS) > 0 ? { experimental: { cpus: Number(process.env.NEXT_BUILD_CPUS) } } : {}),
+  // the release script on the server skips the type check (HMW_SKIP_TYPECHECK=1): the hosting's memory
+  // limit killed next build there, and CI has already run `npm run typecheck` on the same commit
+  typescript: { ignoreBuildErrors: process.env.HMW_SKIP_TYPECHECK === "1" },
   // mysql2 is a Node driver: keep it out of the bundle
   serverExternalPackages: ["mysql2"],
   poweredByHeader: false,

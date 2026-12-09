@@ -147,10 +147,12 @@ fi
 step "Budowanie (strona działa dalej na starej wersji)"
 # keep Next's build cache in the build copy only (it is not needed on the site)
 if [ -d "$BUILD/.next-cache" ]; then mkdir -p "$BWEB/.next" && rm -rf "$BWEB/.next/cache" && mv "$BUILD/.next-cache" "$BWEB/.next/cache"; fi
-export NEXT_TELEMETRY_DISABLED=1 NEXT_BUILD_CPUS=1 NODE_OPTIONS="--max-old-space-size=1536" HMW_RELEASE="$RELEASE"
+# HMW_SKIP_TYPECHECK: deploy.yml releases commits after CI has passed, and CI runs the type check;
+# on the server it only costs memory (the hosting limit killed it)
+export NEXT_TELEMETRY_DISABLED=1 NEXT_BUILD_CPUS=1 NODE_OPTIONS="--max-old-space-size=1536" HMW_RELEASE="$RELEASE" HMW_SKIP_TYPECHECK=1
 (cd "$BWEB" && npm run build) || die "budowanie nie powiodło się, strona działa bez zmian na $PREV"
 [ -d "$BWEB/.next/cache" ] && mv "$BWEB/.next/cache" "$BUILD/.next-cache"
-unset HMW_RELEASE
+unset HMW_RELEASE HMW_SKIP_TYPECHECK
 ok "zbudowane"
 
 step "Tabele w bazie"
