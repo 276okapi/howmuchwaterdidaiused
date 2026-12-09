@@ -10,8 +10,9 @@
 #      howmuchwaterdidaiused_<v>_amd64.deb                           (Debian: package_version_arch)
 #      howmuchwaterdidaiused-<v>-windows-setup.exe                   (Windows, .NET AnyCPU)
 #    v1.1.0-rc.1 and the like: a pre-release, not marked latest.
-#  - develop (a push, or Run workflow by hand) or a tag v<version> (not a pre-release): the same builds are also copied over SSH
-#    to the installers folder on the VH server (~/installers, AGENT_INSTALLERS_DIR in web/.env), and the
+#  - the `deploy` branch (a push, or Run workflow by hand) or a tag v<version> (not a pre-release): after
+#    approval (environment "production", like deploy.yml) the same builds are also copied over SSH to the
+#    installers folder on the production server (~/installers, AGENT_INSTALLERS_DIR in web/.env), and the
 #    site serves them from there. Uses the deploy secrets (DEPLOY_HOST, DEPLOY_USER, DEPLOY_KEY,
 #    DEPLOY_PORT); the folder can be changed with the Actions variable INSTALLERS_DIR.
 #    The version comes from agent/VERSION (node agent/set-version.mjs <version>); the tag must match it.
@@ -170,12 +171,14 @@ jobs:
           files: out/*
 
   upload-vh:
-    name: Installers -> VH (~/installers)
+    name: Installers -> production server (~/installers)
     needs: [version, build, windows-installer]
     if: >-
-      github.ref == 'refs/heads/develop' ||
+      github.ref == 'refs/heads/deploy' ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-'))
     runs-on: ubuntu-latest
+    # production files: the same approval as a release (deploy.yml)
+    environment: production
     concurrency:
       group: upload-vh
       cancel-in-progress: false

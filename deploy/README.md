@@ -59,13 +59,14 @@ powstaje przy pierwszym wdrożeniu. Zajmuje dodatkowe miejsce na dysku: drugi bu
 ### Instalki z folderu na serwerze
 
 Instalki (aplikacja na macOS / Linux i instalator Windows) leżą w `~/installers`, poza repozytorium,
-więc wdrożenia ich nie ruszają. `deploy/cpanel.sh` sam zakłada ten folder i wpisuje do `web/.env`
-`AGENT_INSTALLERS_DIR=~/installers`.
+więc wdrożenia ich nie ruszają. `deploy/cpanel.sh` i `deploy/cpanel-release.sh` same zakładają ten folder
+i wpisują do `web/.env` `AGENT_INSTALLERS_DIR=~/installers` (jeśli go tam nie ma).
 
-Wypełnia go GitHub Actions (`.github/workflows/desktop-app.yml`, zadanie `upload-vh`): po każdym pushu
-na `develop` i po tagu `v<wersja>` (bez `-rc` itp.) buduje instalki i kopiuje je przez SSH, tymi samymi
-sekretami co wdrożenie (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KEY`, `DEPLOY_PORT`). Inny folder: zmienna
-Actions `INSTALLERS_DIR` i ta sama ścieżka w `AGENT_INSTALLERS_DIR`.
+Wypełnia go GitHub Actions (`.github/workflows/desktop-app.yml`, zadanie `upload-vh`): po pushu na `deploy`
+(gdy zmieniła się aplikacja lub agent; albo Run workflow na `deploy`) i po tagu `v<wersja>` (bez `-rc` itp.)
+buduje instalki i, po zatwierdzeniu w środowisku `production` (jak wydanie), kopiuje je przez SSH tymi
+samymi sekretami co wdrożenie (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KEY`, `DEPLOY_PORT`). Inny folder:
+zmienna Actions `INSTALLERS_DIR` i ta sama ścieżka w `AGENT_INSTALLERS_DIR`.
 
 Ręcznie też można (Menedżer plików, scp). Nazwy muszą mieć bieżącą wersję agenta, np.
 `howmuchwaterdidaiused-1.1.0-macos-arm64.dmg`, `howmuchwaterdidaiused-1.1.0-linux-x86_64.AppImage`,

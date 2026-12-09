@@ -153,6 +153,14 @@ git -C "$LIVE" cat-file -e "$SHA^{commit}" 2>/dev/null || git -C "$LIVE" fetch -
 git -C "$LIVE" cat-file -e "$SHA^{commit}" 2>/dev/null || die "kopia strony nie zna commita $SHA (git fetch nie pomógł)"
 git -C "$LIVE" checkout -q --detach "$SHA" || die "nie udało się przełączyć kopii strony na $SHA (zmienione pliki?), strona bez zmian"
 (cd "$LWEB" && node scripts/copy-shared.mjs >/dev/null)
+# installers folder, filled by GitHub Actions (desktop-app.yml, job upload-vh); set once, then kept
+if ! grep -qE '^AGENT_INSTALLERS_DIR=' "$LWEB/.env"; then
+  # shellcheck disable=SC2088  # the ~ is meant literally here: the site expands it
+  echo 'AGENT_INSTALLERS_DIR=~/installers' >> "$LWEB/.env"
+  ok "web/.env: AGENT_INSTALLERS_DIR=~/installers"
+fi
+INSTALLERS=$(grep -E '^AGENT_INSTALLERS_DIR=' "$LWEB/.env" | tail -1 | cut -d= -f2- | tr -d '"'"'")
+mkdir -p "${INSTALLERS/#\~/$HOME}"
 if [ $DEPS_CHANGED -eq 1 ] && ! (cd "$LWEB" && npm install --include=dev --no-audit --no-fund --loglevel=error); then
   restore_previous_commit
   die "npm install na stronie nie powiódł się; przywrócony commit $PREV, build bez zmian"
