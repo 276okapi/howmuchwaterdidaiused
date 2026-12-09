@@ -99,20 +99,10 @@ jobs:
       - run: python agent/unix/tests/test_schedule.py
       - run: python agent/unix/tests/test_sources.py
 
-  build:
-    name: App (${{ matrix.name }})
+  build-linux:
+    name: App (Linux)
     needs: [webhook-tests, version]
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: macOS
-            os: macos-latest
-            script: dist:mac
-          - name: Linux
-            os: ubuntu-latest
-            script: dist:linux
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: agent/desktop
@@ -128,7 +118,44 @@ jobs:
           cache-dependency-path: agent/desktop/package-lock.json
       - run: npm ci
       - run: npm test
-      - run: npm run ${{ matrix.script }}
+      - run: npm run dist:linux
+      - name: Upload to the server
+        # the secrets only in the steps that talk to the server (not in npm / build steps)
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          BUILDS_DIR: ${{ vars.BUILDS_DIR }}
+          INSTALLERS_DIR: ${{ vars.INSTALLERS_DIR }}
+        run: |
+          shopt -s nullglob
+          files=(dist/*.dmg dist/*.AppImage dist/*.deb)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::no app files in agent/desktop/dist"; exit 1; }
+          bash ../../.github/scripts/server.sh put "${files[@]}"
+
+  build-macos:
+    name: App (macOS)
+    needs: [webhook-tests, version]
+    # Intel runner: hosted macOS arm64 runners often never start ("not acquired ... capacity constraints").
+    # The app has no native modules, so both .dmg (arm64 and x64) build here.
+    runs-on: macos-15-intel
+    defaults:
+      run:
+        working-directory: agent/desktop
+    env:
+      # not signed yet (no Apple Developer ID): skip looking for a certificate
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: agent/desktop/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:mac
       - name: Upload to the server
         # the secrets only in the steps that talk to the server (not in npm / build steps)
         env:
@@ -146,7 +173,7 @@ jobs:
 
   release:
     name: GitHub Release
-    needs: [version, build, windows-installer]
+    needs: [version, build-linux, build-macos, windows-installer]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -190,7 +217,34 @@ jobs:
 
   publish-installers:
     name: Installers -> production (~/installers)
-    needs: [version, build, windows-installer]
+    # Windows + Linux; macOS is published by publish-macos when (if) its build gets a runner
+    needs: [version, build-linux, windows-installer]
+    if: >-
+      github.ref == 'refs/heads/deploy' ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-'))
+    runs-on: ubuntu-latest
+    # production files: the same approval as a release (deploy.yml)
+    environment: production
+    concurrency:
+      group: publish-installers
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      # the build is already on the server (uploaded by the build jobs): only copied there
+      - name: Build -> installers folder on the server
+        # the secrets only in the steps that talk to the server (not in npm / build steps)
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          BUILDS_DIR: ${{ vars.BUILDS_DIR }}
+          INSTALLERS_DIR: ${{ vars.INSTALLERS_DIR }}
+        run: bash .github/scripts/server.sh publish
+
+  publish-macos:
+    name: Installers (macOS) -> production (~/installers)
+    needs: [build-macos]
     if: >-
       github.ref == 'refs/heads/deploy' ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-'))
