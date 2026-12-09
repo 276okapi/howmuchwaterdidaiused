@@ -1,7 +1,8 @@
 // Friends & invitations: exact-email search, pending invites, and compact water/prompt summaries.
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import { buildAgentBreakdown } from "./agent-stats.mjs";
 import { getPool } from "./db.mjs";
-import { WATER } from "./water";
+import { turnLitresSql } from "./water-sql";
 
 export type RelationStatus = "none" | "pending_outgoing" | "pending_incoming" | "accepted";
 
@@ -29,6 +30,8 @@ export type PendingInvite = {
   createdAt: string;
 };
 
+export type AgentCount = { src: string; prompts: number; pct: number };
+
 export type FriendSummary = {
   friendshipId: number;
   userId: string;
@@ -38,6 +41,10 @@ export type FriendSummary = {
   bestDayLitres: number;
   totalLitres: number;
   totalPrompts: number;
+  topAgent: AgentCount | null;
+  todayTopAgent: AgentCount | null;
+  agentBreakdown: AgentCount[];
+  todayAgentBreakdown: AgentCount[];
 };
 
 export type FriendsOverview = {
@@ -65,9 +72,97 @@ function canonicalPair(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
 }
 
-function displayName(name: string | null | undefined, email: string): string {
+export function displayName(name: string | null | undefined, email: string): string {
   const n = (name || "").trim();
   return n || email.split("@")[0] || email;
+}
+
+export type UsageStats = {
+  todayLitres: number;
+  todayPrompts: number;
+  bestDayLitres: number;
+  totalLitres: number;
+  totalPrompts: number;
+};
+export type DailyUsage = { userId: string; dayKey: string; prompts: number; litres: number };
+
+export function emptyStats(): UsageStats {
+  return { todayLitres: 0, todayPrompts: 0, bestDayLitres: 0, totalLitres: 0, totalPrompts: 0 };
+}
+
+/** YYYY-MM-DD of "today" for a client whose getTimezoneOffset() is tzOffsetMin. */
+export function localTodayKey(tzOffsetMin: number): string {
+  return new Date(Date.now() - tzOffsetMin * 60_000).toISOString().slice(0, 10);
+}
+
+/** Folds one day of usage into running stats. */
+export function addDay(st: UsageStats, d: { dayKey: string; prompts: number; litres: number }, todayKey: string) {
+  st.totalLitres += d.litres;
+  st.totalPrompts += d.prompts;
+  if (d.litres > st.bestDayLitres) st.bestDayLitres = d.litres;
+  if (d.dayKey === todayKey) {
+    st.todayLitres += d.litres;
+    st.todayPrompts += d.prompts;
+  }
+}
+
+/** Per user and local day: prompt count and litres of water. */
+export async function fetchDailyUsage(userIds: string[], tz: number): Promise<DailyUsage[]> {
+  if (!userIds.length) return [];
+  const lit = turnLitresSql();
+  const [turnRows] = await getPool().query<RowDataPacket[]>(
+    `SELECT
+       user_id,
+       DATE_FORMAT(DATE_SUB(started_at, INTERVAL ? MINUTE), '%Y-%m-%d') AS day_key,
+       COUNT(*) AS prompts,
+       SUM(${lit.sql}) AS litres
+     FROM cw_turn
+     WHERE user_id IN (?) AND flagged = 0
+     GROUP BY user_id, day_key`,
+    [tz, ...lit.params, userIds],
+  );
+  return turnRows.map(r => ({
+    userId: String(r.user_id),
+    dayKey: String(r.day_key),
+    prompts: Number(r.prompts ?? 0),
+    litres: Math.max(0, Number(r.litres ?? 0)),
+  }));
+}
+
+/** Per user and agent source: total prompts overall and today's prompts. */
+export async function fetchAgentUsage(userIds: string[], tz: number) {
+  const overallByUser = new Map<string, Map<string, number>>();
+  const todayByUser = new Map<string, Map<string, number>>();
+  if (!userIds.length) return { overallByUser, todayByUser };
+
+  const todayKey = localTodayKey(tz);
+  const [rows] = await getPool().query<RowDataPacket[]>(
+    `SELECT
+       user_id,
+       source,
+       COUNT(*) AS total_prompts,
+       SUM(CASE WHEN DATE_FORMAT(DATE_SUB(started_at, INTERVAL ? MINUTE), '%Y-%m-%d') = ? THEN 1 ELSE 0 END) AS today_prompts
+     FROM cw_turn
+     WHERE user_id IN (?) AND flagged = 0
+     GROUP BY user_id, source`,
+    [tz, todayKey, userIds],
+  );
+  const addCount = (map: Map<string, Map<string, number>>, uid: string, src: string, n: number) => {
+    if (n <= 0) return;
+    let m = map.get(uid);
+    if (!m) {
+      m = new Map();
+      map.set(uid, m);
+    }
+    m.set(src, (m.get(src) ?? 0) + n);
+  };
+  for (const r of rows) {
+    const uid = String(r.user_id);
+    const src = String(r.source || "claude-code");
+    addCount(overallByUser, uid, src, Number(r.total_prompts ?? 0));
+    addCount(todayByUser, uid, src, Number(r.today_prompts ?? 0));
+  }
+  return { overallByUser, todayByUser };
 }
 
 /** Exact 1-to-1 lookup by the e-mail the user signed up with (never partial/LIKE search). */
@@ -260,60 +355,26 @@ export async function getFriendsOverview(userId: string, tzOffsetMin?: number | 
   }
 
   const peerIds = acceptedPeers.map(p => p.userId);
-  const localNow = new Date(Date.now() - tz * 60_000);
-  const todayKey = localNow.toISOString().slice(0, 10);
-
-  const [turnRows] = await pool.query<RowDataPacket[]>(
-    `SELECT
-       user_id,
-       DATE_FORMAT(DATE_SUB(started_at, INTERVAL ? MINUTE), '%Y-%m-%d') AS day_key,
-       COUNT(*) AS prompts,
-       SUM(
-         CASE
-           WHEN JSON_TYPE(JSON_EXTRACT(data, '$.h2o')) IN ('INTEGER', 'DOUBLE', 'DECIMAL')
-             THEN CAST(JSON_EXTRACT(data, '$.h2o') AS DECIMAL(20, 6))
-           ELSE (
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.in')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.in') AS DECIMAL(20, 6)) END, 0) * ? +
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.cw')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.cw') AS DECIMAL(20, 6)) END, 0) * ? +
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.cr')) IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.cr') AS DECIMAL(20, 6)) END, 0) * ? +
-             COALESCE(CASE WHEN JSON_TYPE(JSON_EXTRACT(data, '$.o'))  IN ('INTEGER', 'DOUBLE', 'DECIMAL') THEN CAST(JSON_EXTRACT(data, '$.o')  AS DECIMAL(20, 6)) END, 0) * ?
-           ) / 1000000
-         END
-       ) AS litres
-     FROM cw_turn
-     WHERE user_id IN (?)
-     GROUP BY user_id, day_key`,
-    [tz, WATER.in, WATER.cw, WATER.cr, WATER.out, peerIds],
-  );
-
-  const statsMap = new Map<
-    string,
-    { todayLitres: number; todayPrompts: number; bestDayLitres: number; totalLitres: number; totalPrompts: number }
-  >();
-
-  for (const r of turnRows) {
-    const uid = String(r.user_id);
-    const dayKey = String(r.day_key);
-    const prompts = Number(r.prompts ?? 0);
-    const litres = Math.max(0, Number(r.litres ?? 0));
-
-    let st = statsMap.get(uid);
+  const todayKey = localTodayKey(tz);
+  const statsMap = new Map<string, UsageStats>();
+  const [dailyRows, agentUsage] = await Promise.all([
+    fetchDailyUsage(peerIds, tz),
+    fetchAgentUsage(peerIds, tz),
+  ]);
+  for (const r of dailyRows) {
+    let st = statsMap.get(r.userId);
     if (!st) {
-      st = { todayLitres: 0, todayPrompts: 0, bestDayLitres: 0, totalLitres: 0, totalPrompts: 0 };
-      statsMap.set(uid, st);
+      st = emptyStats();
+      statsMap.set(r.userId, st);
     }
-    st.totalLitres += litres;
-    st.totalPrompts += prompts;
-    if (litres > st.bestDayLitres) st.bestDayLitres = litres;
-    if (dayKey === todayKey) {
-      st.todayLitres += litres;
-      st.todayPrompts += prompts;
-    }
+    addDay(st, r, todayKey);
   }
 
   const friends: FriendSummary[] = acceptedPeers
     .map(p => {
       const st = statsMap.get(p.userId);
+      const agentBreakdown = buildAgentBreakdown(agentUsage.overallByUser.get(p.userId)) as AgentCount[];
+      const todayAgentBreakdown = buildAgentBreakdown(agentUsage.todayByUser.get(p.userId)) as AgentCount[];
       return {
         friendshipId: p.friendshipId,
         userId: p.userId,
@@ -323,6 +384,10 @@ export async function getFriendsOverview(userId: string, tzOffsetMin?: number | 
         bestDayLitres: st?.bestDayLitres ?? 0,
         totalLitres: st?.totalLitres ?? 0,
         totalPrompts: st?.totalPrompts ?? 0,
+        topAgent: agentBreakdown[0] ?? null,
+        todayTopAgent: todayAgentBreakdown[0] ?? null,
+        agentBreakdown,
+        todayAgentBreakdown,
       };
     })
     .sort((a, b) => b.todayLitres - a.todayLitres || b.totalLitres - a.totalLitres || a.name.localeCompare(b.name));

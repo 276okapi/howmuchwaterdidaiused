@@ -23,7 +23,56 @@ Skrypt sam:
 - zapisuje `web/.env` (adres strony, baza, losowy sekret),
 - instaluje zależności, buduje aplikację, zakłada tabele i restartuje aplikację.
 
-Aktualizacja: `cd ~/howmuchwaterdidaiused && git pull && bash deploy/cpanel.sh` (domena jest zapamiętana w `.env`).
+Aktualizacje idą automatycznie z GitHub Actions (niżej). Ręcznie, z przerwą na czas budowania:
+`cd ~/howmuchwaterdidaiused && git pull && bash deploy/cpanel.sh` (domena jest zapamiętana w `.env`).
+
+## Wydania: gałąź `deploy` → produkcja (GitHub Actions)
+
+`develop` służy do integracji: po scaleniu PR-a działa tylko CI, nic nie trafia na produkcję.
+
+1. **Wydanie:** pull request `develop` → `deploy` i scalenie.
+2. CI sprawdza `deploy`, potem workflow **Deploy (cPanel)** czeka na zatwierdzenie (środowisko `production`).
+3. Po zatwierdzeniu łączy się z serwerem przez SSH i uruchamia `deploy/cpanel-release.sh`:
+   - buduje nową wersję w drugiej kopii repozytorium (`~/howmuchwaterdidaiused-build`), a strona przez ten czas
+     działa na starej; jeśli budowanie albo migracja się nie uda, strona zostaje bez zmian,
+   - podmienia build (`web/.next`, poprzedni zostaje jako `web/.next-prev`) i restartuje aplikację,
+   - czeka (do ok. minuty), aż `GET /api/health` odpowie identyfikatorem nowego wydania; jeśli nie,
+     przywraca poprzedni commit i build, restartuje i kończy się błędem.
+4. Nieudane wdrożenie zakłada issue z etykietą `deploy-failed` (z linkiem do logu); kolejne udane je zamyka.
+
+**Wycofanie ręczne:** Actions → Deploy (cPanel) → Run workflow, w polu `ref` starszy commit albo tag.
+
+`GET /api/health` zwraca `{"ok":true,"release":"<commit>-<czas>","db":true}`: działa poza ochroną przed botami
+(ścieżki `/api/`), więc nadaje się też do zewnętrznego monitoringu.
+
+### Jednorazowa konfiguracja w GitHub
+
+- **Settings → Environments → New environment** `production` → *Required reviewers*: kto zatwierdza wydania.
+  Bez tego środowisko powstanie samo przy pierwszym wdrożeniu, ale bez zatwierdzania.
+- **Settings → Secrets and variables → Actions:** sekrety `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KEY`
+  (opcjonalnie `DEPLOY_PORT`), zmienna `DEPLOY_DIR`, jeśli kopia strony nie leży w `~/howmuchwaterdidaiused`.
+- Warto też włączyć ochronę gałęzi `deploy` (Settings → Branches): scalanie tylko przez PR z zielonym CI.
+
+Na serwerze nic nie trzeba przygotowywać: kopia do budowania (`<DEPLOY_DIR>-build`, git worktree kopii strony)
+powstaje przy pierwszym wdrożeniu. Zajmuje dodatkowe miejsce na dysku: drugi build i pamięć podręczną budowania.
+
+### Instalki z folderu na serwerze
+
+Instalki (aplikacja na macOS / Linux i instalator Windows) leżą w `~/installers`, poza repozytorium,
+więc wdrożenia ich nie ruszają. `deploy/cpanel.sh` i `deploy/cpanel-release.sh` same zakładają ten folder
+i wpisują do `web/.env` `AGENT_INSTALLERS_DIR=~/installers` (jeśli go tam nie ma).
+
+Wypełnia go GitHub Actions (`.github/workflows/desktop-app.yml`, zadanie `upload-vh`): po pushu na `deploy`
+(gdy zmieniła się aplikacja lub agent; albo Run workflow na `deploy`) i po tagu `v<wersja>` (bez `-rc` itp.)
+buduje instalki i, po zatwierdzeniu w środowisku `production` (jak wydanie), kopiuje je przez SSH tymi
+samymi sekretami co wdrożenie (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KEY`, `DEPLOY_PORT`). Inny folder:
+zmienna Actions `INSTALLERS_DIR` i ta sama ścieżka w `AGENT_INSTALLERS_DIR`.
+
+Ręcznie też można (Menedżer plików, scp). Nazwy muszą mieć bieżącą wersję agenta, np.
+`howmuchwaterdidaiused-1.1.0-macos-arm64.dmg`, `howmuchwaterdidaiused-1.1.0-linux-x86_64.AppImage`,
+`howmuchwaterdidaiused_1.1.0_amd64.deb`, a Windows: `howmuchwaterdidaiused-setup.exe`. Plików, których nie
+ma w folderze, strona szuka w GitHub Release; `AGENT_APP_URL=off` w `.env` = tylko folder.
+Pliki starszych wersji zostają w folderze: usuwaj je ręcznie, gdy zajmują miejsce.
 
 Jeśli budowanie skończy się błędem braku pamięci (limit hostingu), zbuduj aplikację na swoim komputerze
 (`npm run build` w `web/`) i wgraj katalog `web/.next` na serwer, potem w panelu Setup Node.js App: Restart.

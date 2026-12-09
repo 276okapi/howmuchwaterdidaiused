@@ -1,4 +1,7 @@
 /* Sign-in / sign-up pages. Palette: water, from deep to surface. */
+:root:has(.auth) { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { :root:has(.auth) { scroll-behavior: auto; } }
+
 .auth {
   --deep: #0b4f76;
   --water: #1a86c4;
@@ -21,11 +24,16 @@
   display: flex;
   flex-direction: column;
 }
-.auth-brand {
+.auth-jug-head {
   position: relative; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.auth-brand {
   display: flex; align-items: center; gap: 10px;
   font-family: var(--display); font-weight: 650; font-size: 16px; letter-spacing: -.01em;
 }
+.auth-jug-head .auth-lang-mobile { display: none; }
+.auth-pitch .auth-mobile-cta { display: none; }
 .auth-drop {
   width: 14px; height: 14px;
   background: var(--water);
@@ -49,6 +57,18 @@
   content: ""; position: absolute; left: 2px; top: .55em;
   width: 8px; height: 8px; border-radius: 50%; background: var(--water);
 }
+
+/* links to the public pages, under the pitch: the home page is this screen */
+.auth-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.auth-links a {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 550; color: var(--navy); text-decoration: none;
+  background: rgba(255, 255, 255, .55); border: 1px solid rgba(11, 44, 64, .12);
+  transition: background .15s, border-color .15s;
+}
+.auth-links a:hover { background: #fff; border-color: rgba(26, 134, 196, .45); }
+.auth-links a:focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
+.auth-links .auth-link-support svg { color: #e0457b; }
 
 /* graduations on the right edge of the jug (fixed 60 px step, see AuthShell) */
 .auth-scale { position: absolute; inset: 0 0 0 auto; width: 90px; z-index: 0; pointer-events: none; }
@@ -83,6 +103,28 @@
 }
 
 @keyframes auth-fill { from { height: 0; } }
+
+/* the rubber duck (Duck.tsx): swims in from the left once the jug has filled and stops at 3/4 of its
+   width. The box sits about on the surface; the script lifts the duck onto the moving wave and tilts it. */
+.auth-duck {
+  --duck-w: 64px;
+  position: absolute; z-index: 2; pointer-events: none;
+  bottom: calc(clamp(190px, 36vh, 400px) - 28px);
+  left: calc(75% - var(--duck-w) / 2);
+  width: var(--duck-w); aspect-ratio: 64 / 44;
+  animation: duck-swim 6s cubic-bezier(.3, .6, .3, 1) 1.4s both;
+}
+.auth-duck-in { width: 100%; height: 100%; transform-origin: 50% 100%; opacity: 0; transition: opacity .3s; }
+.auth-duck svg { display: block; width: 100%; height: 100%; }
+.duck-body { fill: #ffd23f; }
+.duck-wing { fill: #f2b51c; }
+.duck-beak { fill: #ff8a1f; }
+.duck-eye { fill: #13232e; }
+.duck-glint { fill: #fff; }
+@keyframes duck-swim {
+  from { left: calc(-1 * var(--duck-w) - 12px); }
+  to { left: calc(75% - var(--duck-w) / 2); }
+}
 @keyframes auth-swell { to { transform: translateX(-50%); } }
 
 /* ---------- right: the form ---------- */
@@ -115,8 +157,8 @@
 .auth-form input:focus { outline-color: #1a86c4; }
 .auth-form .btn-ghost { padding: 10px 14px; background: var(--surface); }
 .auth-form .divider { margin: 18px 0; }
-.auth-form .switch { margin-top: 18px; text-align: center; color: var(--muted); font-size: 13.5px; }
-.auth-form .switch a { color: #0f6fa6; }
+.auth-form .auth-switch { margin: 18px 0 0; text-align: center; color: var(--muted); font-size: 13.5px; }
+.auth-form .auth-switch a { color: #0f6fa6; }
 .auth-panel { position: relative; }
 .auth-lang { position: absolute; top: 18px; right: 20px; }
 .auth-form .consent { margin: 0; font-size: 12.5px; color: var(--muted); }
@@ -141,25 +183,51 @@
   .auth-pitch p, .auth-pitch li { color: #a9c6d4; }
   .auth-scale:not(.under) .mark { border-color: rgba(228, 241, 247, .25); }
   .auth-scale:not(.under) .mark span { color: rgba(228, 241, 247, .5); }
-  .auth-form .switch a { color: #6cc0ea; }
+  .auth-form .auth-switch a { color: #6cc0ea; }
   .auth-tabs { background: rgba(255, 255, 255, .06); }
+  .auth-links a { background: rgba(255, 255, 255, .06); border-color: rgba(228, 241, 247, .14); }
+  .auth-links a:hover { background: rgba(255, 255, 255, .12); border-color: rgba(108, 192, 234, .5); }
   .auth-tabs a[aria-current="page"] { background: rgba(255, 255, 255, .14); box-shadow: none; }
-  .auth-form .btn-primary { background: #1a86c4; }
+  .auth-form .btn-primary, .auth-pitch .auth-mobile-cta { background: #1a86c4; }
 }
 
-/* ---------- narrow screens: jug becomes a band on top ---------- */
+/* ---------- narrow screens: full intro screen first with "Sign in" button scrolling to the form ---------- */
 @media (max-width: 900px) {
   .auth { grid-template-columns: 1fr; }
-  .auth-jug { padding: 24px 22px; }
-  .auth-pitch { margin: 22px 0 24px; }
-  .auth-pitch h1 { font-size: 30px; }
-  .auth-pitch ul, .auth-scale, .auth-note { display: none; }
-  .auth-water { height: 72px; margin: 0 -22px -24px; }
-  .auth-panel { align-items: flex-start; padding-top: 28px; }
+  .auth-jug {
+    min-height: 100vh; min-height: 100dvh;
+    padding: 24px 22px 0;
+  }
+  .auth-jug-head .auth-lang-mobile { display: inline-flex; }
+  .auth-pitch { margin: auto 0; padding: 24px 0 28px; }
+  .auth-pitch h1 { font-size: 32px; }
+  .auth-pitch p { font-size: 15px; }
+  .auth-pitch li { font-size: 14px; }
+  .auth-pitch .auth-mobile-cta {
+    display: inline-flex; margin-top: 24px; padding: 12px 24px;
+    background: #0f6fa6; color: #fff;
+  }
+  .auth-pitch .auth-mobile-cta:hover { background: #0b5e8d; filter: none; }
+  .auth-scale, .auth-note { display: none; }
+  .auth-water { height: 96px; margin: 0 -22px; }
+  .auth-duck { --duck-w: 48px; bottom: calc(96px - 28px); }
+  .auth-panel {
+    min-height: 100vh; min-height: 100dvh;
+    align-items: center; padding: 64px 22px 40px;
+  }
+
+  /* sub-pages (forgot-password, reset-password, welcome): form directly on top */
+  .auth.auth-mobile-form-first .auth-jug { min-height: 0; padding: 24px 22px; }
+  .auth.auth-mobile-form-first .auth-pitch { margin: 22px 0 24px; padding: 0; }
+  .auth.auth-mobile-form-first .auth-pitch ul, .auth.auth-mobile-form-first .auth-links { display: none; }
+  .auth.auth-mobile-form-first .auth-water { height: 72px; margin: 0 -22px -24px; }
+  .auth.auth-mobile-form-first .auth-duck { bottom: calc(72px - 28px); }
+  .auth.auth-mobile-form-first .auth-panel { order: -1; min-height: 0; align-items: flex-start; padding-top: 28px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-water, .wave { animation: none; }
+  .auth-water, .wave, .auth-duck { animation: none; }
+  .auth-links a { transition: none; }
 }
 .auth-form .forgot { justify-self: end; font-size: 12.5px; color: #0f6fa6; }
 .auth-form .notice { margin: 0 0 16px; font-size: 13.5px; color: var(--ink); }

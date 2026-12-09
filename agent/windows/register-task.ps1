@@ -17,26 +17,46 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
+$vbs = Join-Path $PSScriptRoot 'sync-hidden.vbs'
+
 if ($Remove) {
     if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
         Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
     }
+    if (Test-Path $vbs) {
+        Remove-Item -Path $vbs -Force -ErrorAction SilentlyContinue
+    }
     exit 0
 }
 
-$sync = Join-Path $PSScriptRoot 'sync.ps1'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' `
-    -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$sync`" -Quiet" `
+# Launch powershell.exe via wscript.exe (GUI subsystem) so Task Scheduler never flashes a console window.
+$vbsLines = @(
+    'Dim fso, dir, ps, cmd'
+    'Set fso = CreateObject("Scripting.FileSystemObject")'
+    'dir = fso.GetParentFolderName(WScript.ScriptFullName)'
+    'ps = fso.BuildPath(dir, "sync.ps1")'
+    'cmd = "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File """ & ps & """ -Quiet"'
+    'CreateObject("WScript.Shell").Run cmd, 0, True'
+)
+[System.IO.File]::WriteAllLines($vbs, $vbsLines, [System.Text.Encoding]::ASCII)
+
+$wscript = Join-Path $env:SystemRoot 'System32\wscript.exe'
+$action = New-ScheduledTaskAction -Execute $wscript `
+    -Argument "//B //NoLogo `"$vbs`"" `
     -WorkingDirectory $PSScriptRoot
 if ($Interval -eq '1d') {
-    $trigger = New-ScheduledTaskTrigger -Daily -At '17:30'
+    $intervalTrigger = New-ScheduledTaskTrigger -Daily -At '17:30'
 } else {
     $minutes = @{ '30m' = 30; '1h' = 60; '6h' = 360 }[$Interval]
-    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes $minutes)
+    $intervalTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes $minutes)
 }
+# Ensure synchronization also runs shortly after every reboot / Windows logon
+$logonTrigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$logonTrigger.Delay = 'PT1M'
+$triggers = @($intervalTrigger, $logonTrigger)
 # StartWhenAvailable: if the computer was off or asleep, run as soon as possible afterwards
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 30) `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
+Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers -Settings $settings `
     -Description 'Wysyła statystyki pracy z asystentem AI na Twoje konto (howmuchwaterdidaiused).' -Force | Out-Null
 exit 0

@@ -1,0 +1,31 @@
+# Local database for development: MariaDB, the same kind of database as on the hosting.
+#   docker compose up -d     (or: npm run db:up)
+#   docker compose down      stops it, the data stays in the "db-data" volume
+#   docker compose down -v   stops it and deletes the data
+# Matching line in .env:
+#   DATABASE_URL=mysql://cw:cw@localhost:3306/cw_dev
+# DB_PORT in .env changes the port on this computer, e.g. when a local MariaDB already uses 3306.
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: cw_dev
+      MARIADB_USER: cw
+      MARIADB_PASSWORD: cw
+      MARIADB_ROOT_PASSWORD: root
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db-data:

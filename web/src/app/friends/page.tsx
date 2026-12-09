@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { getFriendsOverview } from "@/lib/friends";
 import { getL } from "@/lib/lang";
 import { waterLevels } from "@/lib/water";
+import { NO_INDEX } from "@/lib/seo";
 import FriendsClient from "./FriendsClient";
 import type { WaterLevelInput } from "./VesselMini";
 
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { L } = await getL();
-  return { title: `${L("Znajomi", "Friends")} · howmuchwaterdidaiused` };
+  return { title: L("Znajomi", "Friends"), robots: NO_INDEX };
 }
 
 export default async function FriendsPage() {

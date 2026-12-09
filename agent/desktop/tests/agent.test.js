@@ -68,7 +68,40 @@ test("findPython finds python3 here", async () => {
 });
 
 test("status of an empty folder", () => {
-  const s = agent.status(fs.mkdtempSync(path.join(os.tmpdir(), "hm-")));
+  const none = Object.fromEntries(agent.SOURCES.map(s => [s.id, "/nonexistent/" + s.id]));
+  const s = agent.status(fs.mkdtempSync(path.join(os.tmpdir(), "hm-")), none);
   assert.equal(s.installed, false);
-  assert.deepEqual(s.options, { interval: "1h", shareText: false, shareProjects: false });
+  assert.deepEqual(s.options, { sources: ["claude-code"], interval: "1h", shareText: false, shareProjects: false });
+  assert.deepEqual(s.detected, { "claude-code": false, codex: false, antigravity: false, cursor: false });
+});
+
+test("sourcePaths match the Python agent", () => {
+  const l = agent.sourcePaths("linux", {}, "/home/a");
+  assert.equal(l["claude-code"], "/home/a/.claude/projects");
+  assert.equal(l.codex, "/home/a/.codex/sessions");
+  assert.equal(l.antigravity, "/home/a/.gemini/antigravity/brain");
+  assert.equal(l.cursor, "/home/a/.config/Cursor/User/globalStorage/state.vscdb");
+  const m = agent.sourcePaths("darwin", { CODEX_HOME: "/c", CLAUDE_CONFIG_DIR: "/k" }, "/Users/a");
+  assert.equal(m.cursor, "/Users/a/Library/Application Support/Cursor/User/globalStorage/state.vscdb");
+  assert.equal(m.codex, "/c/sessions");
+  assert.equal(m["claude-code"], "/k/projects");
+});
+
+test("status: first install picks the tools found here, later the saved choice", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "hm-"));
+  const paths = agent.sourcePaths("linux", {}, home);
+  fs.mkdirSync(paths.codex, { recursive: true });
+  fs.mkdirSync(path.dirname(paths.cursor), { recursive: true });
+  fs.writeFileSync(paths.cursor, "");
+  const dir = path.join(home, "data");
+  fs.mkdirSync(dir);
+  assert.deepEqual(agent.status(dir, paths).options.sources, ["codex", "cursor"]);
+  fs.writeFileSync(path.join(dir, "config.json"), JSON.stringify({ sources: ["cursor", "bogus", "claude-code"] }));
+  assert.deepEqual(agent.status(dir, paths).options.sources, ["claude-code", "cursor"]);
+});
+
+test("cleanSources keeps known ids in the usual order", () => {
+  assert.deepEqual(agent.cleanSources(["cursor", "x", "codex", "cursor"]), ["codex", "cursor"]);
+  assert.equal(agent.cleanSources([]), null);
+  assert.equal(agent.cleanSources("codex"), null);
 });

@@ -1,0 +1,19 @@
+{
+  "displayName": "How much water did AI use",
+  "description": "Live estimate of the water behind your Claude Code work: a counter in the status bar and the ladder of containers from a glass to the oceans.",
+  "category": "How much water",
+  "container.title": "Water",
+  "view.ladder": "Ladder",
+  "cmd.openLadder": "Show the ladder of containers",
+  "cmd.openDashboard": "Open the dashboard on the website",
+  "cmd.syncNow": "Send data to my account now (agent)",
+  "cmd.rescan": "Recount from all transcripts",
+  "cfg.statusBar": "What the status bar counter shows.",
+  "cfg.statusBar.today": "Water today",
+  "cfg.statusBar.project": "Water of the open project (whole history)",
+  "cfg.statusBar.total": "Water of the whole history",
+  "cfg.statusBar.hidden": "Do not show the counter",
+  "cfg.notifyUnlock": "Show a notification when the water of your history fills the next container.",
+  "cfg.language": "Language of the counter and the ladder. auto = the language of VS Code (Polish or English).",
+  "cfg.server": "Address of the howmuchwaterdidaiused website, e.g. https://example.com. Used by \"Open the dashboard\" and when no agent is installed. Empty = the address the installed agent sends to."
+}

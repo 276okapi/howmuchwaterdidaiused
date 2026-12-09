@@ -28,13 +28,19 @@ const nextConfig = {
   // mysql2 is a Node driver: keep it out of the bundle
   serverExternalPackages: ["mysql2"],
   poweredByHeader: false,
+  // release id set by deploy/cpanel-release.sh at build time and compiled in; /api/health reports it
+  env: { HMW_RELEASE: process.env.HMW_RELEASE ?? "" },
   // old Polish addresses: bookmarks and links in earlier agents and installers keep working
   async redirects() {
     const moved = [
       ["/pulpit", "/dashboard"], ["/dni", "/days"], ["/prompty", "/prompts"], ["/konto", "/account"],
       ["/o-serwisie", "/about"], ["/prywatnosc", "/privacy"], ["/raport", "/dashboard"], ["/raport/widok", "/report/view"],
     ];
-    return moved.map(([source, destination]) => ({ source, destination, permanent: true }));
+    return [
+      ...moved.map(([source, destination]) => ({ source, destination, permanent: true })),
+      // the old "About the app" page: its community totals now sit under the scene on /bucket
+      { source: "/about-app", destination: "/bucket", permanent: false },
+    ];
   },
   async rewrites() {
     return [

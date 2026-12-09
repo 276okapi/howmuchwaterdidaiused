@@ -105,6 +105,13 @@ else
   set_env BETTER_AUTH_URL "$URL"
   ok "istniejący .env ($URL)"
 fi
+# installers folder, filled by GitHub Actions (.github/workflows/desktop-app.yml, job upload-vh)
+# shellcheck disable=SC2088  # the ~ is meant literally here: the site expands it
+grep -qE '^AGENT_INSTALLERS_DIR=' "$ENV_FILE" || set_env AGENT_INSTALLERS_DIR '~/installers'
+INSTALLERS=$(grep -E '^AGENT_INSTALLERS_DIR=' "$ENV_FILE" | cut -d= -f2-)
+INSTALLERS="${INSTALLERS/#\~/$HOME}"
+mkdir -p "$INSTALLERS"
+ok "instalki z folderu $INSTALLERS"
 chmod 600 "$ENV_FILE"
 
 # ---------------------------------------------------------------------------------------------
@@ -151,7 +158,8 @@ step "Restart aplikacji"
 cloudlinux-selector restart --json --interpreter nodejs --app-root "$APP_ROOT" >/dev/null 2>&1 || touch "$WEB/tmp/restart.txt" 2>/dev/null || true
 code=000
 for _ in $(seq 1 20); do
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$URL/login" || true)
+  # the API, not a page: the hosting's bot check answers 200 for pages even when the app is down
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$URL/api/health" || true)
   [ "$code" = "200" ] && break
   sleep 3
 done
@@ -170,5 +178,6 @@ Załóż konto (Rejestracja), potem zainstaluj agenta w zakładce Agent.
     VALUES (1, 'mail.twojadomena.pl', 465, 1, 'no-reply@twojadomena.pl', 'HASLO',
             'no-reply@twojadomena.pl', 'howmuchwaterdidaiused');
   (skrzynkę no-reply załóż w cPanelu: Email Accounts)
-- Aktualizacja: cd $SRC && git pull && bash deploy/cpanel.sh
+- Aktualizacje: automatycznie z gałęzi deploy (GitHub Actions, deploy/cpanel-release.sh, bez przerwy w działaniu).
+  Ręcznie, z przerwą na czas budowania: cd $SRC && git pull && bash deploy/cpanel.sh
 DONE

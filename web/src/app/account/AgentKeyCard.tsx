@@ -45,7 +45,7 @@ export default function AgentKeyCard({ lang, ...props }: { lang: Lang; start: st
       {done && (
         <div className="notice" style={{ marginTop: 14, marginBottom: 0 }}>
           {L("Nowy klucz jest gotowy. Pobierz webhook ponownie w zakładce", "The new key is ready. Download the webhook again on the")}{" "}
-          <a href="/agent">Webhook</a>{" "}
+          <a href="/webhook">Webhook</a>{" "}
           {L("i zainstaluj go na swoich komputerach.", "page and install it on your computers.")}
         </div>
       )}

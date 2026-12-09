@@ -1,10 +1,17 @@
 // /agent/connect?code=ABCD-1234 - confirming the code shown by the desktop app (macOS / Linux).
+import type { Metadata } from "next";
 import AppShell from "@/components/AppShell";
 import { getL } from "@/lib/lang";
 import { findPair, normalizeCode } from "@/lib/agent-pair";
+import { NO_INDEX } from "@/lib/seo";
 import ConnectForm from "./ConnectForm";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { L } = await getL();
+  return { title: L("Połącz aplikację z kontem", "Connect the app to your account"), robots: NO_INDEX };
+}
 
 export default async function ConnectPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const raw = (await searchParams).code ?? "";

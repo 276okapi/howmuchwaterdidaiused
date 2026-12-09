@@ -1,13 +1,13 @@
-// Language of the current request: the "lang" cookie (set by the switch), otherwise the
-// browser's first language (Polish -> pl, anything else -> en).
+// Language of the current request: ?lang=pl|en in the address (passed on by src/proxy.ts as a header),
+// otherwise the "lang" cookie (set by the switch / synced with localStorage), otherwise English.
 import { cookies, headers } from "next/headers";
-import { LANG_COOKIE, isLang, pick, type Lang } from "./i18n";
+import { LANG_COOKIE, LANG_HEADER, isLang, pick, type Lang } from "./i18n";
 
 export async function getLang(): Promise<Lang> {
+  const h = (await headers()).get(LANG_HEADER);
+  if (isLang(h)) return h;
   const c = (await cookies()).get(LANG_COOKIE)?.value;
-  if (isLang(c)) return c;
-  const first = ((await headers()).get("accept-language") || "").split(",")[0].trim().toLowerCase();
-  return first.startsWith("pl") ? "pl" : "en";
+  return isLang(c) ? c : "en";
 }
 
 export async function getL() {

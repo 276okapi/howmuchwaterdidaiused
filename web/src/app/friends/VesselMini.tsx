@@ -70,10 +70,12 @@ export default function VesselMini({
   totalLitres,
   levels,
   lang,
+  large = false,
 }: {
   totalLitres: number;
   levels: WaterLevelInput[] | null;
   lang: Lang;
+  large?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
   const tank = resolveTank(totalLitres, levels, lang);
@@ -86,8 +88,8 @@ export default function VesselMini({
   const pct = Math.round(tank.frac * 100);
 
   return (
-    <div className="friend-level-footer">
-      <svg className="friend-vessel-bg" viewBox="0 0 64 48" aria-hidden="true">
+    <div className={large ? "friend-level-footer large" : "friend-level-footer"}>
+      <svg className={large ? "friend-vessel-bg large" : "friend-vessel-bg"} viewBox="0 0 64 48" aria-hidden="true">
         <defs>
           <clipPath id={`vc-${uid}`}>
             <path d={v.b} />

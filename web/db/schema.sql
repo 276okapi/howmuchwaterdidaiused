@@ -6,14 +6,18 @@
 CREATE TABLE IF NOT EXISTS cw_turn (
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id     VARCHAR(36)     NOT NULL,
+  source      VARCHAR(32)     NOT NULL DEFAULT 'claude-code',
   sid         VARCHAR(64)     NOT NULL,
   started_at  DATETIME(3)     NOT NULL,
   data        JSON            NOT NULL,
+  -- 1 = implausible (see water-core.mjs): kept for the user's own report, left out of rankings
+  flagged     TINYINT(1)      NOT NULL DEFAULT 0,
   created_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
-  UNIQUE KEY uq_cw_turn (user_id, sid, started_at),
+  UNIQUE KEY uq_cw_turn (user_id, source, sid, started_at),
   KEY ix_cw_turn_user_time (user_id, started_at),
+  KEY ix_cw_turn_user_source_time (user_id, source, started_at),
   CONSTRAINT fk_cw_turn_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
 ) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
 
@@ -101,4 +105,110 @@ CREATE TABLE IF NOT EXISTS cw_friend (
   CONSTRAINT fk_cw_friend_a FOREIGN KEY (user_a) REFERENCES cw_user (id) ON DELETE CASCADE,
   CONSTRAINT fk_cw_friend_b FOREIGN KEY (user_b) REFERENCES cw_user (id) ON DELETE CASCADE,
   CONSTRAINT fk_cw_friend_req FOREIGN KEY (requester) REFERENCES cw_user (id) ON DELETE CASCADE
+) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
+
+-- Groups: shared indicator across multiple accounts/devices of one person or a team.
+-- Soft-deleted via deleted_at / deleted_by; full trace kept in cw_group_event.
+CREATE TABLE IF NOT EXISTS cw_group (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name        VARCHAR(80)     NOT NULL,
+  description VARCHAR(240)    NULL,
+  owner_id    VARCHAR(36)     NOT NULL,
+  created_by  VARCHAR(36)     NOT NULL,
+  created_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  deleted_at  DATETIME(3)     NULL,
+  deleted_by  VARCHAR(36)     NULL,
+  -- goal: fill `goal_litres` together, counted from goal_started_at (owner sets it)
+  goal_litres        DECIMAL(20, 3) NULL,
+  goal_tank          VARCHAR(32)    NULL,
+  goal_started_at    DATETIME(3)    NULL,
+  goal_deadline      DATE           NULL,
+  goal_reached_at    DATETIME(3)    NULL,
+  -- owner's choice: members see each other's stats (each member can still hide their own)
+  share_member_stats TINYINT(1)     NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY ix_cw_group_owner (owner_id),
+  KEY ix_cw_group_deleted (deleted_at),
+  CONSTRAINT fk_cw_group_owner FOREIGN KEY (owner_id) REFERENCES cw_user (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cw_group_creator FOREIGN KEY (created_by) REFERENCES cw_user (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cw_group_deleter FOREIGN KEY (deleted_by) REFERENCES cw_user (id) ON DELETE SET NULL
+) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
+
+-- Group memberships & invitations (independent of cw_friend, soft-deleted via status + deleted_at/deleted_by).
+CREATE TABLE IF NOT EXISTS cw_group_member (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  group_id    BIGINT UNSIGNED NOT NULL,
+  user_id     VARCHAR(36)     NOT NULL,
+  invited_by  VARCHAR(36)     NOT NULL,
+  role        ENUM('owner', 'member') NOT NULL DEFAULT 'member',
+  status      ENUM('pending', 'accepted', 'declined', 'removed', 'left', 'cancelled') NOT NULL DEFAULT 'pending',
+  created_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at  DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  deleted_at  DATETIME(3)     NULL,
+  deleted_by  VARCHAR(36)     NULL,
+  -- the member's own choice: hide my stats from the other members even when sharing is on
+  hide_stats  TINYINT(1)      NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_cw_group_member (group_id, user_id),
+  KEY ix_cw_group_member_user_status (user_id, status, deleted_at),
+  CONSTRAINT fk_cw_group_member_group FOREIGN KEY (group_id) REFERENCES cw_group (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cw_group_member_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cw_group_member_inviter FOREIGN KEY (invited_by) REFERENCES cw_user (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cw_group_member_deleter FOREIGN KEY (deleted_by) REFERENCES cw_user (id) ON DELETE SET NULL
+) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
+
+-- Audit trail for group actions (created, invited, accepted, declined, cancelled, kicked, left, deleted).
+CREATE TABLE IF NOT EXISTS cw_group_event (
+  id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  group_id       BIGINT UNSIGNED NOT NULL,
+  actor_id       VARCHAR(36)     NOT NULL,
+  target_user_id VARCHAR(36)     NULL,
+  action         VARCHAR(32)     NOT NULL,
+  meta           VARCHAR(255)    NULL,
+  created_at     DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  KEY ix_cw_group_event_group_time (group_id, created_at),
+  CONSTRAINT fk_cw_group_event_group FOREIGN KEY (group_id) REFERENCES cw_group (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cw_group_event_actor FOREIGN KEY (actor_id) REFERENCES cw_user (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cw_group_event_target FOREIGN KEY (target_user_id) REFERENCES cw_user (id) ON DELETE SET NULL
+) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
+
+-- Daily sums per user and UTC day, kept up to date on every /api/ingest. The ranking, group goals and
+-- community totals read this instead of the JSON in cw_turn. flagged = the day is implausible.
+CREATE TABLE IF NOT EXISTS cw_user_day (
+  user_id        VARCHAR(36)    NOT NULL,
+  day            DATE           NOT NULL,
+  prompts        INT UNSIGNED   NOT NULL DEFAULT 0,
+  litres         DECIMAL(20, 6) NOT NULL DEFAULT 0,
+  flagged_turns  INT UNSIGNED   NOT NULL DEFAULT 0,
+  flagged        TINYINT(1)     NOT NULL DEFAULT 0,
+  updated_at     DATETIME(3)    NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id, day),
+  KEY ix_cw_user_day_day (day, flagged),
+  CONSTRAINT fk_cw_user_day_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
+) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
+
+-- Ranking ("our shared sea"): only users who opted in, shown under a nickname, never the e-mail.
+CREATE TABLE IF NOT EXISTS cw_ranking (
+  user_id     VARCHAR(36)  NOT NULL,
+  nickname    VARCHAR(32)  NOT NULL,
+  opt_in      TINYINT(1)   NOT NULL DEFAULT 0,
+  created_at  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id),
+  UNIQUE KEY uq_cw_ranking_nickname (nickname),
+  CONSTRAINT fk_cw_ranking_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
+) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK
+
+-- Public share card ("my AI used 2 bathtubs of water this month"): exists only while the user keeps
+-- sharing on. The card shows the ranking nickname (or "Someone"), never the name or e-mail.
+CREATE TABLE IF NOT EXISTS cw_share (
+  user_id     VARCHAR(36)  NOT NULL,
+  token       CHAR(22)     NOT NULL,
+  lang        CHAR(2)      NOT NULL DEFAULT 'pl',
+  created_at  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id),
+  UNIQUE KEY uq_cw_share_token (token),
+  CONSTRAINT fk_cw_share_user FOREIGN KEY (user_id) REFERENCES cw_user (id) ON DELETE CASCADE
 ) ENGINE=InnoDB; -- charset/collation inherited from the database, must match cw_user for the FK

@@ -4,11 +4,23 @@ import PublicShell from "@/components/PublicShell";
 import { getSession } from "@/lib/auth";
 import { getL } from "@/lib/lang";
 import type { L as LFn } from "@/lib/i18n";
+import { APP_NAME } from "@/lib/brand.mjs";
+import { jsonLdScript, localeAlternates, localePath, ogLocale, seoCopy, siteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
-  const { L } = await getL();
-  return { title: `${L("Co znajdziesz po zalogowaniu", "What you get after signing in")} · howmuchwaterdidaiused` };
+  const { lang } = await getL();
+  const copy = seoCopy(lang);
+  return {
+    title: copy.aboutTitle,
+    description: copy.aboutDesc,
+    alternates: localeAlternates("/about", lang),
+    openGraph: {
+      title: `${copy.aboutTitle} · ${APP_NAME}`,
+      description: copy.aboutDesc,
+      url: localePath("/about", lang), ...ogLocale(lang),
+    },
+  };
 }
 
 const I = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -50,9 +62,30 @@ const features = (L: LFn) => [
     icon: <svg {...I}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4M12 7v5M9.5 9.5 12 12l2.5-2.5" /></svg>,
     text: L("Mały program, który zbiera dane z Twojego komputera.", "A small program that collects data on your computer."),
     points: [
-      L("instalator dla Windows albo kod do skopiowania", "a Windows installer or code to copy"),
+      L("instalator dla Windows, aplikacja dla macOS i Linuksa albo jedno polecenie w terminalu", "a Windows installer, a macOS / Linux app, or one terminal command"),
+      L("Claude Code, Codex i Cursor naraz", "Claude Code, Codex and Cursor at once"),
       L("sam wybierasz, jak często wysyła dane", "you choose how often it sends data"),
       L("treść promptów i nazwy projektów tylko za Twoją zgodą", "prompt text and project names only with your consent"),
+    ],
+  },
+  {
+    name: L("Ranking", "Ranking"),
+    icon: <svg {...I}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" /></svg>,
+    text: L("Wszyscy razem napełniamy jedno morze.", "Together we fill one sea."),
+    points: [
+      L("kto zużył najwięcej wody, a kto pracuje najoszczędniej", "who used the most water, and who works most efficiently"),
+      L("tylko jeśli chcesz, i tylko pod pseudonimem", "only if you want, and only under a nickname"),
+      L("woda liczona na serwerze, jednym przelicznikiem dla wszystkich", "water computed on the server, one conversion for everybody"),
+    ],
+  },
+  {
+    name: L("Grupy", "Groups"),
+    icon: <svg {...I}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><circle cx="17.5" cy="17.5" r="3.5" /></svg>,
+    text: L("Wspólny cel ze znajomymi albo zespołem.", "A shared goal with friends or your team."),
+    points: [
+      L("napełnijcie razem wannę, basen albo własną liczbę litrów", "fill a bathtub, a pool or your own amount together"),
+      L("właściciel decyduje, czy członkowie widzą swoje statystyki", "the owner decides whether members see each other's stats"),
+      L("każdy może ukryć własne liczby", "everyone can hide their own numbers"),
     ],
   },
   {
@@ -69,10 +102,28 @@ const features = (L: LFn) => [
 
 export default async function AboutPage() {
   const session = await getSession().catch(() => null);
-  const { L } = await getL();
+  const { lang, L } = await getL();
+  const copy = seoCopy(lang);
+  const origin = siteUrl().origin;
   const FEATURES = features(L);
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: APP_NAME,
+    url: `${origin}/about`,
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Windows, macOS, Linux",
+    inLanguage: lang === "en" ? "en" : "pl",
+    description: copy.aboutDesc,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "PLN" },
+    author: [
+      { "@type": "Person", name: "Jakub Sikora", url: "https://sikorajakub.pl/" },
+      { "@type": "Person", name: "Piotr Sokolski", url: "https://asujamuto.pl/" },
+    ],
+  };
   return (
     <PublicShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />
       <section className="about-hero">
         <h1>{L("Ile wody zużyła Twoja praca z AI?", "How much water did your AI work use?")}</h1>
         <p>
@@ -85,7 +136,7 @@ export default async function AboutPage() {
 
       <ol className="about-steps">
         <li><b>{L("Załóż konto", "Create an account")}</b><span>{L("E-mailem albo przez Google lub GitHub.", "With e-mail, Google or GitHub.")}</span></li>
-        <li><b>{L("Zainstaluj webhook", "Install the webhook")}</b><span>{L("Na komputerze, na którym pracujesz z asystentem. Zajmuje to minutę.", "On the computer where you work with your assistant. It takes a minute.")}</span></li>
+        <li><b>{L("Zainstaluj webhook", "Install the webhook")}</b><span>{L("Na komputerze, na którym pracujesz z asystentem: Windows, macOS albo Linux. Zajmuje to minutę.", "On the computer where you work with your assistant: Windows, macOS or Linux. It takes a minute.")}</span></li>
         <li><b>{L("Oglądaj raport", "Watch your report")}</b><span>{L("Webhook wysyła dane w tle, a raport aktualizuje się sam.", "The webhook sends data in the background and the report updates itself.")}</span></li>
       </ol>
 
@@ -103,6 +154,23 @@ export default async function AboutPage() {
         ))}
       </div>
 
+      <section className="about-us" aria-labelledby="about-us-heading">
+        <h2 id="about-us-heading" className="about-h2">{L("O nas", "About us")}</h2>
+        <p>
+          <span>
+            Jakub Sikora (
+            <a href="https://sikorajakub.pl/" target="_blank" rel="noopener noreferrer">sikorajakub.pl</a>)
+          </span>
+          <span className="about-us-sep" aria-hidden="true">·</span>
+          <span>
+            Piotr Sokolski (
+            <a href="https://asujamuto.pl/" target="_blank" rel="noopener noreferrer">asujamuto.pl</a>)
+          </span>
+          <span className="about-us-sep" aria-hidden="true">·</span>
+          <Link href="/start#o-nas">{L("Kim jesteśmy i dlaczego to robimy", "Who we are and why we do this")}</Link>
+        </p>
+      </section>
+
       <div className="about-cta">
         {session ? (
           <Link className="btn btn-primary" href="/dashboard">{L("Przejdź do raportu", "Go to your report")}</Link>
@@ -112,6 +180,7 @@ export default async function AboutPage() {
             <Link className="btn btn-ghost" href="/login">{L("Zaloguj się", "Sign in")}</Link>
           </>
         )}
+        <Link className="btn btn-ghost" href="/methodology">{L("Jak liczymy wodę", "How we estimate water")}</Link>
         <Link className="btn btn-ghost" href="/privacy">{L("Polityka prywatności", "Privacy policy")}</Link>
       </div>
     </PublicShell>

@@ -9,3 +9,7 @@ _test/
 
 # local settings for deploy/docker-compose.*.yml (may hold tokens)
 deploy/.env
+
+# deploy/cpanel-release.sh: lock in the live copy, build cache in the build copy
+.release.lock
+/.next-cache/

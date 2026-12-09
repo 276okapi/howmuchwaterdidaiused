@@ -1,6 +1,7 @@
 "use client";
 // Slide-out menu on the left: one item per feature, sign-out at the very bottom.
 import Link from "next/link";
+import HeartIcon from "./HeartIcon";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
@@ -14,13 +15,18 @@ type Item = { href: string; label: string; icon: React.ReactNode; badge?: number
 const ICON = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 // groups of menu items; a group with a title is shown under a small heading
-const groups = (L: LFn, pendingInvites = 0): { title?: string; items: Item[] }[] => [
+const groups = (L: LFn, pendingInvites = 0, pendingGroupInvites = 0): { title?: string; items: Item[] }[] => [
   {
     items: [
       {
         href: "/dashboard",
         label: L("Pulpit", "Dashboard"),
         icon: <svg {...ICON}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>,
+      },
+      {
+        href: "/bucket",
+        label: L("Kubełek", "Bucket"),
+        icon: <svg {...ICON}><path d="M4.5 9h15l-1.6 11.2a1 1 0 0 1-1 .8H7.1a1 1 0 0 1-1-.8z" /><path d="M6.5 9a5.5 5.5 0 0 1 11 0" /><path d="M6 14c2 1 4 1 6 0s4-1 6 0" /></svg>,
       },
     ],
   },
@@ -48,7 +54,18 @@ const groups = (L: LFn, pendingInvites = 0): { title?: string; items: Item[] }[]
         icon: <svg {...ICON}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>,
       },
       {
-        href: "/agent",
+        href: "/groups",
+        label: L("Grupy", "Groups"),
+        badge: pendingGroupInvites > 0 ? pendingGroupInvites : undefined,
+        icon: <svg {...ICON}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><circle cx="17.5" cy="17.5" r="3.5" /></svg>,
+      },
+      {
+        href: "/ranking",
+        label: L("Ranking", "Ranking"),
+        icon: <svg {...ICON}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" /></svg>,
+      },
+      {
+        href: "/webhook",
         label: "Webhook",
         icon: <svg {...ICON}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4M12 7v5M9.5 9.5 12 12l2.5-2.5" /></svg>,
       },
@@ -72,14 +89,16 @@ export default function SideMenu({
   email,
   lang,
   pendingInvites = 0,
+  pendingGroupInvites = 0,
 }: {
   name: string;
   email: string;
   lang: Lang;
   pendingInvites?: number;
+  pendingGroupInvites?: number;
 }) {
   const L = pick(lang);
-  const GROUPS = groups(L, pendingInvites);
+  const GROUPS = groups(L, pendingInvites, pendingGroupInvites);
   const ITEMS = GROUPS.flatMap(g => g.items);
   const THEMES = themes(L);
   const [open, setOpen] = useState(false);
@@ -120,13 +139,14 @@ export default function SideMenu({
   }
 
   const current = ITEMS.find(i => pathname.startsWith(i.href));
+  const title = current?.label ?? APP_NAME;
 
   return (
     <>
       <header className="app-top">
         <button
           ref={toggleRef}
-          className={pendingInvites > 0 ? "app-burger has-badge" : "app-burger"}
+          className={pendingInvites + pendingGroupInvites > 0 ? "app-burger has-badge" : "app-burger"}
           aria-expanded={open}
           aria-controls="app-menu"
           aria-label={open ? L("Zamknij menu", "Close menu") : L("Otwórz menu", "Open menu")}
@@ -134,16 +154,16 @@ export default function SideMenu({
         >
           <span /><span /><span />
         </button>
-        <span className="app-title">{current?.label ?? APP_NAME}</span>
+        <span className="app-title">{title}</span>
+        <Link href="/dashboard" className="app-top-brand">
+          <span className="app-drop" aria-hidden="true" />
+          <span>{APP_NAME}</span>
+        </Link>
       </header>
 
       <div className={open ? "app-scrim show" : "app-scrim"} onClick={() => setOpen(false)} aria-hidden />
 
       <nav id="app-menu" ref={panelRef} className={open ? "app-menu open" : "app-menu"} aria-label="Menu" inert={!open}>
-        <div className="app-brand">
-          <span className="app-drop" aria-hidden />
-          {APP_NAME}
-        </div>
         <div className="app-user">
           <b>{name}</b>
           <span>{email}</span>
@@ -171,6 +191,10 @@ export default function SideMenu({
             <nav className="app-legal" aria-label={L("Informacje", "Information")}>
               <Link href="/about">{L("Co jest w serwisie", "What's inside")}</Link>
               <Link href="/privacy">{L("Polityka prywatności", "Privacy policy")}</Link>
+              <Link href="/support" className="app-support">
+                <HeartIcon size={13} />
+                {L("Wesprzyj nas", "Support us")}
+              </Link>
             </nav>
             <LangSwitch lang={lang} />
           </div>

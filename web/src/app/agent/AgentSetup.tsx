@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { pick, type Lang, type L as LFn } from "@/lib/i18n";
 
-type Os = "windows" | "macos" | "linux";
+export type Os = "windows" | "macos" | "linux";
 const SYSTEMS: { id: Os; label: string; ready: boolean }[] = [
   { id: "windows", label: "Windows", ready: true },
   { id: "macos", label: "macOS", ready: true },
@@ -14,21 +14,13 @@ const UNIX_HOME: Record<"macos" | "linux", string> = {
   linux: "~/.local/share/howmuchwaterdidaiused/howmuchwaterdidaiused.py",
 };
 
-const SOURCES = [
-  { name: "Claude Code", ready: true },
-  { name: "OpenAI Codex CLI", ready: false },
-  { name: "Gemini CLI", ready: false },
-  { name: "Cursor", ready: false },
-  { name: "GitHub Copilot", ready: false },
-];
-
 const I = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 export type DesktopDownload = { file: string; os: "macos" | "linux"; label: string };
 
-export default function AgentSetup({ lang, desktop }: { lang: Lang; desktop: DesktopDownload[] }) {
+export default function AgentSetup({ lang, desktop, initialOs = "windows" }: { lang: Lang; desktop: DesktopDownload[]; initialOs?: Os }) {
   const L = pick(lang);
-  const [os, setOs] = useState<Os>("windows");
+  const [os, setOs] = useState<Os>(initialOs);
   const unix = os !== "windows";
   const kind = unix ? "py" : "ps";
   const [tab, setTab] = useState<"installer" | "terminal" | "manual">("installer");
@@ -88,20 +80,15 @@ export default function AgentSetup({ lang, desktop }: { lang: Lang; desktop: Des
             ))}
           </div>
         </div>
-        <div>
-          <h2>{L("Źródło danych", "Data source")}</h2>
-          <ul className="sources">
-            {SOURCES.map(s => (
-              <li key={s.name} className={s.ready ? "" : "off"}>
-                <span className="check" aria-hidden>{s.ready ? "✓" : ""}</span>
-                {s.name}
-                {!s.ready && <small>{L("wkrótce", "soon")}</small>}
-              </li>
-            ))}
-          </ul>
-        </div>
       </section>
       <DataScope mode={tab} unix={unix} L={L} />
+      <div className="notice" style={{ margin: 0, fontSize: 13 }}>
+        <b>{L("Ważne:", "Note:")}</b>{" "}
+        {L(
+          "Ze względu na architekturę działania narzędzi webhook czyta wyłącznie lokalne logi sesji zapisywane na dysku (np. Claude Code, Codex CLI, Antigravity, Cursor). Zwykłe czaty chmurowe w przeglądarce i aplikacjach (np. claude.ai, zwykły czat Claude Desktop, chatgpt.com) nie zapisują lokalnych transkryptów tokenów na komputerze i nie są zliczane.",
+          "Due to how these tools are architected, the webhook only reads local session logs saved on disk (e.g. Claude Code, Codex CLI, Antigravity, Cursor). Regular cloud chats in the browser or desktop apps (e.g. claude.ai, standard Claude Desktop chat, chatgpt.com) do not save local token transcripts on your computer and are not counted.",
+        )}
+      </div>
       </aside>
 
       <div className="agent-main">
@@ -144,8 +131,8 @@ export default function AgentSetup({ lang, desktop }: { lang: Lang; desktop: Des
               <h3>{L("Wybierz opcje i kliknij Zainstaluj", "Pick the options and click Install")}</h3>
               <p>
                 {L(
-                  "Źródło danych, jak często wysyłać dane i co udostępniasz. Instalator ustawia wysyłanie w tle i od razu wysyła pierwsze dane. Ustawienia zmienisz później z menu Start: „howmuchwaterdidaiused”.",
-                  "The data source, how often to send data and what you share. The installer sets up sending in the background and sends the first data right away. Change the settings later from the Start menu: “howmuchwaterdidaiused”.",
+                  "Źródła danych, jak często wysyłać dane i co udostępniasz. Instalator ustawia wysyłanie w tle i od razu wysyła pierwsze dane. Ustawienia zmienisz później z menu Start: „howmuchwaterdidaiused”.",
+                  "Which data sources to track, how often to send data, and what you share. The installer sets up sending in the background and sends the first data right away. Change the settings later from the Start menu: “howmuchwaterdidaiused”.",
                 )}
               </p>
             </li>
@@ -288,7 +275,7 @@ function DataScope({ mode, unix, L }: { mode: "installer" | "terminal" | "manual
   );
 }
 
-/** macOS / Linux: download the .py, run one command in the terminal, answer three questions. */
+/** macOS / Linux: download the .py, run one command in the terminal, answer a few questions. */
 function DesktopSteps({ os, files, L, onTerminal }: { os: "macos" | "linux"; files: DesktopDownload[]; L: LFn; onTerminal: () => void }) {
   const mac = os === "macos";
   const deb = files.find(f => f.file.endsWith(".deb"))?.file ?? "howmuchwaterdidaiused_*_amd64.deb";
@@ -363,9 +350,10 @@ function UnixSteps({ os, L }: { os: "macos" | "linux"; L: LFn }) {
           <p className="muted">{L("Plik zapisał się gdzie indziej? Podaj jego ścieżkę zamiast ~/Downloads/…", "Saved it somewhere else? Use its path instead of ~/Downloads/…")}</p>
         </li>
         <li>
-          <h3>{L("Odpowiedz na trzy pytania", "Answer three questions")}</h3>
+          <h3>{L("Odpowiedz na kilka pytań", "Answer a few questions")}</h3>
           <p>
-            {L("Jak często wysyłać dane i co udostępniasz. Webhook ustawi wysyłanie w tle ", "How often to send data and what you share. The webhook sets up sending in the background ")}
+            {L("Z których narzędzi AI wysyłać dane (Claude Code, Codex CLI, Antigravity, Cursor: znalezione na komputerze są zaznaczone), jak często i co udostępniasz. Webhook ustawi wysyłanie w tle ",
+               "Which AI tools to send data from (Claude Code, Codex CLI, Antigravity, Cursor: the ones found on the computer are preselected), how often and what you share. The webhook sets up sending in the background ")}
             {mac ? L("(launchd, bez uprawnień administratora)", "(launchd, no admin rights)") : L("(timer systemd albo cron, bez sudo)", "(a systemd timer or cron, no sudo)")}
             {L(" i od razu wyśle pierwsze dane.", " and sends the first data right away.")}
           </p>
