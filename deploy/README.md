@@ -62,11 +62,18 @@ Instalki (aplikacja na macOS / Linux i instalator Windows) leżą w `~/installer
 więc wdrożenia ich nie ruszają. `deploy/cpanel.sh` i `deploy/cpanel-release.sh` same zakładają ten folder
 i wpisują do `web/.env` `AGENT_INSTALLERS_DIR=~/installers` (jeśli go tam nie ma).
 
-Wypełnia go GitHub Actions (`.github/workflows/desktop-app.yml`, zadanie `upload-vh`): po pushu na `deploy`
-(gdy zmieniła się aplikacja lub agent; albo Run workflow na `deploy`) i po tagu `v<wersja>` (bez `-rc` itp.)
-buduje instalki i, po zatwierdzeniu w środowisku `production` (jak wydanie), kopiuje je przez SSH tymi
-samymi sekretami co wdrożenie (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KEY`, `DEPLOY_PORT`). Inny folder:
-zmienna Actions `INSTALLERS_DIR` i ta sama ścieżka w `AGENT_INSTALLERS_DIR`.
+Wypełnia go GitHub Actions (`.github/workflows/desktop-app.yml`, skrypt `.github/scripts/vh.sh`):
+- **każdy build** (push zmieniający aplikację lub agenta, na dowolnej gałęzi, i tag) wysyła pliki przez SSH
+  do `~/installers-builds/<gałąź>-<commit>/`. Zostaje 5 ostatnich buildów (ok. 400 MB każdy: pilnuj miejsca
+  na hostingu). Zamiast artefaktów GitHuba, więc bez limitu miejsca Actions. Wersje testowe są tam do
+  pobrania przez Menedżer plików albo scp.
+- **publikacja** (zadanie `upload-vh`: push na `deploy` albo tag `v<wersja>` bez `-rc`, po zatwierdzeniu
+  w środowisku `production`) kopiuje ten build na serwerze do `~/installers`, skąd pobiera go strona.
+- **GitHub Release** (tag) bierze pliki z tego samego folderu na serwerze.
+
+Wszystko tymi samymi sekretami co wdrożenie (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KEY`, `DEPLOY_PORT`).
+Inne foldery: zmienne Actions `BUILDS_DIR` i `INSTALLERS_DIR` (ta druga z tą samą ścieżką w
+`AGENT_INSTALLERS_DIR`).
 
 Ręcznie też można (Menedżer plików, scp). Nazwy muszą mieć bieżącą wersję agenta, np.
 `howmuchwaterdidaiused-1.1.0-macos-arm64.dmg`, `howmuchwaterdidaiused-1.1.0-linux-x86_64.AppImage`,
