@@ -56,6 +56,23 @@ Aktualizacje idą automatycznie z GitHub Actions (niżej). Ręcznie, z przerwą 
 Na serwerze nic nie trzeba przygotowywać: kopia do budowania (`<DEPLOY_DIR>-build`, git worktree kopii strony)
 powstaje przy pierwszym wdrożeniu. Zajmuje dodatkowe miejsce na dysku: drugi build i pamięć podręczną budowania.
 
+### Instalki z folderu na serwerze
+
+Instalki (aplikacja na macOS / Linux i instalator Windows) leżą w `~/installers`, poza repozytorium,
+więc wdrożenia ich nie ruszają. `deploy/cpanel.sh` sam zakłada ten folder i wpisuje do `web/.env`
+`AGENT_INSTALLERS_DIR=~/installers`.
+
+Wypełnia go GitHub Actions (`.github/workflows/desktop-app.yml`, zadanie `upload-vh`): po każdym pushu
+na `develop` i po tagu `v<wersja>` (bez `-rc` itp.) buduje instalki i kopiuje je przez SSH, tymi samymi
+sekretami co wdrożenie (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KEY`, `DEPLOY_PORT`). Inny folder: zmienna
+Actions `INSTALLERS_DIR` i ta sama ścieżka w `AGENT_INSTALLERS_DIR`.
+
+Ręcznie też można (Menedżer plików, scp). Nazwy muszą mieć bieżącą wersję agenta, np.
+`howmuchwaterdidaiused-1.1.0-macos-arm64.dmg`, `howmuchwaterdidaiused-1.1.0-linux-x86_64.AppImage`,
+`howmuchwaterdidaiused_1.1.0_amd64.deb`, a Windows: `howmuchwaterdidaiused-setup.exe`. Plików, których nie
+ma w folderze, strona szuka w GitHub Release; `AGENT_APP_URL=off` w `.env` = tylko folder.
+Pliki starszych wersji zostają w folderze: usuwaj je ręcznie, gdy zajmują miejsce.
+
 Jeśli budowanie skończy się błędem braku pamięci (limit hostingu), zbuduj aplikację na swoim komputerze
 (`npm run build` w `web/`) i wgraj katalog `web/.next` na serwer, potem w panelu Setup Node.js App: Restart.
 

@@ -3,6 +3,7 @@
 // /api/agent/file/<name> at install time; the manual setup shows them for copying.
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 export const AGENT_VERSION = "1.1.0";
@@ -59,7 +60,17 @@ const REPO_SOURCES: Record<string, string> = {
   [UNIX_AGENT]: `agent/unix/${UNIX_AGENT}`,
 };
 
+/** Folder with the installers on the server (AGENT_INSTALLERS_DIR in .env, "~/" = home); null when not set. */
+export function installersDir() {
+  const v = process.env.AGENT_INSTALLERS_DIR?.trim();
+  if (!v) return null;
+  return path.resolve(v === "~" || v.startsWith("~/") ? path.join(os.homedir(), v.slice(1)) : v);
+}
+
 export function readAgentFile(name: AgentFileName | typeof SETUP_EXE) {
+  // the Windows installer put into the installers folder wins over the copy built with the site
+  const dir = installersDir();
+  if (name === SETUP_EXE && dir && existsSync(path.join(dir, SETUP_EXE))) return readFile(path.join(dir, SETUP_EXE));
   if (process.env.NODE_ENV !== "production") {
     const src = path.join(process.cwd(), "..", REPO_SOURCES[name]);
     if (existsSync(src)) return readFile(src);
