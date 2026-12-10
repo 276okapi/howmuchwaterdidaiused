@@ -4,7 +4,7 @@ Ile wody zużyła Twoja praca z AI? Projekt liczy statystyki pracy z Claude Code
 transkryptów (`~/.claude/projects`): prompty, czas pracy agenta, koszt według cen API i szacowaną
 ilość wody. Pokazuje je w interaktywnym raporcie na stronie.
 
-Strona: https://howmuchwaterdidaiused.sikorajakub.pl
+Strona: https://howmuchwaterdidaiused.com
 
 Wszystkie wskaźniki są liczone deterministycznie, regułami w kodzie: nic nie wywołuje modelu
 językowego. Woda to szacunek z jawnego przelicznika (`report/woda.json`), nie pomiar.
@@ -110,7 +110,7 @@ Mono (`mono-devel`) albo Windows do zbudowania instalatora `.exe`.
 
 ## Wydania (GitHub Releases)
 
-Aplikacja na macOS / Linux, instalator dla Windows i agenci mają jedną wersję: `agent/VERSION` (teraz `1.0.0`).
+Aplikacja na macOS / Linux, instalator dla Windows i agenci mają jedną wersję: `agent/VERSION` (teraz `1.1.1`).
 Skrypt wpisuje ją we wszystkie pliki (aplikacja, `sync.ps1`, `Setup.cs`, agent w Pythonie, strona),
 a CI sprawdza, czy się zgadzają.
 

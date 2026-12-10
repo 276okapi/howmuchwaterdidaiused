@@ -7,7 +7,10 @@ const os = require("node:os");
 const path = require("node:path");
 const agent = require("./lib/agent");
 
-const DEFAULT_SERVER = "https://howmuchwaterdidaiused.sikorajakub.pl";
+const DEFAULT_SERVER = "https://howmuchwaterdidaiused.com";
+// the site moved: a saved address of the old one is read as the new one
+const OLD_SERVER = "https://howmuchwaterdidaiused.sikorajakub.pl";
+const migrateServer = s => (s.replace(/\/+$/, "") === OLD_SERVER ? DEFAULT_SERVER : s);
 const statePath = () => path.join(app.getPath("userData"), "state.json");
 const logPath = () => path.join(app.getPath("userData"), "app.log");
 
@@ -59,7 +62,7 @@ function loadState() {
   const sysLang = (app.getPreferredSystemLanguages?.()[0] || app.getLocale() || "en").toLowerCase();
   return {
     lang: s.lang === "pl" || s.lang === "en" ? s.lang : sysLang.startsWith("pl") ? "pl" : "en",
-    server: typeof s.server === "string" && /^https?:\/\//.test(s.server) ? s.server : DEFAULT_SERVER,
+    server: typeof s.server === "string" && /^https?:\/\//.test(s.server) ? migrateServer(s.server) : DEFAULT_SERVER,
     apiKey,
     email: s.email || null,
   };

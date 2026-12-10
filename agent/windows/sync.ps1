@@ -38,7 +38,7 @@ param(
 # --- end of parameters: the site builds the one-file agent from the code below ---
 
 $ErrorActionPreference = 'Stop'
-$AgentVersion = '1.1.0'
+$AgentVersion = '1.1.1'
 # one-file agent: settings and files are in the script, the working folder is fixed
 $oneFile = Test-Path variable:AgentConfig
 $here = if ($oneFile) { Join-Path $env:LOCALAPPDATA 'howmuchwaterdidaiused' } else { $PSScriptRoot }
@@ -207,6 +207,7 @@ try {
         throw "Brak adresu strony albo klucza API (config.json). Pobierz webhook ponownie ze strony."
     }
     $server = ([string]$cfg['server']).TrimEnd('/')
+    if ($server -eq 'https://howmuchwaterdidaiused.sikorajakub.pl') { $server = 'https://howmuchwaterdidaiused.com' }   # the site moved
     $supported = @('claude-code', 'codex', 'antigravity', 'cursor')
     $activeList = [System.Collections.Generic.List[string]]::new()
     if ($cfg['sources']) {
