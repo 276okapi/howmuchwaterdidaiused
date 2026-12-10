@@ -34,7 +34,7 @@ npm run dist:mac     # na Macu: dist/howmuchwaterdidaiused-<wersja>-macos-arm64.
 npm run dist:linux   # na Linuksie: dist/howmuchwaterdidaiused-<wersja>-linux-x86_64.AppImage i howmuchwaterdidaiused_<wersja>_amd64.deb
 ```
 
-Domyślna strona: `https://howmuchwaterdidaiused.sikorajakub.pl` (`DEFAULT_SERVER` w `main.js`; w oknie
+Domyślna strona: `https://howmuchwaterdidaiused.com` (`DEFAULT_SERVER` w `main.js`; w oknie
 „zmień” pod przyciskiem Połącz).
 
 Aplikacja nie jest podpisana: na macOS za pierwszym razem prawy przycisk → Otwórz → Otwórz.
