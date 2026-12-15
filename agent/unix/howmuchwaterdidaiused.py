@@ -32,7 +32,7 @@ import time
 import urllib.error
 import urllib.request
 
-AGENT_VERSION = "1.1.0"
+AGENT_VERSION = "1.1.1"
 APP = "howmuchwaterdidaiused"
 
 # ===== filled in by the site when you download the agent (your account key and the counting rules) =====
@@ -1393,6 +1393,8 @@ class Agent:
         cfg = self.config()
         LANG = "en" if cfg.get("lang") == "en" else "pl"
         server = str(cfg.get("server") or "").rstrip("/")
+        if server == "https://howmuchwaterdidaiused.sikorajakub.pl":   # the site moved
+            server = "https://howmuchwaterdidaiused.com"
         if not server or not cfg.get("apiKey"):
             raise RuntimeError(t("no_key"))
         sources = active_sources(cfg)

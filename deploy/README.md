@@ -4,7 +4,7 @@ Dwa skrypty, zależnie od serwera:
 - **hosting z cPanelem i Node.js Selector (CloudLinux)**, bez dostępu root: `bash deploy/cpanel.sh`
 - **własny serwer Ubuntu (VPS) z root:** `sudo bash deploy/install.sh` (opis niżej)
 
-## Hosting z cPanelem (np. howmuchwaterdidaiused.sikorajakub.pl)
+## Hosting z cPanelem (np. howmuchwaterdidaiused.com)
 
 1. Domena (albo subdomena) musi już być dodana w cPanelu.
 2. W terminalu (cPanel → Terminal albo SSH), w katalogu domowym, **nie** w katalogu domeny:
@@ -12,9 +12,9 @@ Dwa skrypty, zależnie od serwera:
    cd ~
    git clone -b deploy https://github.com/276okapi/howmuchwaterdidaiused.git
    cd howmuchwaterdidaiused
-   bash deploy/cpanel.sh --domain howmuchwaterdidaiused.sikorajakub.pl
+   bash deploy/cpanel.sh --domain howmuchwaterdidaiused.com
    ```
-   Katalog domeny (np. `~/howmuchwaterdidaiused.sikorajakub.pl`) jest publiczny: nie klonuj tam repozytorium,
+   Katalog domeny (np. `~/howmuchwaterdidaiused.com`) jest publiczny: nie klonuj tam repozytorium,
    bo plik `web/.env` z hasłami dałoby się pobrać. Skrypt odmówi pracy w takim miejscu.
 
 Skrypt sam:

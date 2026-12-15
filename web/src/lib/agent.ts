@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-export const AGENT_VERSION = "1.1.0";
+export const AGENT_VERSION = "1.1.1";
 export const SETUP_EXE = "howmuchwaterdidaiused-setup.exe";
 /** The agent for macOS and Linux: one Python file, with the key and the counting rules written in by the site. */
 export const UNIX_AGENT = "howmuchwaterdidaiused.py";

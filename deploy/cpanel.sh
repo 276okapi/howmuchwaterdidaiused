@@ -53,7 +53,7 @@ if [ -z "$DOMAIN" ] && [ $UPDATE -eq 1 ]; then
 fi
 if [ -z "$DOMAIN" ]; then
   [ -t 0 ] || die "podaj domenę: bash deploy/cpanel.sh --domain twoja.domena.pl"
-  read -r -p "Domena strony (np. howmuchwaterdidaiused.sikorajakub.pl): " DOMAIN
+  read -r -p "Domena strony (np. howmuchwaterdidaiused.com): " DOMAIN
 fi
 DOMAIN="${DOMAIN#http://}"; DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN%%/*}"
 [ -n "$DOMAIN" ] || die "nie podano domeny"

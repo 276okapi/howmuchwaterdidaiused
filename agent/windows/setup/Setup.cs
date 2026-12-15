@@ -31,7 +31,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("howmuchwaterdidaiused - instalator webhooka")]
 [assembly: AssemblyProduct("howmuchwaterdidaiused")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
 
 namespace Howmuchwaterdidaiused
 {
@@ -562,7 +562,7 @@ namespace Howmuchwaterdidaiused
     /// <summary>Left side of the window: the same "water jug" as on the website's sign-in page.</summary>
     class WaterPanel : Panel
     {
-        public string SiteLabel = "howmuchwaterdidaiused.sikorajakub.pl";
+        public string SiteLabel = "howmuchwaterdidaiused.com";
 
         public WaterPanel()
         {
@@ -690,6 +690,7 @@ namespace Howmuchwaterdidaiused
         public SetupForm()
         {
             server = Agent.Str(embedded, "server") ?? Agent.Str(installed, "server");
+            if (server != null && server.TrimEnd('/') == "https://howmuchwaterdidaiused.sikorajakub.pl") server = "https://howmuchwaterdidaiused.com"; // the site moved
             apiKey = Agent.Str(embedded, "apiKey") ?? Agent.Str(installed, "apiKey");
             string lang = Agent.Str(installed, "lang") ?? Agent.Str(embedded, "lang");
             Tr.En = lang == null || lang == "en";
@@ -772,7 +773,7 @@ namespace Howmuchwaterdidaiused
             BuildAll();
         }
 
-        string SiteUrl { get { return string.IsNullOrEmpty(server) ? "https://howmuchwaterdidaiused.sikorajakub.pl" : server.TrimEnd('/'); } }
+        string SiteUrl { get { return string.IsNullOrEmpty(server) ? "https://howmuchwaterdidaiused.com" : server.TrimEnd('/'); } }
         string SiteLabel { get { return SiteUrl.Replace("https://", "").Replace("http://", ""); } }
 
         void OpenSite(string path)
@@ -909,7 +910,7 @@ namespace Howmuchwaterdidaiused
                 c = Add(Wrap(Tr.T("Pobierz instalator ze strony (zakładka Webhook), żeby miał wpisany klucz konta, albo podaj go tutaj:",
                     "Download the installer from the site (Webhook page) so it has your account key, or enter it here:"), Ui.Muted, 8.75f), 0, y);
                 y = c.Bottom + 4;
-                txtServer = new TextBox { Text = keepServer ?? server ?? "https://howmuchwaterdidaiused.sikorajakub.pl", Width = 236 };
+                txtServer = new TextBox { Text = keepServer ?? server ?? "https://howmuchwaterdidaiused.com", Width = 236 };
                 txtKey = new TextBox { Text = keepKey ?? apiKey ?? "", Width = 236 };
                 Add(txtServer, 0, y);
                 Add(txtKey, 252, y);
