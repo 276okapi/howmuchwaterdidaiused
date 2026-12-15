@@ -3,10 +3,12 @@ import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pick, type Lang } from "@/lib/i18n";
+import { useUnit } from "@/components/UnitProvider";
+import { fmtWater } from "@/lib/units.mjs";
 import type { GroupsOverview } from "@/lib/groups";
 import { agentInfo } from "@/lib/agent-stats.mjs";
 import VesselMini, { type WaterLevelInput } from "../friends/VesselMini";
-import { fmtCount, fmtDurationLong, fmtHours, fmtLitres, initialsOf } from "./format";
+import { fmtCount, fmtDurationLong, fmtHours, initialsOf } from "./format";
 
 const NAME_MAX = 80;
 const DESC_MAX = 240;
@@ -21,6 +23,7 @@ export default function GroupsClient({
   levels: WaterLevelInput[] | null;
 }) {
   const L = pick(lang);
+  const unit = useUnit();
   const router = useRouter();
   const nameId = useId();
   const descId = useId();
@@ -239,7 +242,7 @@ export default function GroupsClient({
                   <div className="friend-today">
                     <div className="friend-stat-hero">
                       <span className="friend-stat-label">{L("Dziś zużyto", "Used today")}</span>
-                      <strong className="friend-stat-val water">{fmtLitres(g.todayLitres, lang)}</strong>
+                      <strong className="friend-stat-val water">{fmtWater(g.todayLitres, lang, unit)}</strong>
                     </div>
                     <div className="friend-stat-hero">
                       <span className="friend-stat-label">{L("Prompty dziś", "Prompts today")}</span>
@@ -250,11 +253,11 @@ export default function GroupsClient({
                   <div className="friend-overall">
                     <div className="friend-stat-box">
                       <span className="friend-stat-label">{L("Top score (dzień)", "Top score (day)")}</span>
-                      <strong className="friend-stat-subval">{g.bestDayLitres > 0 ? fmtLitres(g.bestDayLitres, lang) : "–"}</strong>
+                      <strong className="friend-stat-subval">{g.bestDayLitres > 0 ? fmtWater(g.bestDayLitres, lang, unit) : "–"}</strong>
                     </div>
                     <div className="friend-stat-box">
                       <span className="friend-stat-label">{L("W sumie", "Total")}</span>
-                      <strong className="friend-stat-subval">{fmtLitres(g.totalLitres, lang)}</strong>
+                      <strong className="friend-stat-subval">{fmtWater(g.totalLitres, lang, unit)}</strong>
                     </div>
                     <div className="friend-stat-box" title={g.topAgent ? `${g.topAgent.pct}% (${fmtCount(g.topAgent.prompts, lang)})` : undefined}>
                       <span className="friend-stat-label">{L("Najczęstszy agent", "Top agent")}</span>

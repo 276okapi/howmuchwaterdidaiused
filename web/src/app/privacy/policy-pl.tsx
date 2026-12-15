@@ -20,7 +20,7 @@ export default function PolicyPl() {
   return (
       <article className="policy">
         <h1>Polityka prywatności</h1>
-        <p className="updated">Ostatnia aktualizacja: 8 grudnia 2026</p>
+        <p className="updated">Ostatnia aktualizacja: 15 grudnia 2026</p>
         <p className="lead">
           Serwis howmuchwaterdidaiused pokazuje, ile pracujesz z asystentami AI, ile to kosztuje i ile wody na to
           zużywają serwery. Zbieramy tylko to, co jest do tego potrzebne. Treść Twoich promptów i nazwy projektów
@@ -45,8 +45,8 @@ export default function PolicyPl() {
           <li>adres e-mail i nazwa wyświetlana,</li>
           <li>hasło, zapisane wyłącznie jako skrót kryptograficzny (nie znamy Twojego hasła).</li>
         </ul>
-        <p><b>Kilka słów o Tobie.</b> Po pierwszym zalogowaniu pytamy o płeć (z opcją „Wolę nie podawać”) i o to,
-          czym się zajmujesz. Zmienisz to w każdej chwili w zakładce Konto.</p>
+        <p><b>Kilka słów o Tobie.</b> Po pierwszym zalogowaniu pytamy o płeć i przedział wieku
+          (oba z opcją „Wolę nie podawać”), o to, czym się zajmujesz, i czy pokazywać wodę w litrach, czy w galonach. Zmienisz to w każdej chwili w zakładce Konto.</p>
         <p><b>Sesje i bezpieczeństwo.</b></p>
         <ul>
           <li>identyfikator sesji, adres IP i informacja o przeglądarce (user agent), czas wygaśnięcia sesji,</li>
@@ -97,8 +97,8 @@ export default function PolicyPl() {
             wycofać (punkt 4).
           </li>
           <li>
-            <b>Płeć i zajęcie</b>: na podstawie Twojej zgody (art. 6 ust. 1 lit. a RODO), do zbiorczych statystyk
-            i porównań z osobami o podobnej pracy. Innym użytkownikom ich nie pokazujemy. Płci nie musisz podawać.
+            <b>Płeć, wiek i zajęcie</b>: na podstawie Twojej zgody (art. 6 ust. 1 lit. a RODO), do zbiorczych statystyk
+            i porównań z osobami o podobnej pracy. Innym użytkownikom ich nie pokazujemy. Płci ani wieku nie musisz podawać.
           </li>
           <li>
             <b>Znajomi i grupy</b>: to część usługi, z której korzystasz, gdy wyślesz albo przyjmiesz zaproszenie

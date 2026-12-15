@@ -26,11 +26,6 @@
 @media (prefers-reduced-motion: reduce) { .gauge > span { transition: none; } }
 .bucket-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 /* two-option switch: which real value fills the vessel */
-.seg { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--page); }
-.seg button { border: 0; background: transparent; font: inherit; font-weight: 600; font-size: 13.5px; color: var(--ink2); padding: 6px 12px; border-radius: 7px; cursor: pointer; }
-.seg button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--border), 0 1px 3px rgba(0, 0, 0, .08); }
-.seg button:disabled { color: var(--muted); cursor: default; }
-.seg button:focus-visible { outline: 2px solid var(--water); outline-offset: 1px; }
 .bucket-note { margin: 0; font-size: 13px; }
 
 /* layout: the ladder on the side, the scene next to it */

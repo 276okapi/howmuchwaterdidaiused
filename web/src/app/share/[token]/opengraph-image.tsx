@@ -3,7 +3,7 @@ import { ImageResponse } from "next/og";
 import { notFound } from "next/navigation";
 import { compareToTank, getShareCard, SHARE_DAYS } from "@/lib/share";
 import { waterLevels } from "@/lib/water";
-import { fmtLitres } from "../../groups/format";
+import { fmtPerPrompt, fmtWater } from "@/lib/units.mjs";
 
 export const alt = "howmuchwaterdidaiused";
 export const size = { width: 1200, height: 630 };
@@ -16,7 +16,7 @@ export default async function ShareImage({ params }: { params: Promise<{ token: 
   const en = card.lang === "en";
   const cmp = compareToTank(card.litres, await waterLevels().catch(() => null));
   const who = card.nickname ?? (en ? "Someone" : "Ktoś");
-  const lpp = card.litresPerPrompt < 1 ? `${Math.round(card.litresPerPrompt * 1000)} ml` : fmtLitres(card.litresPerPrompt, card.lang);
+  const lpp = fmtPerPrompt(card.litresPerPrompt, card.lang, card.unit);
   const pill = { background: "rgba(255,255,255,0.16)", padding: "10px 22px", borderRadius: "999px" };
 
   return new ImageResponse(
@@ -45,7 +45,7 @@ export default async function ShareImage({ params }: { params: Promise<{ token: 
             {en ? `${who} · my AI in the last ${SHARE_DAYS} days used` : `${who} · moje AI w ostatnich ${SHARE_DAYS} dniach zużyło`}
           </div>
           <div style={{ fontSize: "96px", fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1 }}>
-            {`${fmtLitres(card.litres, card.lang)} ${en ? "of water" : "wody"}`}
+            {`${fmtWater(card.litres, card.lang, card.unit)} ${en ? "of water" : "wody"}`}
           </div>
           {cmp && (
             <div style={{ fontSize: "36px", color: "#22495f" }}>

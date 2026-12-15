@@ -6,11 +6,12 @@ import AppShell from "@/components/AppShell";
 import AgentKeyCard from "./AgentKeyCard";
 import EmailStatus from "./EmailStatus";
 import DeleteAccount from "./DeleteAccount";
+import UnitSetting from "./UnitSetting";
 import Link from "next/link";
 import { getProfile } from "@/lib/profile";
 import { getRankingSettings } from "@/lib/leaderboard";
 import RankingSettings from "../ranking/RankingSettings";
-import { GENDERS, OCCUPATIONS } from "@/lib/profile-options";
+import { AGES, GENDERS, OCCUPATIONS } from "@/lib/profile-options";
 import { getL } from "@/lib/lang";
 import { localeOf } from "@/lib/i18n";
 import { NO_INDEX } from "@/lib/seo";
@@ -50,14 +51,20 @@ export default async function AccountPage() {
             <dd>{accounts.map(a => PROVIDER[a.providerId] ?? a.providerId).join(", ") || "–"}</dd>
             <dt>{L("Płeć", "Gender")}</dt>
             <dd>{label(GENDERS, profile?.gender)}</dd>
+            <dt>{L("Wiek", "Age")}</dt>
+            <dd>{label(AGES, profile?.age ?? undefined)}</dd>
             <dt>{L("Zajęcie", "Occupation")}</dt>
             <dd>
-              {profile?.occupation === "other" && profile.occupationOther ? profile.occupationOther : label(OCCUPATIONS, profile?.occupation)}{" "}
-              <Link className="link-btn" href="/welcome?next=%2Faccount">{L("Zmień", "Change")}</Link>
+              {profile?.occupation === "other" && profile.occupationOther ? profile.occupationOther : label(OCCUPATIONS, profile?.occupation)}
             </dd>
+            <dt>{L("Jednostka wody", "Water unit")}</dt>
+            <dd><UnitSetting lang={lang} unit={profile?.unit ?? "l"} /></dd>
             <dt>{L("Konto od", "Member since")}</dt>
             <dd>{new Date(session.user.createdAt).toLocaleDateString(localeOf(lang), { dateStyle: "long" })}</dd>
           </dl>
+          <p className="muted" style={{ marginBottom: 0 }}>
+            <Link className="link-btn" href="/welcome?next=%2Faccount">{L("Zmień płeć, wiek lub zajęcie", "Change gender, age or occupation")}</Link>
+          </p>
         </section>
       )}
       {ranking && (

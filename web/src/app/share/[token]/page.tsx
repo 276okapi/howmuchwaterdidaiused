@@ -8,7 +8,7 @@ import { getL } from "@/lib/lang";
 import { APP_NAME } from "@/lib/brand.mjs";
 import { compareToTank, getShareCard, SHARE_DAYS } from "@/lib/share";
 import { waterLevels } from "@/lib/water";
-import { fmtLitres } from "../../groups/format";
+import { fmtWater } from "@/lib/units.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +25,8 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   const { card } = data;
   const who = card.nickname ?? (card.lang === "en" ? "Someone" : "Ktoś");
   const title = card.lang === "en"
-    ? `${who}: my AI used ${fmtLitres(card.litres, "en")} of water in ${SHARE_DAYS} days`
-    : `${who}: moje AI zużyło ${fmtLitres(card.litres, "pl")} wody w ${SHARE_DAYS} dni`;
+    ? `${who}: my AI used ${fmtWater(card.litres, "en", card.unit)} of water in ${SHARE_DAYS} days`
+    : `${who}: moje AI zużyło ${fmtWater(card.litres, "pl", card.unit)} wody w ${SHARE_DAYS} dni`;
   return { title: { absolute: title }, robots: { index: false }, openGraph: { title }, twitter: { card: "summary_large_image", title } };
 }
 
@@ -43,11 +43,11 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
       <section className="share-page">
         <img className="share-img" src={`/share/${token}/opengraph-image`} alt="" width={1200} height={630} />
         <h1>
-          {L(`${who}: moje AI zużyło ${fmtLitres(card.litres, "pl")} wody w ${SHARE_DAYS} dni`, `${who}: my AI used ${fmtLitres(card.litres, "en")} of water in ${SHARE_DAYS} days`)}
+          {L(`${who}: moje AI zużyło ${fmtWater(card.litres, "pl", card.unit)} wody w ${SHARE_DAYS} dni`, `${who}: my AI used ${fmtWater(card.litres, "en", card.unit)} of water in ${SHARE_DAYS} days`)}
         </h1>
         {cmp && (
           <p className="muted">
-            {L(`To tyle, co ${cmp.count.toLocaleString("pl-PL")} × ${cmp.tank.pl.toLowerCase()} (${fmtLitres(cmp.tank.litres, "pl")}).`, `That is ${cmp.count.toLocaleString("en-US")} × ${cmp.tank.en.toLowerCase()} (${fmtLitres(cmp.tank.litres, "en")}).`)}
+            {L(`To tyle, co ${cmp.count.toLocaleString("pl-PL")} × ${cmp.tank.pl.toLowerCase()} (${fmtWater(cmp.tank.litres, "pl", card.unit)}).`, `That is ${cmp.count.toLocaleString("en-US")} × ${cmp.tank.en.toLowerCase()} (${fmtWater(cmp.tank.litres, "en", card.unit)}).`)}
           </p>
         )}
         <div className="landing-cta">

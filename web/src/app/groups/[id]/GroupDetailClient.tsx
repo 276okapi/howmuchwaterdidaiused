@@ -3,12 +3,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { pick, type Lang } from "@/lib/i18n";
+import { useUnit } from "@/components/UnitProvider";
+import { fmtWater } from "@/lib/units.mjs";
 import type { GroupDetail, GroupSearchResult } from "@/lib/groups";
 import { agentInfo } from "@/lib/agent-stats.mjs";
 import { AgentBadge } from "@/components/AgentBadge";
 import VesselMini, { type WaterLevelInput } from "../../friends/VesselMini";
 import GroupGoalCard from "./GroupGoalCard";
-import { fmtCount, fmtDateTime, fmtDurationLong, fmtHours, fmtLitres, initialsOf } from "../format";
+import { fmtCount, fmtDateTime, fmtDurationLong, fmtHours, initialsOf } from "../format";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -22,6 +24,7 @@ export default function GroupDetailClient({
   levels: WaterLevelInput[] | null;
 }) {
   const L = pick(lang);
+  const unit = useUnit();
   const router = useRouter();
   const emailInputId = useId();
   const abortRef = useRef<AbortController | null>(null);
@@ -249,7 +252,7 @@ export default function GroupDetailClient({
           <div className="friend-today group-today">
             <div className="friend-stat-hero">
               <span className="friend-stat-label">{L("Dziś zużyto", "Used today")}</span>
-              <strong className="friend-stat-val water">{fmtLitres(g.totals.todayLitres, lang)}</strong>
+              <strong className="friend-stat-val water">{fmtWater(g.totals.todayLitres, lang, unit)}</strong>
             </div>
             <div className="friend-stat-hero">
               <span className="friend-stat-label">{L("Prompty dziś", "Prompts today")}</span>
@@ -260,12 +263,12 @@ export default function GroupDetailClient({
             <div className="friend-stat-box">
               <span className="friend-stat-label">{L("Top score (dzień)", "Top score (day)")}</span>
               <strong className="friend-stat-subval">
-                {g.totals.bestDayLitres > 0 ? fmtLitres(g.totals.bestDayLitres, lang) : "–"}
+                {g.totals.bestDayLitres > 0 ? fmtWater(g.totals.bestDayLitres, lang, unit) : "–"}
               </strong>
             </div>
             <div className="friend-stat-box">
               <span className="friend-stat-label">{L("W sumie", "Total")}</span>
-              <strong className="friend-stat-subval">{fmtLitres(g.totals.totalLitres, lang)}</strong>
+              <strong className="friend-stat-subval">{fmtWater(g.totals.totalLitres, lang, unit)}</strong>
             </div>
             <div className="friend-stat-box">
               <span className="friend-stat-label">{L("Prompty łącznie", "Prompts in total")}</span>
@@ -468,7 +471,7 @@ export default function GroupDetailClient({
                   <dl className="group-member-stats">
                     <div>
                       <dt>{L("Dziś", "Today")}</dt>
-                      <dd className="water">{fmtLitres(m.todayLitres, lang)}</dd>
+                      <dd className="water">{fmtWater(m.todayLitres, lang, unit)}</dd>
                     </div>
                     <div>
                       <dt>{L("Prompty dziś", "Prompts today")}</dt>
@@ -476,11 +479,11 @@ export default function GroupDetailClient({
                     </div>
                     <div>
                       <dt>{L("Top dzień", "Best day")}</dt>
-                      <dd>{m.bestDayLitres > 0 ? fmtLitres(m.bestDayLitres, lang) : "–"}</dd>
+                      <dd>{m.bestDayLitres > 0 ? fmtWater(m.bestDayLitres, lang, unit) : "–"}</dd>
                     </div>
                     <div>
                       <dt>{L("W sumie", "Total")}</dt>
-                      <dd>{fmtLitres(m.totalLitres, lang)}</dd>
+                      <dd>{fmtWater(m.totalLitres, lang, unit)}</dd>
                     </div>
                     <div title={fmtDurationLong(m.totalActiveSeconds, lang)}>
                       <dt>{L("Łącznie", "Total time")}</dt>
@@ -519,7 +522,7 @@ export default function GroupDetailClient({
               <dl className="group-member-stats">
                 <div>
                   <dt>{L("Dziś", "Today")}</dt>
-                  <dd className="water">{fmtLitres(g.totals.todayLitres, lang)}</dd>
+                  <dd className="water">{fmtWater(g.totals.todayLitres, lang, unit)}</dd>
                 </div>
                 <div>
                   <dt>{L("Prompty dziś", "Prompts today")}</dt>
@@ -527,11 +530,11 @@ export default function GroupDetailClient({
                 </div>
                 <div>
                   <dt>{L("Top dzień", "Best day")}</dt>
-                  <dd>{g.totals.bestDayLitres > 0 ? fmtLitres(g.totals.bestDayLitres, lang) : "–"}</dd>
+                  <dd>{g.totals.bestDayLitres > 0 ? fmtWater(g.totals.bestDayLitres, lang, unit) : "–"}</dd>
                 </div>
                 <div>
                   <dt>{L("W sumie", "Total")}</dt>
-                  <dd>{fmtLitres(g.totals.totalLitres, lang)}</dd>
+                  <dd>{fmtWater(g.totals.totalLitres, lang, unit)}</dd>
                 </div>
                 <div title={fmtDurationLong(g.totals.totalActiveSeconds, lang)}>
                   <dt>{L("Łącznie", "Total time")}</dt>

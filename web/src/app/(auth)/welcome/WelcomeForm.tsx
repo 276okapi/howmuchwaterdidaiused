@@ -1,14 +1,19 @@
 "use client";
-// "A little about you": gender and occupation, asked once before the first dashboard.
+// "A little about you": gender, age, occupation and litres or gallons, asked once before the first dashboard
+// (right after the code from the e-mail). Also the edit form of the Account page.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { pick, type Lang } from "@/lib/i18n";
-import { GENDERS, OCCUPATIONS, type Profile } from "@/lib/profile-options";
+import UnitChoice from "@/components/UnitChoice";
+import { AGES, GENDERS, OCCUPATIONS, type Profile } from "@/lib/profile-options";
+import type { Unit } from "@/lib/units.mjs";
 
 export default function WelcomeForm({ lang, next, initial, name }: { lang: Lang; next: string; initial: Profile | null; name: string }) {
   const L = pick(lang);
   const router = useRouter();
   const [gender, setGender] = useState(initial?.gender ?? "");
+  const [age, setAge] = useState(initial?.age ?? "");
+  const [unit, setUnit] = useState<Unit>(initial?.unit ?? "l");
   const [occupation, setOccupation] = useState(initial?.occupation ?? "");
   const [other, setOther] = useState(initial?.occupationOther ?? "");
   const [busy, setBusy] = useState(false);
@@ -22,7 +27,7 @@ export default function WelcomeForm({ lang, next, initial, name }: { lang: Lang;
     const res = await fetch("/api/profile", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ gender, occupation, occupationOther: other }),
+      body: JSON.stringify({ gender, occupation, occupationOther: other, age, unit }),
     }).catch(() => null);
     if (!res?.ok) {
       setBusy(false);
@@ -54,6 +59,13 @@ export default function WelcomeForm({ lang, next, initial, name }: { lang: Lang;
           </select>
         </label>
         <label>
+          {L("Wiek", "Age")}
+          <select required value={age} onChange={e => setAge(e.target.value)}>
+            <option value="" disabled>{L("Wybierz…", "Choose…")}</option>
+            {AGES.map(a => <option key={a.id} value={a.id}>{L(a.pl, a.en)}</option>)}
+          </select>
+        </label>
+        <label>
           {L("Czym się zajmujesz?", "What do you do?")}
           <select required value={occupation} onChange={e => setOccupation(e.target.value)}>
             <option value="" disabled>{L("Wybierz…", "Choose…")}</option>
@@ -67,8 +79,13 @@ export default function WelcomeForm({ lang, next, initial, name }: { lang: Lang;
               placeholder={L("np. prawnik, fotograf", "e.g. lawyer, photographer")} />
           </label>
         )}
+        <div className="welcome-unit">
+          <span>{L("W czym pokazywać wodę?", "Show water in")}</span>
+          <UnitChoice lang={lang} value={unit} onChange={setUnit} />
+          <span className="hint">{L("Zmienisz to w każdej chwili w zakładce Konto.", "You can change this any time on the Account page.")}</span>
+        </div>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn btn-primary btn-block" disabled={busy || !gender || !occupation}>
+        <button className="btn btn-primary btn-block" disabled={busy || !gender || !age || !occupation}>
           {busy ? L("Zapisuję…", "Saving…") : editing ? L("Zapisz", "Save") : L("Przejdź do raportu", "Go to my report")}
         </button>
       </form>

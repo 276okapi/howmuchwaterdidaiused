@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import SideMenu from "./SideMenu";
+import UnitProvider from "./UnitProvider";
 import { getLang } from "@/lib/lang";
 import { getProfile } from "@/lib/profile";
 import { getPendingInviteCount } from "@/lib/friends";
@@ -25,7 +26,8 @@ export default async function AppShell({
   const session = await getSession();
   if (!session) redirect(`/login?next=${encodeURIComponent(path)}`);
   // the first time: "A little about you" before anything else
-  if (!(await getProfile(session.user.id))) redirect(`/welcome?next=${encodeURIComponent(path)}`);
+  const profile = await getProfile(session.user.id);
+  if (!profile) redirect(`/welcome?next=${encodeURIComponent(path)}`);
   const [pendingInvites, pendingGroupInvites] = await Promise.all([
     getPendingInviteCount(session.user.id).catch(() => 0),
     getPendingGroupInviteCount(session.user.id).catch(() => 0),
@@ -39,7 +41,7 @@ export default async function AppShell({
         pendingInvites={pendingInvites}
         pendingGroupInvites={pendingGroupInvites}
       />
-      <main className={full ? "app-main full" : wide ? "app-main wide" : "app-main"}>{children}</main>
+      <main className={full ? "app-main full" : wide ? "app-main wide" : "app-main"}><UnitProvider unit={profile.unit}>{children}</UnitProvider></main>
     </div>
   );
 }

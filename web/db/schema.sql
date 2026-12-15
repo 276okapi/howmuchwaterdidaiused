@@ -57,12 +57,16 @@ CREATE TABLE IF NOT EXISTS cw_smtp (
 ) ENGINE=InnoDB;
 
 -- "About you", asked once after the first sign-in (/welcome) and editable on the Account page.
--- Both answers are optional in practice: gender has "prefer not to say"; used only for aggregate stats.
+-- Gender and age (a range, not a date of birth) have "prefer not to say"; used only for aggregate stats.
+-- age is NULL for people who answered before the question existed. water_unit: how the user sees water,
+-- 'l' (litres) or 'gal' (US gallons); amounts are always stored in litres.
 CREATE TABLE IF NOT EXISTS cw_profile (
   user_id           VARCHAR(36)  NOT NULL,
   gender            VARCHAR(20)  NOT NULL,
   occupation        VARCHAR(30)  NOT NULL,
   occupation_other  VARCHAR(100) NULL,
+  age               VARCHAR(20)  NULL,
+  water_unit        VARCHAR(3)   NOT NULL DEFAULT 'l',
   created_at        DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at        DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (user_id),

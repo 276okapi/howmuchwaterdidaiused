@@ -5,22 +5,24 @@
 // The ladder goes from a glass through an Olympic pool to the seas and oceans, by volume.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { localeOf, pick, type Lang } from "@/lib/i18n";
+import { useUnit } from "@/components/UnitProvider";
+import { fmtVolume } from "@/lib/units.mjs";
 import VesselScene from "./VesselScene";
 import VesselIcon from "./VesselIcon";
 import { GROUPS, VESSELS, type VesselDef } from "./vessels";
 
 const SEEN_KEY = "cwLadderSeen";
-const KM3 = 1e12; // litres in a cubic kilometre
 
 type State = "done" | "next" | "locked";
 
 export default function WaterLadder({ lang, today, total, children }: { lang: Lang; today: number; total: number; children?: React.ReactNode }) {
   const L = pick(lang);
+  const unit = useUnit();
   const locale = localeOf(lang);
   const name = (v: VesselDef) => L(v.pl, v.en);
   const fmt = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: n >= 100 ? 0 : n >= 10 ? 1 : 2 });
-  /** a volume: litres, or km³ for seas and oceans */
-  const vol = (l: number) => (l >= KM3 ? `${fmt(l / KM3)} km³` : `${fmt(l)} l`);
+  /** a volume in the user's unit, or km³ / mi³ for seas and oceans */
+  const vol = (l: number) => fmtVolume(l, lang, unit);
   /** how many vessels: "2,92", or "1/40 bln" when it is a tiny part of one */
   const share = (r: number) =>
     r >= 0.01 || r === 0

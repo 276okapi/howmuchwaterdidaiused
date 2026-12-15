@@ -6,7 +6,7 @@ import { getL } from "@/lib/lang";
 import { localeOf } from "@/lib/i18n";
 import { APP_NAME } from "@/lib/brand.mjs";
 import { jsonLdScript, localePath, seoCopy, siteUrl } from "@/lib/seo";
-import { fmtLitres } from "./groups/format";
+import { fmtWater } from "@/lib/units.mjs";
 import HeartIcon from "@/components/HeartIcon";
 import HeroGlass from "@/components/HeroGlass";
 import LandingSide from "@/components/LandingSide";
@@ -127,7 +127,7 @@ export default async function LandingPage() {
             <span style={{ width: `${Math.max(pct, 0.5)}%` }} />
           </div>
           <div className="landing-kpis">
-            <div><strong>{fmtLitres(stats.totalLitres, lang)}</strong><span>{L("wody", "of water")}</span></div>
+            <div><strong>{fmtWater(stats.totalLitres, lang, "l")}</strong><span>{L("wody", "of water")}</span></div>
             <div><strong>{stats.activeUsers.toLocaleString(loc)}</strong><span>{L("osób z danymi", "people with data")}</span></div>
             <div><strong>{stats.prompts.toLocaleString(loc)}</strong><span>{L("promptów", "prompts")}</span></div>
             <div><strong>{pct.toLocaleString(loc, { maximumFractionDigits: pct < 1 ? 3 : 1 })}%</strong><span>{L("morza", "of the sea")}</span></div>

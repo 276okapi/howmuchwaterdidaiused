@@ -467,15 +467,20 @@ td.ag { white-space: nowrap; }
   const WF = Object.assign({ in: 20, cw: 20, cr: 2, out: 100, pool: 2500000 }, META.water || {});
   // reports built before the water estimate existed have no h2o: estimate from the main-thread tokens
   const waterOf = r => typeof r.h2o === 'number' ? r.h2o : ((r.in || 0) * WF.in + (r.cw || 0) * WF.cw + (r.cr || 0) * WF.cr + (r.o || 0) * WF.out) / 1e6;
-  const fmtL = l => l > 0 && l < 0.01 ? L('< 0,01 l', '< 0.01 l')
-    : l >= 100 ? fmtNum(l) + ' l'
-    : l.toLocaleString(LOC, { maximumFractionDigits: l >= 10 ? 1 : 2 }) + ' l';
+  // amounts are in litres; META.unit "gal" (chosen on the website) shows them in US gallons, and in fluid
+  // ounces below a tenth of a gallon. Same rules as web/src/lib/units.mjs.
+  const GAL = 3.785411784, OZ = GAL / 128, GALLONS = META.unit === 'gal';
+  const fmtAmount = (n, sym) => n > 0 && n < 0.01 ? L('< 0,01 ', '< 0.01 ') + sym
+    : n >= 100 ? fmtNum(n) + ' ' + sym
+    : n.toLocaleString(LOC, { maximumFractionDigits: n >= 10 ? 1 : 2 }) + ' ' + sym;
+  const fmtL = l => !GALLONS ? fmtAmount(l, 'l')
+    : l > 0 && l < GAL / 10 ? fmtAmount(l / OZ, 'fl oz') : fmtAmount(l / GAL, 'gal');
   const fmtSig = n => n.toLocaleString(LOC, { maximumSignificantDigits: 3 });
   const poolsText = l => {
     const p = l / WF.pool;
     return `${fmtSig(p)} ${L('basenu olimpijskiego', 'of an Olympic pool')} (${(p * 100).toLocaleString(LOC, { maximumSignificantDigits: 3 })}%)`;
   };
-  const bottles = l => { const n = Math.round(l / 0.5); return `${fmtNum(n)} ${plural(n, 'butelka', 'butelki', 'butelek', 'bottle', 'bottles')} ${L('0,5 l', '0.5 l')}`; };
+  const bottles = l => { const n = Math.round(l / 0.5); return `${fmtNum(n)} ${plural(n, 'butelka', 'butelki', 'butelek', 'bottle', 'bottles')} ${GALLONS ? fmtAmount(0.5 / OZ, 'fl oz') : L('0,5 l', '0.5 l')}`; };
 
   // ---------- tank ladder: containers from a glass to an olympic pool ("poziomy" in woda.json) ----------
   const DEFAULT_LEVELS = [
@@ -531,7 +536,10 @@ td.ag { white-space: nowrap; }
       + (v.x ? `<text class="badge" x="62" y="9" text-anchor="end">${v.x}</text>` : '') + '</svg>';
   }
   // short litres for the shelf (the full name and size are in the tooltip): 0,25 l / 150 l / 5,6k / 2,5M
-  const fmtLShort = l => l >= 1e6 ? fmtSig(l / 1e6) + 'M' : l >= 1000 ? fmtSig(l / 1000) + 'k' : fmtL(l);
+  const fmtLShort = l => {
+    const n = GALLONS ? l / GAL : l;
+    return n >= 1e6 ? fmtSig(n / 1e6) + 'M' : n >= 1000 ? fmtSig(n / 1000) + 'k' : fmtL(l);
+  };
   const fmtEta = days => {
     if (!isFinite(days) || days <= 0) return '–';
     if (days < 1.5) return L('ok. 1 dzień', 'about a day');
@@ -737,7 +745,7 @@ td.ag { white-space: nowrap; }
     const years = perDay > 0 ? WF.pool / perDay / 365 : Infinity;
     const yearsTxt = isFinite(years) ? `${fmtNum(years)} ${plural(years, 'rok', 'lata', 'lat', 'year', 'years')}` : '–';
     const tipHtml = `<b>${fmtL(totH2O)}</b> ${L('to', 'is')}<br><b>${poolsText(totH2O)}</b>`
-      + `<br><span class="m">${L('Basen olimpijski', 'Olympic pool')}: 50 × 25 × 2 m = ${fmtNum(WF.pool / 1000)} m³ (${fmtNum(WF.pool)} l).`
+      + `<br><span class="m">${L('Basen olimpijski', 'Olympic pool')}: 50 × 25 × 2 m = ${fmtNum(WF.pool / 1000)} m³ (${fmtL(WF.pool)}).`
       + L(`<br>W obecnym tempie (${fmtL(perDay)} dziennie) cały basen napełnisz za ok. ${yearsTxt}.</span>`, `<br>At the current pace (${fmtL(perDay)} a day) you fill the whole pool in about ${yearsTxt}.</span>`);
     const big = $('#waterBig');
     big.onmousemove = e => showTip(tipHtml, e);
@@ -802,8 +810,8 @@ td.ag { white-space: nowrap; }
       bestTxt,
       `≈ <b>${bottles(totH2O)}</b> · ${L('rekord dnia', 'record day')}: <b>${fmtL(maxDayH2O)}</b> (${fmtDayDM(recordWaterDay)})`,
     ].filter(Boolean).map(x => `<li>${x}</li>`).join('');
-    $('#waterNote').textContent = L(`Szacunek z tokenów: ${WF.out} l na mln tokenów wyjścia, ${WF.in} l wejścia, ${WF.cw} l zapisu cache, ${WF.cr} l odczytu cache (z subagentami). Przelicznik i progi zbiorników w woda.json; publiczne szacunki różnią się nawet dziesięciokrotnie.`,
-      `Estimated from tokens: ${WF.out} l per million output tokens, ${WF.in} l input, ${WF.cw} l cache write, ${WF.cr} l cache read (with subagents). Rates and tank levels in woda.json; public estimates differ by up to ten times.`);
+    $('#waterNote').textContent = L(`Szacunek z tokenów: ${fmtL(WF.out)} na mln tokenów wyjścia, ${fmtL(WF.in)} wejścia, ${fmtL(WF.cw)} zapisu cache, ${fmtL(WF.cr)} odczytu cache (z subagentami). Przelicznik i progi zbiorników w woda.json; publiczne szacunki różnią się nawet dziesięciokrotnie.`,
+      `Estimated from tokens: ${fmtL(WF.out)} per million output tokens, ${fmtL(WF.in)} input, ${fmtL(WF.cw)} cache write, ${fmtL(WF.cr)} cache read (with subagents). Rates and tank levels in woda.json; public estimates differ by up to ten times.`);
   }
 
   // a newly reached level: shown once per level in this browser, on the dashboard
@@ -1034,14 +1042,16 @@ td.ag { white-space: nowrap; }
       : '';
   }
   // The tube's scale is the same for every day (rounded up from the record day), so days can be compared by eye.
-  const tubeStep = niceStep(Math.max(maxDayH2O, 0.01) / 4);
+  // Round steps in the unit shown: tubeUnit = litres in one l / gal / fl oz.
+  const [tubeUnit, tubeSym] = !GALLONS ? [1, 'l'] : maxDayH2O < GAL / 10 ? [OZ, 'fl oz'] : [GAL, 'gal'];
+  const tubeStep = niceStep(Math.max(maxDayH2O / tubeUnit, 0.01) / 4) * tubeUnit;
   const tubeMax = Math.ceil(Math.max(maxDayH2O, 0.01) / tubeStep) * tubeStep;
   function buildTubeScale() {
-    let marks = '', labels = '<span style="bottom:0">0 l</span>';
+    let marks = '', labels = `<span style="bottom:0">0 ${tubeSym}</span>`;
     for (let v = tubeStep; v <= tubeMax + 1e-9; v += tubeStep) {
       const p = (v / tubeMax * 100).toFixed(2);
       marks += `<span class="mark" style="bottom:${p}%"></span>`;
-      labels += `<span style="bottom:${p}%">${fmtL(v).replace(' l', '')}</span>`;
+      labels += `<span style="bottom:${p}%">${fmtAmount(v / tubeUnit, '').trim()}</span>`;
     }
     $('#tube').insertAdjacentHTML('afterbegin', marks);
     $('#tubeScale').innerHTML = labels;

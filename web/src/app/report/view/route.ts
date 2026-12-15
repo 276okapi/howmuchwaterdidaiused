@@ -6,6 +6,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { getLastIngest, getTurns } from "@/lib/turns";
+import { getUnit } from "@/lib/profile";
 import { WATER, waterLevels } from "@/lib/water";
 
 export const dynamic = "force-dynamic";
@@ -83,6 +84,7 @@ export async function GET() {
     corrWindow: 30,
     water: { ...WATER, levels: await waterLevels() },
     online: true,
+    unit: await getUnit(session.user.id),
     lang,
   };
 

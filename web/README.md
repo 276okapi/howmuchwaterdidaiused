@@ -12,7 +12,7 @@ bez zmian: służy do podglądu własnego raportu bez serwera. Przegląd całego
 | Adres | Opis |
 |---|---|
 | `/register`, `/login` | Rejestracja i logowanie: e-mail + hasło, Google, GitHub (przyciski OAuth pokazują się po ustawieniu kluczy w `.env`) |
-| `/welcome` | „Kilka słów o Tobie”: płeć i zajęcie, pytane raz przed pierwszym Pulpitem (tabela `cw_profile`, zmiana w Koncie) |
+| `/welcome` | „Kilka słów o Tobie”: płeć, wiek, zajęcie oraz litry albo galony, pytane raz przed pierwszym Pulpitem (tabela `cw_profile`, zmiana w Koncie) |
 | `/forgot-password`, `/reset-password` | „Nie pamiętasz hasła?”: link e-mailem, potem nowe hasło (wymaga SMTP, patrz niżej) |
 | `/dashboard`, `/days`, `/prompts` | Raport zalogowanego użytkownika, trzy widoki (szablon z `report-template.html` w ramce `/report/view`) |
 | `/agent` | Instalacja agenta: instalator `.exe` z okienkiem albo ręcznie (agent w jednym pliku do skopiowania) |

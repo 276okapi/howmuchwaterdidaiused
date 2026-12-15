@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import type { RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db.mjs";
 import type { Lang } from "./i18n";
+import { isUnit, type Unit } from "./units.mjs";
 
 export const SHARE_DAYS = 30;
 const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
@@ -12,6 +13,8 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 export type ShareCard = {
   nickname: string | null;
   lang: Lang;
+  /** the unit of the person who shares the card */
+  unit: Unit;
   litres: number;
   prompts: number;
   litresPerPrompt: number;
@@ -42,8 +45,9 @@ export async function getShareCard(token: string): Promise<ShareCard | null> {
   if (!TOKEN_RE.test(token)) return null;
   const pool = getPool();
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT s.user_id, s.lang, r.nickname FROM cw_share s
+    `SELECT s.user_id, s.lang, r.nickname, p.water_unit FROM cw_share s
      LEFT JOIN cw_ranking r ON r.user_id = s.user_id
+     LEFT JOIN cw_profile p ON p.user_id = s.user_id
      WHERE s.token = ? LIMIT 1`,
     [token],
   );
@@ -60,6 +64,7 @@ export async function getShareCard(token: string): Promise<ShareCard | null> {
   return {
     nickname: s.nickname ? String(s.nickname) : null,
     lang: s.lang === "en" ? "en" : "pl",
+    unit: isUnit(s.water_unit) ? s.water_unit : "l",
     litres,
     prompts,
     litresPerPrompt: prompts > 0 ? litres / prompts : 0,

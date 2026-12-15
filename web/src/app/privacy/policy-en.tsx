@@ -20,7 +20,7 @@ export default function PolicyEn() {
   return (
     <article className="policy">
       <h1>Privacy policy</h1>
-      <p className="updated">Last updated: 8 December 2026</p>
+      <p className="updated">Last updated: 15 December 2026</p>
       <p className="lead">
         howmuchwaterdidaiused shows how much you work with AI assistants, what it costs and how much water the servers
         use for it. We collect only what that takes. Your prompt text and project names reach us only if you allow it.
@@ -44,8 +44,8 @@ export default function PolicyEn() {
         <li>your e-mail address and display name,</li>
         <li>your password, stored only as a cryptographic hash (we never know your password).</li>
       </ul>
-      <p><b>A little about you.</b> After the first sign-in we ask for your gender (with “Prefer not to say”) and
-        what you do. You can change it any time on the Account page.</p>
+      <p><b>A little about you.</b> After the first sign-in we ask for your gender and age range
+        (both with “Prefer not to say”), what you do, and whether to show water in litres or gallons. You can change it any time on the Account page.</p>
       <p><b>Sessions and security.</b></p>
       <ul>
         <li>session ID, IP address, browser information (user agent) and session expiry time,</li>
@@ -89,8 +89,8 @@ export default function PolicyEn() {
           these options on in the installer or the webhook settings. You can withdraw it at any time (section 4).
         </li>
         <li>
-          <b>Gender and occupation</b>: your consent (Art. 6(1)(a) GDPR), for aggregate stats and comparisons with
-          people in similar work. We don't show them to other users. You don't have to give your gender.
+          <b>Gender, age and occupation</b>: your consent (Art. 6(1)(a) GDPR), for aggregate stats and comparisons with
+          people in similar work. We don't show them to other users. You don't have to give your gender or age.
         </li>
         <li>
           <b>Friends and groups</b>: part of the service you use once you send or accept an invitation

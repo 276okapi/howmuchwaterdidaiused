@@ -2,18 +2,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { localeOf, pick, type Lang } from "@/lib/i18n";
+import { useUnit } from "@/components/UnitProvider";
+import { fmtWater } from "@/lib/units.mjs";
 import type { FriendsOverview, SearchResult } from "@/lib/friends";
 import { AgentBadge } from "@/components/AgentBadge";
 import VesselMini, { type WaterLevelInput } from "./VesselMini";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function fmtLitres(l: number, lang: Lang): string {
-  const loc = localeOf(lang);
-  if (l > 0 && l < 0.01) return lang === "en" ? "< 0.01 l" : "< 0,01 l";
-  if (l >= 100) return `${Math.round(l).toLocaleString(loc)} l`;
-  return `${l.toLocaleString(loc, { maximumFractionDigits: l >= 10 ? 1 : 2 })} l`;
-}
 
 function fmtCount(n: number, lang: Lang): string {
   return Math.round(n).toLocaleString(localeOf(lang));
@@ -35,6 +30,7 @@ export default function FriendsClient({
   levels: WaterLevelInput[] | null;
 }) {
   const L = pick(lang);
+  const unit = useUnit();
   const router = useRouter();
   const emailInputId = useId();
   const errorId = useId();
@@ -453,7 +449,7 @@ export default function FriendsClient({
                     <div className="friend-today">
                       <div className="friend-stat-hero">
                         <span className="friend-stat-label">{L("Dziś zużyto", "Used today")}</span>
-                        <strong className="friend-stat-val water">{fmtLitres(friend.todayLitres, lang)}</strong>
+                        <strong className="friend-stat-val water">{fmtWater(friend.todayLitres, lang, unit)}</strong>
                       </div>
                       <div className="friend-stat-hero">
                         <span className="friend-stat-label">{L("Prompty dziś", "Prompts today")}</span>
@@ -465,12 +461,12 @@ export default function FriendsClient({
                       <div className="friend-stat-box">
                         <span className="friend-stat-label">{L("Top score (dzień)", "Top score (day)")}</span>
                         <strong className="friend-stat-subval">
-                          {friend.bestDayLitres > 0 ? fmtLitres(friend.bestDayLitres, lang) : "–"}
+                          {friend.bestDayLitres > 0 ? fmtWater(friend.bestDayLitres, lang, unit) : "–"}
                         </strong>
                       </div>
                       <div className="friend-stat-box">
                         <span className="friend-stat-label">{L("W sumie", "Total")}</span>
-                        <strong className="friend-stat-subval">{fmtLitres(friend.totalLitres, lang)}</strong>
+                        <strong className="friend-stat-subval">{fmtWater(friend.totalLitres, lang, unit)}</strong>
                       </div>
                     </div>
 

@@ -64,6 +64,11 @@ async function migrateCompetition() {
   }
 }
 
+async function migrateProfile() {
+  await addColumn("cw_profile", "age", "VARCHAR(20) NULL AFTER occupation_other");
+  await addColumn("cw_profile", "water_unit", "VARCHAR(3) NOT NULL DEFAULT 'l' AFTER age");
+}
+
 async function migrateExistingTables() {
   // Add cw_turn.source and multi-source indexes if upgrading an existing database.
   const [[col]] = await pool.query(
@@ -124,6 +129,7 @@ try {
     for (const stmt of appSql) await pool.query(stmt);
     await migrateExistingTables();
     await migrateCompetition();
+    await migrateProfile();
     console.log("Tabele aplikacji: OK");
   }
 } finally {

@@ -3,13 +3,15 @@ import Link from "next/link";
 import AppShell from "@/components/AppShell";
 import { getSession } from "@/lib/auth";
 import { EFFICIENCY_MIN_PROMPTS, getLeaderboard, isMetric, isPeriod, type Metric, type Period } from "@/lib/leaderboard";
+import { getUnit } from "@/lib/profile";
 import { getL } from "@/lib/lang";
 import { NO_INDEX } from "@/lib/seo";
-import { fmtCount, fmtLitres } from "../groups/format";
+import { fmtCount } from "../groups/format";
 import RankingSettings from "./RankingSettings";
 import ShareCard from "./ShareCard";
 import { getShareToken } from "@/lib/share";
 import { siteUrl } from "@/lib/seo";
+import { fmtPerPrompt, fmtWater } from "@/lib/units.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +34,8 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
     { id: "efficiency", label: L("Najoszczędniej", "Most efficient") },
     { id: "litres", label: L("Najwięcej wody", "Most water") },
   ];
-  const fmtLpp = (l: number) => (l < 1 ? `${Math.round(l * 1000).toLocaleString(lang === "en" ? "en-US" : "pl-PL")} ml` : fmtLitres(l, lang));
+  const unit = await getUnit(session?.user.id);
+  const fmtLpp = (l: number) => fmtPerPrompt(l, lang, unit);
   const tabs: { id: Period; label: string }[] = [
     { id: "week", label: L("7 dni", "7 days") },
     { id: "month", label: L("30 dni", "30 days") },
@@ -57,7 +60,7 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
               <span style={{ width: `${Math.max(board.sea.pct, board.sea.filledLitres > 0 ? 0.5 : 0)}%` }} />
             </div>
             <p className="muted">
-              {fmtLitres(board.sea.filledLitres, lang)} / {fmtLitres(board.sea.litres, lang)} · {pctText(board.sea.pct)}
+              {fmtWater(board.sea.filledLitres, lang, unit)} / {fmtWater(board.sea.litres, lang, unit)} · {pctText(board.sea.pct)}
             </p>
             <p>
               {board.me.prompts > 0 && (
@@ -110,7 +113,7 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
                       <td>{r.rank}</td>
                       <td>{r.nickname}{r.isMe && <span className="group-tag"> {L("(Ty)", "(You)")}</span>}</td>
                       {efficiency && <td className="num"><b>{fmtLpp(r.litresPerPrompt)}</b></td>}
-                      <td className="num">{fmtLitres(r.litres, lang)}</td>
+                      <td className="num">{fmtWater(r.litres, lang, unit)}</td>
                       <td className="num">{fmtCount(r.prompts, lang)}</td>
                     </tr>
                   ))}
@@ -122,7 +125,7 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
                 ? L(`Twoje miejsce: ${board.me.rank} z ${board.participants}.`, `Your place: ${board.me.rank} of ${board.participants}.`)
                 : board.me.optIn
                   ? L("Jesteś w rankingu, ale w tym okresie nie masz jeszcze danych.", "You are in the ranking but have no data for this period yet.")
-                  : L(`Nie jesteś w rankingu. Twoje zużycie w tym okresie: ${fmtLitres(board.me.litres, lang)}.`, `You are not in the ranking. In this period you used ${fmtLitres(board.me.litres, lang)}.`)}
+                  : L(`Nie jesteś w rankingu. Twoje zużycie w tym okresie: ${fmtWater(board.me.litres, lang, unit)}.`, `You are not in the ranking. In this period you used ${fmtWater(board.me.litres, lang, unit)}.`)}
             </p>
           </section>
 

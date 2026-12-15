@@ -4,9 +4,10 @@
 // Every member: can hide their own stats from the others.
 import { useState } from "react";
 import { pick, type Lang } from "@/lib/i18n";
+import { useUnit } from "@/components/UnitProvider";
+import { fmtWater, toLitres } from "@/lib/units.mjs";
 import type { GroupDetail } from "@/lib/groups";
 import type { WaterLevelInput } from "../../friends/VesselMini";
-import { fmtLitres } from "../format";
 
 const litresOf = (l: WaterLevelInput) => Number(l.litry ?? l.l ?? 0);
 const iconOf = (l: WaterLevelInput) => String(l.ikona ?? l.icon ?? "");
@@ -23,6 +24,7 @@ export default function GroupGoalCard({
   onChanged: () => Promise<void>;
 }) {
   const L = pick(lang);
+  const unit = useUnit();
   const isOwner = g.role === "owner";
   const tanks = (levels ?? []).filter(l => litresOf(l) >= 1 && iconOf(l));
   const tankName = (icon: string | null) => {
@@ -57,9 +59,9 @@ export default function GroupGoalCard({
   async function saveGoal(e: React.FormEvent) {
     e.preventDefault();
     const level = tanks.find(l => iconOf(l) === tank);
-    const litres = tank === "custom" ? Number(custom.replace(",", ".")) : level ? litresOf(level) : NaN;
+    const litres = tank === "custom" ? toLitres(Number(custom.replace(",", ".")), unit) : level ? litresOf(level) : NaN;
     if (!Number.isFinite(litres) || litres <= 0) {
-      setError(L("Podaj liczbę litrów większą od zera.", "Enter a number of litres above zero."));
+      setError(L("Podaj liczbę większą od zera.", "Enter a number above zero."));
       return;
     }
     const ok = await send(`/api/groups/${g.id}`, {
@@ -81,14 +83,14 @@ export default function GroupGoalCard({
       {goal ? (
         <div className="goal-progress">
           <p className="goal-title">
-            {L("Napełnijcie razem", "Fill together")}: <b>{tankName(goal.tank) ?? fmtLitres(goal.litres, lang)}</b>
-            {goal.tank && <span className="muted"> ({fmtLitres(goal.litres, lang)})</span>}
+            {L("Napełnijcie razem", "Fill together")}: <b>{tankName(goal.tank) ?? fmtWater(goal.litres, lang, unit)}</b>
+            {goal.tank && <span className="muted"> ({fmtWater(goal.litres, lang, unit)})</span>}
           </p>
           <div className="sea-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
             <span style={{ width: `${pct}%` }} />
           </div>
           <p className="muted goal-meta">
-            {fmtLitres(goal.progressLitres, lang)} / {fmtLitres(goal.litres, lang)} · {pct.toFixed(pct < 10 ? 1 : 0)}%
+            {fmtWater(goal.progressLitres, lang, unit)} / {fmtWater(goal.litres, lang, unit)} · {pct.toFixed(pct < 10 ? 1 : 0)}%
             {goal.reachedAt
               ? ` · ${L("cel osiągnięty!", "goal reached!")}`
               : goal.deadline
@@ -130,15 +132,15 @@ export default function GroupGoalCard({
             <select value={tank} onChange={e => setTank(e.target.value)}>
               {tanks.map(l => (
                 <option key={iconOf(l)} value={iconOf(l)}>
-                  {L(l.pl ?? "", l.en ?? "")} ({fmtLitres(litresOf(l), lang)})
+                  {L(l.pl ?? "", l.en ?? "")} ({fmtWater(litresOf(l), lang, unit)})
                 </option>
               ))}
-              <option value="custom">{L("Własna liczba litrów", "Custom amount")}</option>
+              <option value="custom">{L("Własna ilość", "Custom amount")}</option>
             </select>
           </label>
           {tank === "custom" && (
             <label>
-              <span>{L("Litry", "Litres")}</span>
+              <span>{unit === "gal" ? L("Galony (US)", "US gallons") : L("Litry", "Litres")}</span>
               <input inputMode="decimal" value={custom} onChange={e => setCustom(e.target.value)} placeholder="1000" />
             </label>
           )}

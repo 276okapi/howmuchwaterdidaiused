@@ -250,3 +250,6 @@
   background-repeat: no-repeat; background-position: right 12px center;
 }
 .auth-form select:focus { outline: 2px solid #0f6fa6; outline-offset: 0; border-color: transparent; }
+
+/* /welcome: litres or gallons */
+.welcome-unit { display: grid; gap: 6px; font-size: 13px; color: var(--ink2); }

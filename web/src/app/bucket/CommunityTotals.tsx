@@ -1,13 +1,7 @@
 // /bucket: totals of all users, under the 3D scene (moved here from the old /about-app page).
 import type { GlobalStats } from "@/lib/global-stats";
 import { localeOf, pick, type Lang } from "@/lib/i18n";
-
-function fmtLitres(l: number, lang: Lang): string {
-  const loc = localeOf(lang);
-  if (l > 0 && l < 0.01) return lang === "en" ? "< 0.01 l" : "< 0,01 l";
-  if (l >= 100) return `${Math.round(l).toLocaleString(loc)} l`;
-  return `${l.toLocaleString(loc, { maximumFractionDigits: l >= 10 ? 1 : 2 })} l`;
-}
+import { bottleSize, fmtWater, type Unit } from "@/lib/units.mjs";
 
 function fmtDuration(sec: number, lang: Lang): string {
   const s = Math.max(0, Math.round(sec));
@@ -31,7 +25,7 @@ function pluralBottles(n: number, lang: Lang): string {
   return d >= 2 && d <= 4 && (h < 12 || h > 14) ? "butelki" : "butelek";
 }
 
-export default function CommunityTotals({ stats, lang }: { stats: GlobalStats; lang: Lang }) {
+export default function CommunityTotals({ stats, lang, unit }: { stats: GlobalStats; lang: Lang; unit: Unit }) {
   const L = pick(lang);
   const loc = localeOf(lang);
   const bottles = Math.round(stats.totalLitres / 0.5);
@@ -41,9 +35,9 @@ export default function CommunityTotals({ stats, lang }: { stats: GlobalStats; l
       <div className="about-kpis">
         <div className="about-kpi water">
           <span className="about-kpi-label">{L("Zużyta woda w sumie", "Total water used")}</span>
-          <strong className="about-kpi-val">{fmtLitres(stats.totalLitres, lang)}</strong>
+          <strong className="about-kpi-val">{fmtWater(stats.totalLitres, lang, unit)}</strong>
           <span className="about-kpi-sub">
-            ~{bottles.toLocaleString(loc)} {pluralBottles(bottles, lang)} 0,5 l
+            ~{bottles.toLocaleString(loc)} {pluralBottles(bottles, lang)} {bottleSize(lang, unit)}
           </span>
         </div>
         <div className="about-kpi">
