@@ -154,8 +154,11 @@ body:has(.try-page .try-dashboard) {
   overflow: hidden;
 }
 
-.try-carousel-slide:first-child {
-  padding-top: 48px;
+.try-promo-body {
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
 }
 
 .try-carousel-slide[inert] {
@@ -308,7 +311,7 @@ body:has(.try-page .try-dashboard) {
 }
 
 .try-save-foot {
-  margin-top: auto;
+  margin-top: 0;
   padding-top: 14px;
   border-top: 1px solid var(--border);
   display: grid;

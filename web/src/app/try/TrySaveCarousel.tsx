@@ -70,26 +70,28 @@ export default function TrySaveCarousel({ lang, providers }: { lang: Lang; provi
         <div className="try-carousel-track" style={{ transform: `translateX(-${slideIndex * 100}%)` }}>
           {/* Slide 0: Benefits & call to action */}
           <section className="try-carousel-slide" inert={slide !== "promo"}>
-            <h2>{L("Odblokuj pełny raport i zachowaj dane", "Unlock the full report & keep your data")}</h2>
-            <p>
-              {L(
-                "Ten podgląd jest przypisany tylko do ciasteczka w tej przeglądarce. Załóż konto, aby:",
-                "This preview is tied only to a cookie in this browser. Create an account to:",
-              )}
-            </p>
-            <ul>
-              <li>{L("dostać więcej raportów z danych, w tym widok dzienny i raport z promptów", "get more reports from your data, including daily and prompt reports")}</li>
-              <li>{L("wracać do danych bez ponownej instalacji", "come back without repeating setup")}</li>
-              <li>{L("otwierać raport na innym urządzeniu", "open your report on another device")}</li>
-              <li>{L("nie stracić historii po wyczyszczeniu ciasteczek", "keep your history if cookies are cleared")}</li>
-            </ul>
-            <div className="try-save-actions">
-              <button type="button" className="btn btn-primary btn-block" onClick={() => openAuth("register")}>
-                {L("Załóż konto", "Create account")}
-              </button>
-              <button type="button" className="btn btn-ghost btn-block" onClick={() => openAuth("login")}>
-                {L("Mam już konto — zaloguj się", "I already have an account")}
-              </button>
+            <div className="try-promo-body">
+              <h2>{L("Odblokuj pełny raport i zachowaj dane", "Unlock the full report & keep your data")}</h2>
+              <p>
+                {L(
+                  "Ten podgląd jest przypisany tylko do ciasteczka w tej przeglądarce. Załóż konto, aby:",
+                  "This preview is tied only to a cookie in this browser. Create an account to:",
+                )}
+              </p>
+              <ul>
+                <li>{L("dostać więcej raportów z danych, w tym widok dzienny i raport z promptów", "get more reports from your data, including daily and prompt reports")}</li>
+                <li>{L("wracać do danych bez ponownej instalacji", "come back without repeating setup")}</li>
+                <li>{L("otwierać raport na innym urządzeniu", "open your report on another device")}</li>
+                <li>{L("nie stracić historii po wyczyszczeniu ciasteczek", "keep your history if cookies are cleared")}</li>
+              </ul>
+              <div className="try-save-actions">
+                <button type="button" className="btn btn-primary btn-block" onClick={() => openAuth("register")}>
+                  {L("Załóż konto", "Create account")}
+                </button>
+                <button type="button" className="btn btn-ghost btn-block" onClick={() => openAuth("login")}>
+                  {L("Mam już konto — zaloguj się", "I already have an account")}
+                </button>
+              </div>
             </div>
             <div className="try-save-foot">
               <span>
