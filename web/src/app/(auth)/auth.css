@@ -153,6 +153,13 @@
 .auth-form .lead { color: var(--ink2); margin: 0 0 22px; }
 .auth-form .btn-primary { background: #0f6fa6; padding: 11px 14px; }
 .auth-form .btn-primary:hover { background: #0b5e8d; filter: none; }
+.auth-form .btn-guest {
+  padding: 10px 14px;
+  background: var(--surface-2, rgba(11, 44, 64, .06));
+  color: var(--ink2);
+  border: 1px solid var(--border);
+}
+.auth-form .btn-guest:hover { background: var(--hover); color: var(--ink); }
 .auth-form input { padding: 10px 12px; background: var(--surface); }
 .auth-form input:focus { outline-color: #1a86c4; }
 .auth-form .btn-ghost { padding: 10px 14px; background: var(--surface); }

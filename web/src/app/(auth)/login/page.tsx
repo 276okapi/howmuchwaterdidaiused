@@ -27,7 +27,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function LoginPage() {
-  if (await getSession()) redirect("/dashboard");
+  const session = await getSession();
+  const isGuest = Boolean((session?.user as { isAnonymous?: boolean | null } | undefined)?.isAnonymous);
+  if (session && !isGuest) redirect("/dashboard");
   const lang = await getLang();
   const copy = seoCopy(lang);
   const ld = {
@@ -44,7 +46,7 @@ export default async function LoginPage() {
     <AuthShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />
       <Suspense>
-        <AuthForm mode="login" providers={socialProviderStatus()} lang={lang} />
+        <AuthForm mode="login" providers={socialProviderStatus()} lang={lang} isGuest={isGuest} />
       </Suspense>
     </AuthShell>
   );

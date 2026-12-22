@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import PublicShell from "@/components/PublicShell";
+import TryGuestButton from "@/components/TryGuestButton";
 import { getSession } from "@/lib/auth";
 import { getL } from "@/lib/lang";
 import type { L as LFn } from "@/lib/i18n";
@@ -102,6 +103,7 @@ const features = (L: LFn) => [
 
 export default async function AboutPage() {
   const session = await getSession().catch(() => null);
+  const isGuest = Boolean((session?.user as { isAnonymous?: boolean | null } | undefined)?.isAnonymous);
   const { lang, L } = await getL();
   const copy = seoCopy(lang);
   const origin = siteUrl().origin;
@@ -128,16 +130,16 @@ export default async function AboutPage() {
         <h1>{L("Ile wody zużyła Twoja praca z AI?", "How much water did your AI work use?")}</h1>
         <p>
           {L(
-            "Każdy prompt to praca serwerów, a serwery chłodzi się wodą. Po zalogowaniu zobaczysz, ile pracowałeś z asystentem AI, ile to kosztowało i ile wody na to poszło, dzień po dniu.",
-            "Every prompt keeps servers busy, and servers are cooled with water. After signing in you see how much you worked with your AI assistant, what it cost and how much water it took, day by day.",
+            "Każdy prompt to praca serwerów, a serwery chłodzi się wodą. Możesz wypróbować narzędzie od razu bez logowania — kliknij przycisk poniżej, pobierz webhook i zobacz swój pulpit. Po założeniu konta odblokujesz pełne raporty (dni, prompty), ranking, grupy i dostęp z innych urządzeń.",
+            "Every prompt keeps servers busy, and servers are cooled with water. You can try the tool right away without signing in — click the button below, download the webhook and see your dashboard overview. Creating an account unlocks full reports (days, prompts), rankings, groups and cross-device access.",
           )}
         </p>
       </section>
 
       <ol className="about-steps">
-        <li><b>{L("Załóż konto", "Create an account")}</b><span>{L("E-mailem albo przez Google lub GitHub.", "With e-mail, Google or GitHub.")}</span></li>
+        <li><b>{L("Wypróbuj bez konta albo załóż konto", "Try without an account or sign up")}</b><span>{L("Od razu jako gość albo e-mailem, przez Google lub GitHub.", "Right away as a guest, or with e-mail, Google or GitHub.")}</span></li>
         <li><b>{L("Zainstaluj webhook", "Install the webhook")}</b><span>{L("Na komputerze, na którym pracujesz z asystentem: Windows, macOS albo Linux. Zajmuje to minutę.", "On the computer where you work with your assistant: Windows, macOS or Linux. It takes a minute.")}</span></li>
-        <li><b>{L("Oglądaj raport", "Watch your report")}</b><span>{L("Webhook wysyła dane w tle, a raport aktualizuje się sam.", "The webhook sends data in the background and the report updates itself.")}</span></li>
+        <li><b>{L("Oglądaj raport", "Watch your report")}</b><span>{L("Webhook wysyła dane w tle, a raport aktualizuje się sam. W trybie bez konta założysz konto później prosto z panelu obok.", "The webhook sends data in the background and the report updates itself. In guest mode you can create an account later right from the sidebar.")}</span></li>
       </ol>
 
       <h2 className="about-h2">{L("Co znajdziesz po zalogowaniu", "What you get after signing in")}</h2>
@@ -172,11 +174,12 @@ export default async function AboutPage() {
       </section>
 
       <div className="about-cta">
-        {session ? (
+        {session && !isGuest ? (
           <Link className="btn btn-primary" href="/dashboard">{L("Przejdź do raportu", "Go to your report")}</Link>
         ) : (
           <>
             <Link className="btn btn-primary" href="/register">{L("Załóż konto", "Create an account")}</Link>
+            <TryGuestButton lang={lang} isGuest={isGuest} />
             <Link className="btn btn-ghost" href="/login">{L("Zaloguj się", "Sign in")}</Link>
           </>
         )}

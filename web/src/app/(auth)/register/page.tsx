@@ -27,11 +27,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RegisterPage() {
-  if (await getSession()) redirect("/dashboard");
+  const session = await getSession();
+  const isGuest = Boolean((session?.user as { isAnonymous?: boolean | null } | undefined)?.isAnonymous);
+  if (session && !isGuest) redirect("/dashboard");
   return (
     <AuthShell>
       <Suspense>
-        <AuthForm mode="register" providers={socialProviderStatus()} lang={await getLang()} />
+        <AuthForm mode="register" providers={socialProviderStatus()} lang={await getLang()} isGuest={isGuest} />
       </Suspense>
     </AuthShell>
   );

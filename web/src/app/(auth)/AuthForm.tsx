@@ -13,7 +13,7 @@ const safeNext = (n: string | null) => (n && n.startsWith("/") && !n.startsWith(
 
 type Provider = { id: string; enabled: boolean };
 
-export default function AuthForm({ mode, providers, lang }: { mode: "login" | "register"; providers: Provider[]; lang: Lang }) {
+export default function AuthForm({ mode, providers, lang, isGuest = false }: { mode: "login" | "register"; providers: Provider[]; lang: Lang; isGuest?: boolean }) {
   const L = pick(lang);
   const router = useRouter();
   const params = useSearchParams();
@@ -21,11 +21,25 @@ export default function AuthForm({ mode, providers, lang }: { mode: "login" | "r
   const q = next === "/dashboard" ? "" : `?next=${encodeURIComponent(next)}`;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [guestBusy, setGuestBusy] = useState(false);
   const [showPw, setShowPw] = useState(false);
   const register = mode === "register";
   // after sign-up the form slides away and the "enter the code from the e-mail" panel comes in
   const [codeFor, setCodeFor] = useState<string | null>(null);
   const goOn = () => { router.push(next); router.refresh(); };
+
+  async function tryAsGuest() {
+    setError(null);
+    setGuestBusy(true);
+    const res = await authClient.signIn.anonymous();
+    if (res.error) {
+      setGuestBusy(false);
+      setError(translate(L, res.error.code, res.error.message));
+      return;
+    }
+    router.push("/try");
+    router.refresh();
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -136,9 +150,25 @@ export default function AuthForm({ mode, providers, lang }: { mode: "login" | "r
             <Link href="/privacy" target="_blank">{L("politykę prywatności", "privacy policy")}</Link>.
           </p>
         )}
-        <button className="btn btn-primary btn-block" disabled={busy}>
+        <button className="btn btn-primary btn-block" disabled={busy || guestBusy}>
           {busy ? L("Chwila…", "One moment…") : register ? L("Załóż konto", "Create account") : L("Zaloguj się", "Sign in")}
         </button>
+        {!register && (
+          isGuest ? (
+            <Link className="btn btn-guest btn-block" href="/try">
+              {L("Wróć do sesji tymczasowej", "Back to guest session")}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-guest btn-block"
+              disabled={busy || guestBusy}
+              onClick={tryAsGuest}
+            >
+              {guestBusy ? L("Chwila…", "One moment…") : L("Wypróbuj bez konta", "Try out without account")}
+            </button>
+          )
+        )}
       </form>
 
       <p className="auth-switch">

@@ -24,6 +24,8 @@ export default async function AppShell({
 }) {
   const session = await getSession();
   if (!session) redirect(`/login?next=${encodeURIComponent(path)}`);
+  // guest sessions stay inside /try until they create a full account
+  if ((session.user as { isAnonymous?: boolean | null }).isAnonymous) redirect("/try");
   // the first time: "A little about you" before anything else
   if (!(await getProfile(session.user.id))) redirect(`/welcome?next=${encodeURIComponent(path)}`);
   const [pendingInvites, pendingGroupInvites] = await Promise.all([

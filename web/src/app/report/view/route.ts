@@ -51,7 +51,33 @@ body.fit .tank-main .vessel{width:80px;height:60px}
 body.fit .water-facts{margin-top:4px}
 @media (max-height:950px){body.fit .water-facts li:nth-child(n+3){display:none}}
 body.fit #viewDash .head{margin-bottom:8px}
+/* subtle integrated scrollbars inside the embedded report */
+html,body,.table-wrap{scrollbar-width:thin;scrollbar-color:var(--axis) transparent}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--axis);border-radius:999px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:var(--muted);border:2px solid transparent;background-clip:content-box}
 </style>`;
+// Guest (/try) mode: keep the report locked to the overview dashboard — no drilling into days or prompts.
+const GUEST_HEAD = `<style>
+#viewDay,#viewPrompts{display:none!important}
+#dashKpis .kpi.link,#heat .hit,#bars .hit,#heat rect,#bars rect{cursor:default!important}
+#dashKpis .kpi.link:hover{border-color:var(--border)!important;background:var(--surface)!important}
+</style>`;
+const GUEST_SCRIPT = `<script>(function(){
+  if (location.hash && location.hash !== "#pulpit") location.replace("#pulpit");
+  addEventListener("hashchange", function(){
+    if (location.hash && location.hash !== "#pulpit") location.replace("#pulpit");
+  });
+  ["dashKpis","heat","bars"].forEach(function(id){
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("click", function(e){
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+  });
+})();</script>`;
 // tells the app which view is shown, so the address and the menu follow clicks inside the report
 const EMBED_SCRIPT = `<script>(function(){
   function send(){ parent.postMessage({ cwHash: location.hash }, location.origin); }
@@ -86,11 +112,12 @@ export async function GET() {
     lang,
   };
 
+  const isGuest = Boolean((session.user as { isAnonymous?: boolean | null }).isAnonymous);
   const html = (await template())
     .replace("/*__DATA__*/[]", () => scriptJson(data))
     .replace("/*__META__*/{}", () => scriptJson(meta))
-    .replace("</head>", () => EMBED_HEAD + "</head>")
-    .replace("</body>", () => EMBED_SCRIPT + "</body>");
+    .replace("</head>", () => EMBED_HEAD + (isGuest ? GUEST_HEAD : "") + "</head>")
+    .replace("</body>", () => EMBED_SCRIPT + (isGuest ? GUEST_SCRIPT : "") + "</body>");
 
   return new NextResponse(html, {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store" },
