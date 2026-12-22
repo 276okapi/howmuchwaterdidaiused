@@ -2,7 +2,8 @@
 // scripts/migrate.mjs. Plain JS on purpose, so the migration script can import it
 // with bare Node (no TypeScript build step on the hosting).
 import { apiKey } from "@better-auth/api-key";
-import { emailOTP } from "better-auth/plugins";
+import { anonymous, emailOTP } from "better-auth/plugins";
+import { linkAnonymousAccount } from "./anonymous-link.mjs";
 import { transferGroupsBeforeDelete } from "./group-ownership.mjs";
 import { getPool } from "./db.mjs";
 import { APP_NAME } from "./brand.mjs";
@@ -112,7 +113,19 @@ export function baseOptions() {
   };
 }
 
+/** Guest ("try without account") sessions: creates a real user row marked isAnonymous = true
+ *  with a normal session cookie, so installers, pairing and reports work unchanged. When the guest
+ *  signs up or signs in, onLinkAccount moves their turns and agent key onto the full account. */
+export function anonymousPlugin() {
+  return anonymous({
+    generateName: () => "Guest",
+    onLinkAccount: async ({ anonymousUser, newUser }) => {
+      await linkAnonymousAccount(getPool(), anonymousUser.user.id, newUser.user.id);
+    },
+  });
+}
+
 /** Full options, used by scripts/migrate.mjs. Keep the plugin list in sync with src/lib/auth.ts. */
 export function authOptions() {
-  return { ...baseOptions(), plugins: [apiKeyPlugin(), emailOtpPlugin()] };
+  return { ...baseOptions(), plugins: [anonymousPlugin(), apiKeyPlugin(), emailOtpPlugin()] };
 }

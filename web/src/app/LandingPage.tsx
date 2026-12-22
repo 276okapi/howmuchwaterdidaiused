@@ -1,6 +1,7 @@
 // /start: what the site is, how it works, who we are (the home page, /, is the sign-in screen).
 import Link from "next/link";
 import PublicShell from "@/components/PublicShell";
+import { getSession } from "@/lib/auth";
 import { getGlobalStats, type GlobalStats } from "@/lib/global-stats";
 import { getL } from "@/lib/lang";
 import { localeOf } from "@/lib/i18n";
@@ -10,6 +11,7 @@ import { fmtWater } from "@/lib/units.mjs";
 import HeartIcon from "@/components/HeartIcon";
 import HeroGlass from "@/components/HeroGlass";
 import LandingSide from "@/components/LandingSide";
+import TryGuestButton from "@/components/TryGuestButton";
 
 const I = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
@@ -23,7 +25,8 @@ const TEAM = [
 const SEA_MIN_USERS = 100;
 
 export default async function LandingPage() {
-  const { lang, L } = await getL();
+  const [{ lang, L }, session] = await Promise.all([getL(), getSession().catch(() => null)]);
+  const isGuest = Boolean((session?.user as { isAnonymous?: boolean | null } | undefined)?.isAnonymous);
   const loc = localeOf(lang);
   const copy = seoCopy(lang);
   // the page must render even when the database is down: the counter is optional
@@ -72,6 +75,13 @@ export default async function LandingPage() {
       ),
     },
     {
+      q: L("Czy muszę zakładać konto, żeby sprawdzić swoje dane?", "Do I need an account to see my data?"),
+      a: L(
+        "Nie. Kliknij „Wypróbuj bez konta” — trafisz od razu do pobierania webhooka i zobaczysz podgląd pulpitu. Sesja zapisuje się w ciasteczku przeglądarki, a jeśli zechcesz odblokować pełne raporty (dni, prompty) i dostęp z innych urządzeń, możesz założyć konto prosto z panelu obok wykresów bez ponownej instalacji.",
+        "No. Click \"Try without an account\" to jump straight to downloading the webhook and viewing your dashboard overview. Your session is saved in a browser cookie, and if you want full reports (days, prompts) and cross-device access, you can create an account right from the sidebar next to your stats without reinstalling.",
+      ),
+    },
+    {
       q: L("Ile to kosztuje?", "How much does it cost?"),
       a: L(
         "Nic. Projekt jest darmowy i niekomercyjny. Jeśli Ci się przydaje, możesz nas wesprzeć dobrowolną wpłatą (zakładka „Wesprzyj nas”).",
@@ -110,6 +120,7 @@ export default async function LandingPage() {
           </p>
           <div className="landing-cta">
             <Link className="btn btn-primary" href="/register">{L("Załóż darmowe konto", "Create a free account")}</Link>
+            {(!session || isGuest) && <TryGuestButton lang={lang} isGuest={isGuest} />}
             <a className="btn btn-ghost" href="#jak-to-dziala">{L("Jak to działa", "How it works")}</a>
           </div>
         </section>
@@ -137,9 +148,9 @@ export default async function LandingPage() {
 
       <h2 className="about-h2" id="jak-to-dziala">{L("Jak to działa", "How it works")}</h2>
       <ol className="about-steps">
-        <li><b>{L("Załóż konto", "Create an account")}</b><span>{L("E-mailem albo przez Google lub GitHub.", "With e-mail, Google or GitHub.")}</span></li>
+        <li><b>{L("Wypróbuj bez konta albo załóż konto", "Try without an account or sign up")}</b><span>{L("Możesz zacząć od razu jako gość (cookie w przeglądarce) albo założyć konto e-mailem, przez Google lub GitHub.", "Start right away as a guest (browser cookie) or sign up with e-mail, Google or GitHub.")}</span></li>
         <li><b>{L("Zainstaluj webhook", "Install the webhook")}</b><span>{L("Windows, macOS albo Linux. Działa z Claude Code, Codeksem i Cursorem. Minuta, bez uprawnień administratora.", "Windows, macOS or Linux. Works with Claude Code, Codex and Cursor. A minute, no admin rights.")}</span></li>
-        <li><b>{L("Patrz, jak szklanka się napełnia", "Watch the glass fill up")}</b><span>{L("Raport dzień po dniu aktualizuje się sam.", "Your day-by-day report updates itself.")}</span></li>
+        <li><b>{L("Patrz, jak szklanka się napełnia", "Watch the glass fill up")}</b><span>{L("Raport aktualizuje się sam, a konto możesz założyć później jednym panelem obok wykresów.", "Your report updates itself, and you can create an account later right next to your charts.")}</span></li>
       </ol>
 
       <h2 className="about-h2">{L("Co dostajesz", "What you get")}</h2>
@@ -238,6 +249,7 @@ export default async function LandingPage() {
         <h2>{L("Sprawdź, ile wody zużywa Twoje AI", "See how much water your AI uses")}</h2>
         <div className="landing-cta">
           <Link className="btn btn-primary" href="/register">{L("Załóż darmowe konto", "Create a free account")}</Link>
+          {(!session || isGuest) && <TryGuestButton lang={lang} isGuest={isGuest} />}
           <Link className="btn btn-ghost" href="/login">{L("Mam już konto", "I have an account")}</Link>
         </div>
       </section>

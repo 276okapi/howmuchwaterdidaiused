@@ -23,6 +23,7 @@ Key facts:
 - A typical prompt with a 400 to 1,200-token answer is about 0.04 to 0.12 l of water.
 - Fair comparisons: the server computes litres from token counts with one conversion for everybody; implausible days are left out of rankings.
 - Features after signing in: daily report (prompts, tokens, cost, water, time), a 3D "bucket" ladder of containers from a glass to an Olympic pool, friends, groups with shared goals, and an opt-in ranking under a nickname.
+- Try without an account: users can click "Try without an account" to start an anonymous cookie-backed session, install the webhook and view the overview dashboard; creating an account later transfers the data and webhook automatically and unlocks daily and prompt reports plus cross-device access.
 - Privacy: no prompt text or project names unless the user opts in; no ads, no selling data; data stays in the EU (servers in Poland). Accounts can be deleted with all data at any time.
 - Languages: English (default) and Polish (add ?lang=pl to any public page).
 - Made by Jakub Sikora (https://sikorajakub.pl/) and Piotr Sokolski (https://asujamuto.pl/).
